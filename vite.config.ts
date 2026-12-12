@@ -63,8 +63,14 @@ function vocalWireWorkletPlugin(): Plugin {
       return null;
     },
     handleHotUpdate(ctx) {
-      if (ctx.file.includes('/src/dsp/')) {
+      if (ctx.file.includes('/src/dsp/') || ctx.file.includes('\\src\\dsp\\')) {
         cachedCode = null;
+        const mod = ctx.server.moduleGraph.getModuleById(RESOLVED_VIRTUAL_ID);
+        if (mod) {
+          ctx.server.moduleGraph.invalidateModule(mod);
+          ctx.server.ws.send({ type: 'full-reload', path: '*' });
+          return [...ctx.modules, mod];
+        }
       }
     },
   };

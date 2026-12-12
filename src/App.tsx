@@ -6,16 +6,18 @@ import { HeaderBar } from './components/HeaderBar';
 import { LyricsPanel } from './components/LyricsPanel';
 import { TransportDeck } from './components/TransportDeck';
 import { VoiceRack, VoiceRackItemState } from './components/VoiceRack';
-import { DEFAULT_SAMPLE_RATE, clamp } from './dsp/types';
+import { DEFAULT_SAMPLE_RATE, LanguageCode, clamp } from './dsp/types';
 import {
   ExportProgress,
   ExportResult,
   exportChoirVideo,
+  getExportVideoProfile,
   triggerBlobDownload,
 } from './export/Mp4Exporter';
 import { ChoirSong, compileChoirScore } from './sequencer/ChoirScheduler';
 import { DEMO_SONGS } from './sequencer/demoSongs';
 import { importMidiToChoirSong } from './sequencer/midiImporter';
+import { StageViewMode } from './visualizer/HeadCanvasRenderer';
 
 export const App: React.FC = () => {
   const controllerRef = useRef<AudioEngineController | null>(null);
@@ -24,25 +26,35 @@ export const App: React.FC = () => {
   }
   const controller = controllerRef.current;
 
-  const [songs, setSongs] = useState<ChoirSong[]>(DEMO_SONGS);
+  const [importedSongs, setImportedSongs] = useState<ChoirSong[]>([]);
+  const songs = useMemo(() => [...DEMO_SONGS, ...importedSongs], [importedSongs]);
   const [activeSongId, setActiveSongId] = useState<string>(DEMO_SONGS[0].id);
   const activeSong = useMemo(
     () => songs.find((s) => s.id === activeSongId) ?? songs[0],
     [songs, activeSongId],
   );
 
+  const initialLang: LanguageCode = activeSong.defaultLanguage ?? 'en';
   const [bpm, setBpm] = useState<number>(activeSong.bpm);
-  const [lyrics, setLyrics] = useState<string>(activeSong.lyrics);
+  const [language, setLanguage] = useState<LanguageCode>(initialLang);
+  const [lyrics, setLyrics] = useState<string>(
+    initialLang === 'no' && activeSong.norwegianLyrics ? activeSong.norwegianLyrics : activeSong.lyrics,
+  );
   const [formantSpread, setFormantSpread] = useState<number>(1.0);
   const [genderShift, setGenderShift] = useState<number>(0.0);
   const [reverbMix, setReverbMix] = useState<number>(activeSong.reverbMix);
   const [masterGain, setMasterGain] = useState<number>(0.85);
+  const [dictionClarity, setDictionClarity] = useState<number>(0.75);
+  const [globalPitchSemitones, setGlobalPitchSemitones] = useState<number>(0);
 
   const [voiceConfigs, setVoiceConfigs] = useState(activeSong.tracks.map((t) => ({ ...t.config })));
   const [isPlaying, setIsPlaying] = useState(false);
   const [samplePosition, setSamplePosition] = useState(0);
   const [audioMode, setAudioMode] = useState<'idle' | 'worklet' | 'script'>('idle');
+  const [audioSampleRate, setAudioSampleRate] = useState<number>(DEFAULT_SAMPLE_RATE);
   const [midiError, setMidiError] = useState<string | null>(null);
+  const [stageViewMode, setStageViewMode] = useState<StageViewMode>('3d');
+  const [mobileTab, setMobileTab] = useState<'lyrics' | 'voices'>('lyrics');
 
   // Export modal state
   const [exportOpen, setExportOpen] = useState(false);
@@ -53,7 +65,7 @@ export const App: React.FC = () => {
   const exportAbortRef = useRef<AbortController | null>(null);
 
   const compiledScore = useMemo(() => {
-    const score = compileChoirScore(activeSong, bpm, lyrics, DEFAULT_SAMPLE_RATE);
+    const score = compileChoirScore(activeSong, bpm, lyrics, audioSampleRate, language);
     // Preserve user voice rack overrides onto compiled score tracks
     score.tracks.forEach((tr, idx) => {
       if (voiceConfigs[idx]) {
@@ -61,19 +73,49 @@ export const App: React.FC = () => {
       }
     });
     return score;
-  }, [activeSong, bpm, lyrics, voiceConfigs]);
+  }, [activeSong, bpm, lyrics, voiceConfigs, audioSampleRate, language]);
+
+  // Sync local UI controls when a built-in song definition updates via Vite HMR
+  const prevActiveSongRef = useRef<ChoirSong>(activeSong);
+  useEffect(() => {
+    const prevSong = prevActiveSongRef.current;
+    if (prevSong === activeSong) return;
+    prevActiveSongRef.current = activeSong;
+
+    if (prevSong.id === activeSong.id) {
+      setBpm(activeSong.bpm);
+      setReverbMix(activeSong.reverbMix);
+      setVoiceConfigs(activeSong.tracks.map((t) => ({ ...t.config })));
+
+      const trimmedLyrics = lyrics.trim();
+      const matchesPrevEn = trimmedLyrics === prevSong.lyrics.trim();
+      const matchesPrevNo =
+        prevSong.norwegianLyrics !== undefined &&
+        trimmedLyrics === prevSong.norwegianLyrics.trim();
+      if (matchesPrevEn || matchesPrevNo) {
+        setLyrics(
+          language === 'no' && activeSong.norwegianLyrics
+            ? activeSong.norwegianLyrics
+            : activeSong.lyrics,
+        );
+      }
+    }
+  }, [activeSong, lyrics, language]);
 
   // Sync score into audio controller whenever arrangement, BPM, or lyrics change
   const prevSongIdRef = useRef<string>(activeSong.id);
+  const prevSongObjRef = useRef<ChoirSong>(activeSong);
   useEffect(() => {
-    const isSameSong = prevSongIdRef.current === activeSong.id;
+    const isSameSong =
+      prevSongIdRef.current === activeSong.id && prevSongObjRef.current === activeSong;
     prevSongIdRef.current = activeSong.id;
+    prevSongObjRef.current = activeSong;
     controller.loadScore(compiledScore, isSameSong);
     if (!isSameSong) {
       setSamplePosition(0);
       setIsPlaying(false);
     }
-  }, [controller, compiledScore, activeSong.id]);
+  }, [controller, compiledScore, activeSong]);
 
   // Sync global DSP params
   useEffect(() => {
@@ -82,20 +124,43 @@ export const App: React.FC = () => {
       genderShift,
       reverbMix,
       masterGain,
+      dictionClarity,
+      globalPitchSemitones,
     });
-  }, [controller, formantSpread, genderShift, reverbMix, masterGain]);
+  }, [controller, formantSpread, genderShift, reverbMix, masterGain, dictionClarity, globalPitchSemitones]);
 
-  // Poll UI playback timecode & backend mode smoothly
+  // Poll UI playback timecode & backend mode smoothly (throttled ~15Hz for samplePosition on mobile)
   useEffect(() => {
-    controller.onAudioBackendReady = (mode) => setAudioMode(mode);
+    controller.onAudioBackendReady = (mode) => {
+      setAudioMode(mode);
+      setAudioSampleRate(controller.getSampleRate());
+    };
     controller.onPlaybackEnded = () => setIsPlaying(false);
 
     let rafId = 0;
-    const syncUi = () => {
+    let lastPosSyncMs = 0;
+    let prevPlaying = controller.getLatestTelemetry().isPlaying;
+    let prevMode = controller.getBackendMode();
+
+    const syncUi = (nowMs: number) => {
       const snap = controller.getLatestTelemetry();
-      setSamplePosition(snap.samplePosition);
-      setIsPlaying(snap.isPlaying);
-      setAudioMode(controller.getBackendMode());
+      const mode = controller.getBackendMode();
+
+      if (snap.isPlaying !== prevPlaying) {
+        prevPlaying = snap.isPlaying;
+        setIsPlaying(snap.isPlaying);
+        setSamplePosition(snap.samplePosition);
+        lastPosSyncMs = nowMs;
+      } else if (!snap.isPlaying || nowMs - lastPosSyncMs >= 65) {
+        setSamplePosition((prev) => (prev === snap.samplePosition ? prev : snap.samplePosition));
+        lastPosSyncMs = nowMs;
+      }
+
+      if (mode !== prevMode) {
+        prevMode = mode;
+        setAudioMode(mode);
+      }
+
       rafId = requestAnimationFrame(syncUi);
     };
     rafId = requestAnimationFrame(syncUi);
@@ -117,15 +182,33 @@ export const App: React.FC = () => {
       if (!found) return;
       controller.stop();
       setMidiError(null);
+      const nextLang: LanguageCode = found.defaultLanguage ?? 'en';
       setActiveSongId(found.id);
       setBpm(found.bpm);
-      setLyrics(found.lyrics);
+      setLanguage(nextLang);
+      setLyrics(nextLang === 'no' && found.norwegianLyrics ? found.norwegianLyrics : found.lyrics);
       setReverbMix(found.reverbMix);
       setVoiceConfigs(found.tracks.map((t) => ({ ...t.config })));
       setIsPlaying(false);
       setSamplePosition(0);
     },
     [songs, controller],
+  );
+
+  const handleChangeLanguage = useCallback(
+    (nextLang: LanguageCode) => {
+      setLanguage(nextLang);
+      const isDefaultEn = lyrics.trim() === activeSong.lyrics.trim();
+      const isDefaultNo =
+        activeSong.norwegianLyrics !== undefined &&
+        lyrics.trim() === activeSong.norwegianLyrics.trim();
+      if (nextLang === 'no' && isDefaultEn && activeSong.norwegianLyrics) {
+        setLyrics(activeSong.norwegianLyrics);
+      } else if (nextLang === 'en' && isDefaultNo) {
+        setLyrics(activeSong.lyrics);
+      }
+    },
+    [activeSong, lyrics],
   );
 
   const handleImportMidi = useCallback(
@@ -135,7 +218,7 @@ export const App: React.FC = () => {
         const buf = await file.arrayBuffer();
         const imported = importMidiToChoirSong(buf, file.name, lyrics);
         controller.stop();
-        setSongs((prev) => [...prev.filter((s) => !s.id.startsWith('midi-')), imported]);
+        setImportedSongs((prev) => [...prev.filter((s) => !s.id.startsWith('midi-')), imported]);
         setActiveSongId(imported.id);
         setBpm(imported.bpm);
         setReverbMix(imported.reverbMix);
@@ -154,8 +237,10 @@ export const App: React.FC = () => {
       controller.pause();
       setIsPlaying(false);
     } else {
-      void controller.play();
       setIsPlaying(true);
+      void controller.play().catch(() => {
+        setIsPlaying(false);
+      });
     }
   }, [controller]);
 
@@ -177,8 +262,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.code === 'Space') {
-        const tag = (ev.target as HTMLElement | null)?.tagName;
-        if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+        const target = ev.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT' || target?.closest('[data-song-menu]')) {
+          return;
+        }
         ev.preventDefault();
         handleTogglePlay();
       }
@@ -254,14 +342,26 @@ export const App: React.FC = () => {
     [controller],
   );
 
-  const voiceRackItems: VoiceRackItemState[] = useMemo(
-    () =>
-      voiceConfigs.map((v) => ({
-        ...v,
-        effectiveScale: clamp(1.0 + (v.tractLengthScale - 1.0) * formantSpread + genderShift, 0.72, 1.35),
-      })),
-    [voiceConfigs, formantSpread, genderShift],
+  const handleChangePitchShift = useCallback(
+    (idx: number, pitchShiftSemitones: number) => {
+      setVoiceConfigs((prev) =>
+        prev.map((v, i) => {
+          if (i !== idx) return v;
+          controller.setVoiceControl({ voiceIndex: idx, pitchShiftSemitones });
+          return { ...v, pitchShiftSemitones };
+        }),
+      );
+    },
+    [controller],
   );
+
+  const voiceRackItems: VoiceRackItemState[] = useMemo(() => {
+    const unify = 1.0 - dictionClarity * 0.20;
+    return voiceConfigs.map((v) => ({
+      ...v,
+      effectiveScale: clamp(1.0 + (v.tractLengthScale - 1.0) * formantSpread * unify + genderShift, 0.72, 1.35),
+    }));
+  }, [voiceConfigs, formantSpread, genderShift, dictionClarity]);
 
   const handleStartExport = useCallback(async () => {
     controller.pause();
@@ -270,12 +370,19 @@ export const App: React.FC = () => {
     setIsExporting(true);
     setExportResult(null);
     setExportError(null);
+    const profile = getExportVideoProfile();
     setExportProgress({
       frame: 0,
-      totalFrames: Math.ceil((compiledScore.durationSamples + DEFAULT_SAMPLE_RATE * 1.5) / 800),
+      totalFrames: Math.ceil(
+        (compiledScore.durationSamples + DEFAULT_SAMPLE_RATE * 1.5) / profile.samplesPerFrame,
+      ),
       percent: 0,
       phase: 'probing',
       codecLabel: 'Initializing WebCodecs...',
+      width: profile.width,
+      height: profile.height,
+      fps: profile.fps,
+      samplesPerFrame: profile.samplesPerFrame,
     });
 
     const abortCtrl = new AbortController();
@@ -284,7 +391,14 @@ export const App: React.FC = () => {
     try {
       const result = await exportChoirVideo({
         score: compiledScore,
-        globalParams: { formantSpread, genderShift, reverbMix, masterGain },
+        globalParams: {
+          formantSpread,
+          genderShift,
+          reverbMix,
+          masterGain,
+          dictionClarity,
+          globalPitchSemitones,
+        },
         voiceOverrides: voiceConfigs.map((v) => ({
           muted: v.muted,
           solo: v.solo,
@@ -292,7 +406,9 @@ export const App: React.FC = () => {
           pan: v.pan,
           baseTenseness: v.baseTenseness,
           gain: v.gain,
+          pitchShiftSemitones: v.pitchShiftSemitones ?? 0,
         })),
+        viewMode: stageViewMode,
         onProgress: setExportProgress,
         signal: abortCtrl.signal,
       });
@@ -308,23 +424,37 @@ export const App: React.FC = () => {
       setIsExporting(false);
       exportAbortRef.current = null;
     }
-  }, [controller, compiledScore, formantSpread, genderShift, reverbMix, masterGain, voiceConfigs]);
+  }, [
+    controller,
+    compiledScore,
+    formantSpread,
+    genderShift,
+    reverbMix,
+    masterGain,
+    dictionClarity,
+    globalPitchSemitones,
+    voiceConfigs,
+    stageViewMode,
+  ]);
 
   const handleCancelExport = useCallback(() => {
     exportAbortRef.current?.abort();
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#05070a] text-[#e6edf7]">
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 py-3.5 flex flex-col gap-3.5">
+    <div className="min-h-[100dvh] bg-[#05070a] text-[#e6edf7]">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 sm:gap-3.5">
         <HeaderBar
           songs={songs}
           activeSongId={activeSong.id}
+          language={language}
+          isPlaying={isPlaying}
           onSelectSong={handleSelectSong}
           onImportMidi={handleImportMidi}
           onStartExport={handleStartExport}
           isExporting={isExporting}
           audioMode={audioMode}
+          sampleRate={audioSampleRate}
           voiceCount={compiledScore.tracks.length}
           midiError={midiError}
         />
@@ -334,6 +464,8 @@ export const App: React.FC = () => {
             controller={controller}
             score={compiledScore}
             isPlaying={isPlaying}
+            viewMode={stageViewMode}
+            onChangeViewMode={setStageViewMode}
             onToggleMute={handleToggleMute}
             onToggleSolo={handleToggleSolo}
             voiceStates={voiceConfigs}
@@ -349,31 +481,80 @@ export const App: React.FC = () => {
             onSeek={handleSeek}
             bpm={bpm}
             onChangeBpm={setBpm}
+            globalPitch={globalPitchSemitones}
+            onChangeGlobalPitch={setGlobalPitchSemitones}
             formantSpread={formantSpread}
             onChangeFormantSpread={setFormantSpread}
             genderShift={genderShift}
             onChangeGenderShift={setGenderShift}
             reverbMix={reverbMix}
             onChangeReverbMix={setReverbMix}
+            dictionClarity={dictionClarity}
+            onChangeDictionClarity={setDictionClarity}
             masterGain={masterGain}
             onChangeMasterGain={setMasterGain}
           />
 
+          {/* Mobile segmented tab switcher between Lyrics & Voice Mixer */}
+          <div
+            role="tablist"
+            aria-label="Mobile Studio Panels"
+            className="sm:hidden grid grid-cols-2 gap-1.5 studio-surface rounded-xl p-1.5"
+          >
+            <button
+              id="btn-mobile-tab-lyrics"
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === 'lyrics'}
+              onClick={() => setMobileTab('lyrics')}
+              className={`py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                mobileTab === 'lyrics'
+                  ? 'bg-[#00f0ff]/18 text-[#00f0ff] border border-[#00f0ff]/40 shadow-[0_0_12px_rgba(0,240,255,0.14)]'
+                  : 'text-[#8fa1bc] hover:text-[#eef5ff] border border-transparent'
+              }`}
+            >
+              Lyrics &amp; Phonemes
+            </button>
+            <button
+              id="btn-mobile-tab-voices"
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === 'voices'}
+              onClick={() => setMobileTab('voices')}
+              className={`py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                mobileTab === 'voices'
+                  ? 'bg-[#00f0ff]/18 text-[#00f0ff] border border-[#00f0ff]/40 shadow-[0_0_12px_rgba(0,240,255,0.14)]'
+                  : 'text-[#8fa1bc] hover:text-[#eef5ff] border border-transparent'
+              }`}
+            >
+              Voice Mixer ({voiceConfigs.length}V)
+            </button>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-            <div className="lg:col-span-5">
+            <div className={`lg:col-span-5 ${mobileTab === 'lyrics' ? 'block' : 'hidden sm:block'}`}>
               <LyricsPanel
                 lyrics={lyrics}
+                language={language}
+                onChangeLanguage={handleChangeLanguage}
                 onChangeLyrics={setLyrics}
-                onResetLyrics={() => setLyrics(activeSong.lyrics)}
+                onResetLyrics={() =>
+                  setLyrics(
+                    language === 'no' && activeSong.norwegianLyrics
+                      ? activeSong.norwegianLyrics
+                      : activeSong.lyrics,
+                  )
+                }
               />
             </div>
 
-            <div className="lg:col-span-7">
+            <div className={`lg:col-span-7 ${mobileTab === 'voices' ? 'block' : 'hidden sm:block'}`}>
               <VoiceRack
                 voices={voiceRackItems}
                 onToggleMute={handleToggleMute}
                 onToggleSolo={handleToggleSolo}
                 onChangeTractScale={handleChangeTractScale}
+                onChangePitchShift={handleChangePitchShift}
                 onChangePan={handleChangePan}
                 onChangeTenseness={handleChangeTenseness}
               />

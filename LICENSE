@@ -1,21 +1,45 @@
-MIT License
+VocalWire — Proprietary License (All Rights Reserved)
 
-Copyright (c) 2026 kripe00
+Copyright (c) 2026 Kristian Pedersen (kripe00). All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This repository contains the source code, digital signal processing (DSP)
+algorithms, phonetic lexicons, 3D geometry and assets, user interface, and
+documentation for VocalWire (collectively, the "Software").
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Source Code Restrictions
+Viewing the source code in this public repository is permitted solely for
+personal inspection and evaluation. No license or permission is granted to copy,
+modify, merge, publish, distribute, sublicense, sell, self-host, fork for
+redistribution or derivative works, or otherwise use any portion of the
+Software—whether for personal or commercial purposes—without prior written
+permission from the copyright holder.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+2. Hosted Live Application & Generated Output
+Visitors may access and use the official hosted live application at:
+https://kripe00.github.io/vocalwire/
+solely for personal, non-commercial exploration and testing.
+
+Audio and video recordings (including MP4 and WebM files) exported from the
+hosted application may be used strictly for personal, non-commercial purposes.
+Any commercial use, public redistribution, broadcast, synchronization, resale,
+or licensing of generated output requires prior written permission from the
+copyright holder.
+
+3. Third-Party Dependencies
+Third-party open-source packages referenced in package.json remain subject to
+their respective third-party licenses. Nothing in this License grants any
+rights beyond those provided by those separate licenses or applicable law.
+
+4. Disclaimer of Warranty & Limitation of Liability
+THE SOFTWARE AND HOSTED APPLICATION ARE PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM,
+OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+5. Permissions & Licensing Inquiries
+To request commercial licensing, source-code permissions, or other rights,
+contact Kristian Pedersen via GitHub (https://github.com/kripe00) or by opening
+an issue at https://github.com/kripe00/vocalwire/issues.

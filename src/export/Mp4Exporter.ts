@@ -1,7 +1,13 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { ChoirEngine } from '../dsp/ChoirEngine';
 import { CompiledChoirScore, DEFAULT_SAMPLE_RATE, EngineGlobalParams } from '../dsp/types';
-import { renderStageFrame } from '../visualizer/HeadCanvasRenderer';
+import { ChoirBust3DRenderer } from '../visualizer/ChoirBust3DRenderer';
+import {
+  StageRenderState,
+  StageViewMode,
+  renderStage3DHudOverlay,
+  renderStageFrame,
+} from '../visualizer/HeadCanvasRenderer';
 
 export interface ExportProgress {
   frame: number;
@@ -9,6 +15,10 @@ export interface ExportProgress {
   percent: number;
   phase: 'probing' | 'encoding' | 'finalizing';
   codecLabel: string;
+  width?: number;
+  height?: number;
+  fps?: number;
+  samplesPerFrame?: number;
 }
 
 export interface ExportResult {
@@ -17,6 +27,10 @@ export interface ExportResult {
   mimeType: string;
   codecLabel: string;
   totalFrames: number;
+  width?: number;
+  height?: number;
+  fps?: number;
+  samplesPerFrame?: number;
 }
 
 export interface ExportOptions {
@@ -29,18 +43,87 @@ export interface ExportOptions {
     pan: number;
     baseTenseness: number;
     gain: number;
+    pitchShiftSemitones?: number;
   }>;
+  viewMode?: StageViewMode;
   onProgress?: (progress: ExportProgress) => void;
   signal?: AbortSignal;
 }
 
-const WIDTH = 1920;
-const HEIGHT = 1080;
-const FPS = 60;
-const SAMPLE_RATE = DEFAULT_SAMPLE_RATE; // 48000 Hz
-const SAMPLES_PER_FRAME = SAMPLE_RATE / FPS; // Exact 800 samples per frame
+export interface ExportVideoProfile {
+  width: number;
+  height: number;
+  fps: number;
+  samplesPerFrame: number;
+  bitrate: number;
+  isMobile: boolean;
+}
 
-async function probeVideoConfig(): Promise<{
+const SAMPLE_RATE = DEFAULT_SAMPLE_RATE; // 48000 Hz
+
+export function isMobileExportProfile(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(pointer: coarse)').matches ||
+    window.innerWidth < 768 ||
+    /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+  );
+}
+
+export function getExportVideoProfile(): ExportVideoProfile {
+  const mobile = isMobileExportProfile();
+  if (mobile) {
+    const fps = 30;
+    return {
+      width: 1280,
+      height: 720,
+      fps,
+      samplesPerFrame: SAMPLE_RATE / fps, // Exact 1600 samples per frame
+      bitrate: 4_500_000,
+      isMobile: true,
+    };
+  }
+  const fps = 60;
+  return {
+    width: 1920,
+    height: 1080,
+    fps,
+    samplesPerFrame: SAMPLE_RATE / fps, // Exact 800 samples per frame
+    bitrate: 8_000_000,
+    isMobile: false,
+  };
+}
+
+function createOptional3DRenderer(viewMode: StageViewMode = '3d'): ChoirBust3DRenderer | null {
+  if (viewMode !== '3d') return null;
+  try {
+    return new ChoirBust3DRenderer();
+  } catch {
+    return null;
+  }
+}
+
+function renderExportStageFrame(
+  ctx: CanvasRenderingContext2D,
+  bustRenderer: ChoirBust3DRenderer | null,
+  state: StageRenderState,
+  width: number,
+  height: number,
+): void {
+  if (bustRenderer) {
+    const lyricBarH = Math.max(66, Math.round(height * 0.125));
+    const stageH = height - lyricBarH;
+    const anchors = bustRenderer.render(state, width, stageH);
+    ctx.fillStyle = '#05070a';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(bustRenderer.getCanvas(), 0, 0, width, stageH);
+    renderStage3DHudOverlay(ctx, width, height, state, anchors);
+  } else {
+    renderStageFrame(ctx, width, height, state);
+  }
+}
+
+async function probeVideoConfig(profile: ExportVideoProfile): Promise<{
   muxCodec: 'avc' | 'vp9' | 'av1';
   webCodecString: string;
   label: string;
@@ -56,18 +139,18 @@ async function probeVideoConfig(): Promise<{
     { muxCodec: 'avc', webCodecString: 'avc1.4d002a', label: 'H.264 Main @ L4.2' },
     { muxCodec: 'avc', webCodecString: 'avc1.420028', label: 'H.264 Baseline @ L4.0' },
     { muxCodec: 'avc', webCodecString: 'avc1.42E01F', label: 'H.264 Constrained' },
-    { muxCodec: 'vp9', webCodecString: 'vp09.00.41.08', label: 'VP9 1080p60' },
-    { muxCodec: 'av1', webCodecString: 'av01.0.08M.08', label: 'AV1 Main 1080p60' },
+    { muxCodec: 'vp9', webCodecString: 'vp09.00.41.08', label: `VP9 ${profile.height}p${profile.fps}` },
+    { muxCodec: 'av1', webCodecString: 'av01.0.08M.08', label: `AV1 Main ${profile.height}p${profile.fps}` },
   ];
 
   for (const c of candidates) {
     try {
       const support = await VideoEncoder.isConfigSupported({
         codec: c.webCodecString,
-        width: WIDTH,
-        height: HEIGHT,
-        bitrate: 8_000_000,
-        framerate: FPS,
+        width: profile.width,
+        height: profile.height,
+        bitrate: profile.bitrate,
+        framerate: profile.fps,
       });
       if (support.supported) {
         return c;
@@ -125,25 +208,27 @@ function buildConfiguredEngine(options: ExportOptions): ChoirEngine {
       pan: ov.pan,
       baseTenseness: ov.baseTenseness,
       gain: ov.gain,
+      pitchShiftSemitones: ov.pitchShiftSemitones,
     });
   });
   engine.play();
   return engine;
 }
 
-function sanitizeFilename(title: string, ext: string): string {
+function sanitizeFilename(title: string, ext: string, profile: ExportVideoProfile): string {
   const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `${slug || 'vocalwire-choir'}-1080p60.${ext}`;
+  return `${slug || 'vocalwire-choir'}-${profile.height}p${profile.fps}.${ext}`;
 }
 
 export async function exportChoirVideo(options: ExportOptions): Promise<ExportResult> {
   const { score, onProgress, signal } = options;
+  const profile = getExportVideoProfile();
   const reverbTailSamples = Math.round(1.5 * SAMPLE_RATE);
   const totalSamples = score.durationSamples + reverbTailSamples;
-  const totalFrames = Math.ceil(totalSamples / SAMPLES_PER_FRAME);
+  const totalFrames = Math.ceil(totalSamples / profile.samplesPerFrame);
 
   onProgress?.({
     frame: 0,
@@ -151,30 +236,36 @@ export async function exportChoirVideo(options: ExportOptions): Promise<ExportRe
     percent: 0,
     phase: 'probing',
     codecLabel: 'Checking WebCodecs H.264 / AAC...',
+    width: profile.width,
+    height: profile.height,
+    fps: profile.fps,
+    samplesPerFrame: profile.samplesPerFrame,
   });
 
-  const videoCfg = await probeVideoConfig();
+  const videoCfg = await probeVideoConfig(profile);
   const audioCfg = await probeAudioConfig();
 
   if (videoCfg && audioCfg) {
-    return exportWithWebCodecs(options, totalFrames, videoCfg, audioCfg);
+    return exportWithWebCodecs(options, profile, totalFrames, videoCfg, audioCfg);
   }
 
-  return exportWithMediaRecorderFallback(options, totalFrames, signal);
+  return exportWithMediaRecorderFallback(options, profile, totalFrames, signal);
 }
 
 async function exportWithWebCodecs(
   options: ExportOptions,
+  profile: ExportVideoProfile,
   totalFrames: number,
   videoCfg: { muxCodec: 'avc' | 'vp9' | 'av1'; webCodecString: string; label: string },
   audioCfg: { muxCodec: 'aac' | 'opus'; webCodecString: string; label: string },
 ): Promise<ExportResult> {
   const { score, onProgress, signal } = options;
+  const { width, height, fps, samplesPerFrame, bitrate } = profile;
   const codecLabel = `${videoCfg.label} + ${audioCfg.label}`;
 
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) {
     throw new Error('Could not initialize 2D canvas context for MP4 export.');
@@ -185,9 +276,9 @@ async function exportWithWebCodecs(
     target,
     video: {
       codec: videoCfg.muxCodec,
-      width: WIDTH,
-      height: HEIGHT,
-      frameRate: FPS,
+      width,
+      height,
+      frameRate: fps,
     },
     audio: {
       codec: audioCfg.muxCodec,
@@ -215,10 +306,10 @@ async function exportWithWebCodecs(
 
   videoEncoder.configure({
     codec: videoCfg.webCodecString,
-    width: WIDTH,
-    height: HEIGHT,
-    bitrate: 8_000_000,
-    framerate: FPS,
+    width,
+    height,
+    bitrate,
+    framerate: fps,
   });
 
   audioEncoder.configure({
@@ -229,11 +320,13 @@ async function exportWithWebCodecs(
   });
 
   const engine = buildConfiguredEngine(options);
-  const blockL = new Float32Array(SAMPLES_PER_FRAME);
-  const blockR = new Float32Array(SAMPLES_PER_FRAME);
-  const planarBuffer = new Float32Array(SAMPLES_PER_FRAME * 2);
+  const bustRenderer = createOptional3DRenderer(options.viewMode);
+  const blockL = new Float32Array(samplesPerFrame);
+  const blockR = new Float32Array(samplesPerFrame);
+  const planarBuffer = new Float32Array(samplesPerFrame * 2);
 
   try {
+    await bustRenderer?.ready();
     for (let frame = 0; frame < totalFrames; frame++) {
       if (signal?.aborted) {
         throw new DOMException('Export cancelled by user.', 'AbortError');
@@ -242,18 +335,18 @@ async function exportWithWebCodecs(
         throw encoderError;
       }
 
-      // Deterministic 800-sample DSP block
-      engine.processBlock(blockL, blockR, SAMPLES_PER_FRAME);
+      // Deterministic DSP block
+      engine.processBlock(blockL, blockR, samplesPerFrame);
       planarBuffer.set(blockL, 0);
-      planarBuffer.set(blockR, SAMPLES_PER_FRAME);
+      planarBuffer.set(blockR, samplesPerFrame);
 
-      const timestampUs = Math.round((frame * 1_000_000) / FPS);
-      const frameDurationUs = Math.round(1_000_000 / FPS);
+      const timestampUs = Math.round((frame * 1_000_000) / fps);
+      const frameDurationUs = Math.round(1_000_000 / fps);
 
       const audioData = new AudioData({
         format: 'f32-planar',
         sampleRate: SAMPLE_RATE,
-        numberOfFrames: SAMPLES_PER_FRAME,
+        numberOfFrames: samplesPerFrame,
         numberOfChannels: 2,
         timestamp: timestampUs,
         data: planarBuffer,
@@ -266,25 +359,32 @@ async function exportWithWebCodecs(
 
       // Synchronized canvas frame
       const telemetry = engine.captureTelemetry();
-      renderStageFrame(ctx, WIDTH, HEIGHT, {
-        voices: telemetry,
-        voiceCount: engine.getVoiceCount(),
-        samplePosition: engine.samplePosition,
-        durationSamples: score.durationSamples,
-        sampleRate: SAMPLE_RATE,
-        isPlaying: true,
-        lyricEvents: score.lyricEvents,
-        phrases: score.phrases,
-        timeSeconds: frame / FPS,
-        forExport: true,
-      });
+      renderExportStageFrame(
+        ctx,
+        bustRenderer,
+        {
+          voices: telemetry,
+          voiceCount: engine.getVoiceCount(),
+          samplePosition: engine.samplePosition,
+          durationSamples: score.durationSamples,
+          sampleRate: SAMPLE_RATE,
+          isPlaying: true,
+          lyricEvents: score.lyricEvents,
+          phrases: score.phrases,
+          timeSeconds: frame / fps,
+          bpm: score.bpm,
+          forExport: true,
+        },
+        width,
+        height,
+      );
 
       const videoFrame = new VideoFrame(canvas, {
         timestamp: timestampUs,
         duration: frameDurationUs,
       });
       try {
-        videoEncoder.encode(videoFrame, { keyFrame: frame % 120 === 0 });
+        videoEncoder.encode(videoFrame, { keyFrame: frame % (fps * 2) === 0 });
       } finally {
         videoFrame.close();
       }
@@ -303,6 +403,10 @@ async function exportWithWebCodecs(
           percent: Math.round(((frame + 1) / totalFrames) * 95),
           phase: 'encoding',
           codecLabel,
+          width,
+          height,
+          fps,
+          samplesPerFrame,
         });
       }
     }
@@ -313,6 +417,10 @@ async function exportWithWebCodecs(
       percent: 98,
       phase: 'finalizing',
       codecLabel,
+      width,
+      height,
+      fps,
+      samplesPerFrame,
     });
 
     await videoEncoder.flush();
@@ -322,63 +430,99 @@ async function exportWithWebCodecs(
     const blob = new Blob([target.buffer], { type: 'video/mp4' });
     return {
       blob,
-      filename: sanitizeFilename(score.title, 'mp4'),
+      filename: sanitizeFilename(score.title, 'mp4', profile),
       mimeType: 'video/mp4',
       codecLabel,
       totalFrames,
+      width,
+      height,
+      fps,
+      samplesPerFrame,
     };
   } finally {
+    bustRenderer?.dispose();
     if (videoEncoder.state !== 'closed') videoEncoder.close();
     if (audioEncoder.state !== 'closed') audioEncoder.close();
   }
 }
 
+function selectMediaRecorderMimeType(): string | undefined {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return undefined;
+  }
+  const candidates = [
+    'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+    'video/mp4',
+    'video/webm;codecs=vp9,opus',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+  ];
+  return candidates.find((c) => {
+    try {
+      return MediaRecorder.isTypeSupported(c);
+    } catch {
+      return false;
+    }
+  });
+}
+
 async function exportWithMediaRecorderFallback(
   options: ExportOptions,
+  profile: ExportVideoProfile,
   totalFrames: number,
   signal?: AbortSignal,
 ): Promise<ExportResult> {
   const { score, onProgress } = options;
-  const codecLabel = 'MediaRecorder WebM Fallback (VP8/VP9)';
+  const { width, height, fps, samplesPerFrame, bitrate } = profile;
 
   if (typeof MediaRecorder === 'undefined') {
     throw new Error('Neither WebCodecs nor MediaRecorder video export is supported in this browser.');
   }
 
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) {
-    throw new Error('Could not initialize 2D canvas context for WebM fallback.');
+    throw new Error('Could not initialize 2D canvas context for video fallback.');
   }
 
   // Pre-render deterministic offline audio buffer first
   const engine = buildConfiguredEngine(options);
-  const totalSamples = totalFrames * SAMPLES_PER_FRAME;
+  const totalSamples = totalFrames * samplesPerFrame;
   const fullL = new Float32Array(totalSamples);
   const fullR = new Float32Array(totalSamples);
-  const blkL = new Float32Array(SAMPLES_PER_FRAME);
-  const blkR = new Float32Array(SAMPLES_PER_FRAME);
+  const blkL = new Float32Array(samplesPerFrame);
+  const blkR = new Float32Array(samplesPerFrame);
 
-  const audioCtx = new AudioContext({ sampleRate: SAMPLE_RATE });
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  let audioCtx: AudioContext;
+  try {
+    audioCtx = new AudioCtx({ sampleRate: SAMPLE_RATE });
+  } catch {
+    audioCtx = new AudioCtx();
+  }
   const audioBuffer = audioCtx.createBuffer(2, totalSamples, SAMPLE_RATE);
 
   const streamDest = audioCtx.createMediaStreamDestination();
-  const canvasStream = canvas.captureStream(FPS);
+  const canvasStream = canvas.captureStream(fps);
   const combinedStream = new MediaStream([
     ...canvasStream.getVideoTracks(),
     ...streamDest.stream.getAudioTracks(),
   ]);
 
-  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
-    ? 'video/webm;codecs=vp9,opus'
-    : 'video/webm';
+  const chosenMime = selectMediaRecorderMimeType();
+  const recorderOptions: MediaRecorderOptions = { videoBitsPerSecond: bitrate };
+  if (chosenMime) {
+    recorderOptions.mimeType = chosenMime;
+  }
 
-  const recorder = new MediaRecorder(combinedStream, {
-    mimeType,
-    videoBitsPerSecond: 6_000_000,
-  });
+  const recorder = new MediaRecorder(combinedStream, recorderOptions);
+  const resolvedMime = chosenMime || recorder.mimeType || 'video/webm';
+  const ext = resolvedMime.includes('mp4') ? 'mp4' : 'webm';
+  const codecLabel = ext === 'mp4' ? 'MediaRecorder MP4 (H.264/AAC)' : 'MediaRecorder WebM Fallback';
 
   const chunks: BlobPart[] = [];
   recorder.ondataavailable = (ev) => {
@@ -386,51 +530,60 @@ async function exportWithMediaRecorderFallback(
   };
 
   const stopped = new Promise<Blob>((resolve, reject) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+    recorder.onstop = () => resolve(new Blob(chunks, { type: resolvedMime }));
     recorder.onerror = (ev) => reject(ev);
   });
 
   // Pre-generate full audio buffer while capturing telemetry snapshots for frame playback
   for (let f = 0; f < totalFrames; f++) {
-    engine.processBlock(blkL, blkR, SAMPLES_PER_FRAME);
-    fullL.set(blkL, f * SAMPLES_PER_FRAME);
-    fullR.set(blkR, f * SAMPLES_PER_FRAME);
+    engine.processBlock(blkL, blkR, samplesPerFrame);
+    fullL.set(blkL, f * samplesPerFrame);
+    fullR.set(blkR, f * samplesPerFrame);
   }
   audioBuffer.getChannelData(0).set(fullL);
   audioBuffer.getChannelData(1).set(fullR);
 
   // Rewind a fresh deterministic engine to step visual frames during real-time MediaRecorder capture
   const visEngine = buildConfiguredEngine(options);
-  const src = audioCtx.createBufferSource();
-  src.buffer = audioBuffer;
-  src.connect(streamDest);
-
-  recorder.start(250);
-  if (audioCtx.state === 'suspended') {
-    await audioCtx.resume();
-  }
-  src.start();
-
+  const bustRenderer = createOptional3DRenderer(options.viewMode);
   try {
+    await bustRenderer?.ready();
+    const src = audioCtx.createBufferSource();
+    src.buffer = audioBuffer;
+    src.connect(streamDest);
+
+    recorder.start(250);
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+    }
+    src.start();
+
     for (let f = 0; f < totalFrames; f++) {
       if (signal?.aborted) {
         recorder.stop();
         src.stop();
         throw new DOMException('Export cancelled by user.', 'AbortError');
       }
-      visEngine.processBlock(blkL, blkR, SAMPLES_PER_FRAME);
-      renderStageFrame(ctx, WIDTH, HEIGHT, {
-        voices: visEngine.captureTelemetry(),
-        voiceCount: visEngine.getVoiceCount(),
-        samplePosition: visEngine.samplePosition,
-        durationSamples: score.durationSamples,
-        sampleRate: SAMPLE_RATE,
-        isPlaying: true,
-        lyricEvents: score.lyricEvents,
-        phrases: score.phrases,
-        timeSeconds: f / FPS,
-        forExport: true,
-      });
+      visEngine.processBlock(blkL, blkR, samplesPerFrame);
+      renderExportStageFrame(
+        ctx,
+        bustRenderer,
+        {
+          voices: visEngine.captureTelemetry(),
+          voiceCount: visEngine.getVoiceCount(),
+          samplePosition: visEngine.samplePosition,
+          durationSamples: score.durationSamples,
+          sampleRate: SAMPLE_RATE,
+          isPlaying: true,
+          lyricEvents: score.lyricEvents,
+          phrases: score.phrases,
+          timeSeconds: f / fps,
+          bpm: score.bpm,
+          forExport: true,
+        },
+        width,
+        height,
+      );
 
       onProgress?.({
         frame: f + 1,
@@ -438,21 +591,30 @@ async function exportWithMediaRecorderFallback(
         percent: Math.round(((f + 1) / totalFrames) * 96),
         phase: 'encoding',
         codecLabel,
+        width,
+        height,
+        fps,
+        samplesPerFrame,
       });
 
-      await new Promise<void>((resolve) => setTimeout(resolve, Math.round(1000 / FPS)));
+      await new Promise<void>((resolve) => setTimeout(resolve, Math.round(1000 / fps)));
     }
 
     recorder.stop();
     const blob = await stopped;
     return {
       blob,
-      filename: sanitizeFilename(score.title, 'webm'),
-      mimeType,
+      filename: sanitizeFilename(score.title, ext, profile),
+      mimeType: resolvedMime,
       codecLabel,
       totalFrames,
+      width,
+      height,
+      fps,
+      samplesPerFrame,
     };
   } finally {
+    bustRenderer?.dispose();
     await audioCtx.close();
   }
 }
@@ -466,4 +628,35 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   anchor.click();
   anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export function canShareVideoFile(blob: Blob, filename: string, mimeType: string): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+    return false;
+  }
+  if (typeof File === 'undefined' || typeof navigator.canShare !== 'function') {
+    return false;
+  }
+  try {
+    const file = new File([blob], filename, { type: mimeType });
+    return navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
+}
+
+export async function shareVideoFile(
+  blob: Blob,
+  filename: string,
+  mimeType: string,
+): Promise<boolean> {
+  if (!canShareVideoFile(blob, filename, mimeType)) {
+    return false;
+  }
+  const file = new File([blob], filename, { type: mimeType });
+  await navigator.share({
+    files: [file],
+    title: filename,
+  });
+  return true;
 }

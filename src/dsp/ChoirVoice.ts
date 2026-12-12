@@ -1,4 +1,6 @@
 import { ArticulatorController } from './ArticulatorController';
+import { ConsonantEngine } from './ConsonantEngine';
+import { FormantClarifier } from './FormantClarifier';
 import { Glottis } from './Glottis';
 import { VocalTract } from './VocalTract';
 import {
@@ -13,10 +15,15 @@ import {
 export class ChoirVoice {
   public readonly glottis: Glottis;
   public readonly tract: VocalTract;
+  public readonly clarifier: FormantClarifier;
+  public readonly consonantEngine: ConsonantEngine;
   public readonly articulators: ArticulatorController;
   public readonly config: VoiceConfig;
 
   public effectiveTractScale: number;
+  public isLeadVoice = false;
+  public dictionClarity = 0.75;
+  public lastDryConsonant = 0;
   public activePhoneme = 'SIL';
   public activeSyllable = '';
   public activeWord = '';
@@ -27,16 +34,51 @@ export class ChoirVoice {
   private readonly manualTarget: ArticulatorTarget = createDefaultTarget();
   public manualActive = false;
 
+  private readonly sampleRate: number;
   private readonly seed: number;
+  private pitchMultiplier = 1.0;
+  private globalPitchSemitones = 0;
+
+  // Lead presence peaking biquad (~2900 Hz, +2.0 dB, Q=1.2)
+  private presB0 = 1;
+  private presB1 = 0;
+  private presB2 = 0;
+  private presA1 = 0;
+  private presA2 = 0;
+  private presX1 = 0;
+  private presX2 = 0;
+  private presY1 = 0;
+  private presY2 = 0;
 
   constructor(sampleRate: number, voiceIndex: number, config: VoiceConfig) {
+    this.sampleRate = sampleRate;
     this.seed = 1009 + voiceIndex * 7919;
     const vibratoOffset = ((voiceIndex % 5) - 2) * 0.19;
     this.glottis = new Glottis(sampleRate, this.seed, vibratoOffset);
     this.tract = new VocalTract(sampleRate, this.seed + 31);
+    this.clarifier = new FormantClarifier(sampleRate);
+    this.consonantEngine = new ConsonantEngine(sampleRate, this.seed + 97);
     this.articulators = new ArticulatorController(146.83);
     this.config = { ...config };
     this.effectiveTractScale = config.tractLengthScale;
+    this.setPitchShift(config.pitchShiftSemitones ?? 0);
+    this.initLeadPresenceFilter();
+  }
+
+  private initLeadPresenceFilter(): void {
+    const fc = 2900;
+    const Q = 1.2;
+    const gainDb = 2.0;
+    const A = Math.pow(10, gainDb / 40);
+    const w0 = (2 * Math.PI * fc) / this.sampleRate;
+    const alpha = Math.sin(w0) / (2 * Q);
+    const cosW0 = Math.cos(w0);
+    const a0 = 1 + alpha / A;
+    this.presB0 = (1 + alpha * A) / a0;
+    this.presB1 = (-2 * cosW0) / a0;
+    this.presB2 = (1 - alpha * A) / a0;
+    this.presA1 = (-2 * cosW0) / a0;
+    this.presA2 = (1 - alpha / A) / a0;
   }
 
   public configure(config: VoiceConfig): void {
@@ -50,11 +92,35 @@ export class ChoirVoice {
     this.config.gain = config.gain;
     this.config.muted = config.muted;
     this.config.solo = config.solo;
+    this.setPitchShift(config.pitchShiftSemitones ?? 0);
+  }
+
+  private updatePitchMultiplier(): void {
+    const total = clamp((this.config.pitchShiftSemitones ?? 0) + this.globalPitchSemitones, -24, 24);
+    this.pitchMultiplier = Math.pow(2.0, total / 12.0);
+  }
+
+  public setPitchShift(semitones: number): void {
+    const clamped = clamp(Math.round(semitones), -12, 12);
+    this.config.pitchShiftSemitones = clamped;
+    this.updatePitchMultiplier();
+  }
+
+  public setGlobalPitchShift(semitones: number): void {
+    this.globalPitchSemitones = clamp(Math.round(semitones), -12, 12);
+    this.updatePitchMultiplier();
   }
 
   public reset(): void {
     this.glottis.reset(this.seed);
     this.tract.reset(this.seed + 31);
+    this.clarifier.reset();
+    this.consonantEngine.reset(this.seed + 97);
+    this.lastDryConsonant = 0;
+    this.presX1 = 0;
+    this.presX2 = 0;
+    this.presY1 = 0;
+    this.presY2 = 0;
     this.articulators.snapTo(createDefaultTarget(146.83));
     this.activePhoneme = 'SIL';
     this.activeSyllable = '';
@@ -101,6 +167,7 @@ export class ChoirVoice {
   }
 
   public stepFromTarget(target: ArticulatorTarget, dt: number): number {
+    this.lastDryConsonant = 0;
     const state = this.articulators.step(target, dt);
     const glottal = this.glottis.step(state.pitchHz, state.tenseness, state.voicing, dt);
     const out = this.tract.step(glottal, state, this.effectiveTractScale, dt);
@@ -111,6 +178,8 @@ export class ChoirVoice {
     if (this.manualActive) {
       return this.stepFromTarget(this.manualTarget, dt);
     }
+
+    let diphthongBlend = 0;
 
     if (!span) {
       this.activePhoneme = 'SIL';
@@ -130,61 +199,135 @@ export class ChoirVoice {
       this.interpTarget.frication = 0.0;
       this.interpTarget.plosiveBurst = 0.0;
       this.interpTarget.pitchHz = this.articulators.current.pitchHz;
-      return this.stepFromTarget(this.interpTarget, dt);
-    }
+    } else {
+      this.activePhoneme = span.phoneme;
+      this.activeSyllable = span.syllable;
+      this.activeWord = span.word;
+      const shift = (this.config.pitchShiftSemitones ?? 0) + this.globalPitchSemitones;
+      this.activeMidiNote = span.midiNote > 0 ? clamp(span.midiNote + shift, 24, 108) : 0;
 
-    this.activePhoneme = span.phoneme;
-    this.activeSyllable = span.syllable;
-    this.activeWord = span.word;
-    this.activeMidiNote = span.midiNote;
-
-    const base = span.target;
-    if (span.endTarget && span.endSample > span.startSample) {
-      // Diphthongs transition across the final 38% of the vowel span
-      const frac = clamp(
-        (samplePos - span.startSample) / (span.endSample - span.startSample),
-        0,
-        1,
-      );
-      const blend = frac > 0.58 ? (frac - 0.58) / 0.42 : 0;
-      const end = span.endTarget;
+      const base = span.target;
       const t = this.interpTarget;
-      t.tongueIndex = base.tongueIndex + (end.tongueIndex - base.tongueIndex) * blend;
-      t.tongueDiameter = base.tongueDiameter + (end.tongueDiameter - base.tongueDiameter) * blend;
-      t.jawOpening = base.jawOpening + (end.jawOpening - base.jawOpening) * blend;
-      t.lipAperture = base.lipAperture + (end.lipAperture - base.lipAperture) * blend;
-      t.lipProtrusion = base.lipProtrusion + (end.lipProtrusion - base.lipProtrusion) * blend;
-      t.velum = base.velum + (end.velum - base.velum) * blend;
-      t.constrictionIndex =
-        base.constrictionIndex + (end.constrictionIndex - base.constrictionIndex) * blend;
-      t.constrictionDiameter =
-        base.constrictionDiameter + (end.constrictionDiameter - base.constrictionDiameter) * blend;
-      t.voicing = base.voicing + (end.voicing - base.voicing) * blend;
-      t.tenseness =
-        (base.tenseness + (end.tenseness - base.tenseness) * blend) * 0.7 +
-        this.config.baseTenseness * 0.3;
-      t.frication = base.frication + (end.frication - base.frication) * blend;
-      t.plosiveBurst = base.plosiveBurst + (end.plosiveBurst - base.plosiveBurst) * blend;
-      t.pitchHz = base.pitchHz;
-      return this.stepFromTarget(t, dt);
+      if (span.endTarget && span.endSample > span.startSample) {
+        // Hold primary vowel and perform a crisp choral diphthong off-glide over the final <= 220ms
+        const spanLen = span.endSample - span.startSample;
+        const glideSamples = Math.min(spanLen * 0.44, 0.22 * this.sampleRate);
+        const glideStart = span.endSample - glideSamples;
+        const u =
+          samplePos > glideStart && glideSamples > 1
+            ? clamp((samplePos - glideStart) / glideSamples, 0, 1)
+            : 0;
+        const blend = u * u * (3 - 2 * u);
+        diphthongBlend = blend;
+        const end = span.endTarget;
+        t.tongueIndex = base.tongueIndex + (end.tongueIndex - base.tongueIndex) * blend;
+        t.tongueDiameter = base.tongueDiameter + (end.tongueDiameter - base.tongueDiameter) * blend;
+        t.jawOpening = base.jawOpening + (end.jawOpening - base.jawOpening) * blend;
+        t.lipAperture = base.lipAperture + (end.lipAperture - base.lipAperture) * blend;
+        t.lipProtrusion = base.lipProtrusion + (end.lipProtrusion - base.lipProtrusion) * blend;
+        t.velum = base.velum + (end.velum - base.velum) * blend;
+        t.constrictionIndex =
+          base.constrictionIndex + (end.constrictionIndex - base.constrictionIndex) * blend;
+        t.constrictionDiameter =
+          base.constrictionDiameter + (end.constrictionDiameter - base.constrictionDiameter) * blend;
+        t.voicing = base.voicing + (end.voicing - base.voicing) * blend;
+        t.tenseness =
+          (base.tenseness + (end.tenseness - base.tenseness) * blend) * 0.7 +
+          this.config.baseTenseness * 0.3;
+        t.frication = base.frication + (end.frication - base.frication) * blend;
+        t.plosiveBurst = base.plosiveBurst + (end.plosiveBurst - base.plosiveBurst) * blend;
+        t.pitchHz = clamp(base.pitchHz * this.pitchMultiplier, 45, 1100);
+      } else {
+        // Blend voice's baseTenseness into phoneme tenseness gently
+        t.tongueIndex = base.tongueIndex;
+        t.tongueDiameter = base.tongueDiameter;
+        t.jawOpening = base.jawOpening;
+        t.lipAperture = base.lipAperture;
+        t.lipProtrusion = base.lipProtrusion;
+        t.velum = base.velum;
+        t.constrictionIndex = base.constrictionIndex;
+        t.constrictionDiameter = base.constrictionDiameter;
+        t.voicing = base.voicing;
+        t.tenseness = clamp(base.tenseness * 0.75 + this.config.baseTenseness * 0.25, 0.05, 0.96);
+        t.frication = base.frication;
+        t.plosiveBurst = base.plosiveBurst;
+        t.pitchHz = clamp(base.pitchHz * this.pitchMultiplier, 45, 1100);
+      }
     }
 
-    // Blend voice's baseTenseness into phoneme tenseness gently
-    const t = this.interpTarget;
-    t.tongueIndex = base.tongueIndex;
-    t.tongueDiameter = base.tongueDiameter;
-    t.jawOpening = base.jawOpening;
-    t.lipAperture = base.lipAperture;
-    t.lipProtrusion = base.lipProtrusion;
-    t.velum = base.velum;
-    t.constrictionIndex = base.constrictionIndex;
-    t.constrictionDiameter = base.constrictionDiameter;
-    t.voicing = base.voicing;
-    t.tenseness = clamp(base.tenseness * 0.75 + this.config.baseTenseness * 0.25, 0.05, 0.96);
-    t.frication = base.frication;
-    t.plosiveBurst = base.plosiveBurst;
-    t.pitchHz = base.pitchHz;
-    return this.stepFromTarget(t, dt);
+    const clarity = clamp(this.dictionClarity, 0, 1);
+    const state = this.articulators.step(this.interpTarget, dt);
+    const glottal = this.glottis.step(state.pitchHz, state.tenseness, state.voicing, dt);
+    const tractNoiseScale = (this.isLeadVoice ? 1.0 : 0.65) * Math.max(0, 1.0 - clarity * 1.15);
+    const tractOut = this.tract.step(
+      glottal,
+      state,
+      this.effectiveTractScale,
+      dt,
+      tractNoiseScale,
+    );
+    const clarOut = this.clarifier.step(
+      glottal,
+      this.activePhoneme,
+      diphthongBlend,
+      state.voicing,
+      this.effectiveTractScale,
+      clarity,
+      state.pitchHz,
+    );
+
+    const dryConsGain = clarity * (this.isLeadVoice ? 1.15 : 0.18) * (span?.gainScale ?? 1.0);
+    const dryCons = this.consonantEngine.step(
+      this.activePhoneme,
+      Boolean(span?.isRelease),
+      Boolean(span?.isOnset),
+      span ? span.startSample : -1,
+      glottal,
+      dryConsGain,
+    );
+    this.lastDryConsonant = dryCons * 0.78 * this.config.gain;
+
+    const clarMix = clamp(clarity * (this.isLeadVoice ? 1.25 : 1.15), 0, 1.0);
+    let sig = tractOut * (1.0 - clarMix) + clarOut * clarMix + dryCons * 0.22;
+
+    if (span) {
+      if (!span.isOnset && !span.isCoda && span.phoneme !== 'SIL') {
+        const attackSamples = Math.max(1, Math.round(0.022 * this.sampleRate));
+        const releaseSamples = Math.max(1, Math.round(0.020 * this.sampleRate));
+        const posInSpan = Math.max(0, samplePos - span.startSample);
+        const remInSpan = Math.max(0, span.endSample - samplePos);
+        const att =
+          span.isWordStart !== false && posInSpan < attackSamples
+            ? 0.90 + 0.10 * (posInSpan / attackSamples)
+            : 1.0;
+        const rel =
+          span.isWordEnd !== false && remInSpan < releaseSamples
+            ? 0.92 + 0.08 * (remInSpan / releaseSamples)
+            : 1.0;
+        const minEnv = att < rel ? att : rel;
+        const env = 1.0 - clarity * (1.0 - minEnv);
+        sig *= env * (span.gainScale ?? 1.0);
+      } else if (span.gainScale !== undefined) {
+        sig *= span.gainScale;
+      }
+    }
+
+    if (this.isLeadVoice && clarity > 0) {
+      let presY =
+        this.presB0 * sig +
+        this.presB1 * this.presX1 +
+        this.presB2 * this.presX2 -
+        this.presA1 * this.presY1 -
+        this.presA2 * this.presY2;
+      if (presY > -1e-20 && presY < 1e-20) presY = 0;
+      this.presX2 = this.presX1;
+      this.presX1 = sig;
+      this.presY2 = this.presY1;
+      this.presY1 = presY;
+      sig = (sig + (presY - sig) * clarity) * (1.0 + 0.16 * clarity);
+    }
+
+    return sig * this.config.gain;
   }
 
   public fillTelemetry(out: VoiceTelemetry): void {
@@ -212,7 +355,7 @@ export class ChoirVoice {
     out.voicing = st.voicing;
     out.tenseness = st.tenseness;
     out.glottalEnergy = this.glottis.lastEnergy;
-    out.turbulenceEnergy = this.tract.lastTurbulenceEnergy;
+    out.turbulenceEnergy = Math.max(this.tract.lastTurbulenceEnergy, this.consonantEngine.lastEnergy);
     out.turbulenceIndex = this.tract.lastTurbulenceIndex;
     out.tractLengthScale = this.effectiveTractScale;
     out.midiNote = this.activeMidiNote;

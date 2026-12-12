@@ -40,16 +40,16 @@ export class ArticulatorController {
   private ensureDecayCache(dt: number): void {
     if (dt === this.lastDt) return;
     this.lastDt = dt;
-    this.eTongue = Math.exp(-36.0 * dt);
-    this.eJaw = Math.exp(-32.0 * dt);
-    this.eLip = Math.exp(-55.0 * dt);
-    this.eVelum = Math.exp(-50.0 * dt);
-    this.eCons = Math.exp(-95.0 * dt);
-    this.eVoice = Math.exp(-75.0 * dt);
-    this.eTen = Math.exp(-40.0 * dt);
-    this.eFric = Math.exp(-110.0 * dt);
-    this.eBurst = Math.exp(-125.0 * dt);
-    this.ePitch = Math.exp(-44.0 * dt);
+    this.eTongue = Math.exp(-58.0 * dt);
+    this.eJaw = Math.exp(-52.0 * dt);
+    this.eLip = Math.exp(-88.0 * dt);
+    this.eVelum = Math.exp(-82.0 * dt);
+    this.eCons = Math.exp(-210.0 * dt);
+    this.eVoice = Math.exp(-155.0 * dt);
+    this.eTen = Math.exp(-55.0 * dt);
+    this.eFric = Math.exp(-160.0 * dt);
+    this.eBurst = Math.exp(-185.0 * dt);
+    this.ePitch = Math.exp(-78.0 * dt);
   }
 
   public snapTo(target: ArticulatorTarget): void {
@@ -96,7 +96,7 @@ export class ArticulatorController {
 
     // Tongue body (smooth vowel glides)
     {
-      const w = 36.0;
+      const w = 58.0;
       const e = this.eTongue;
       const dx1 = this.current.tongueIndex - target.tongueIndex;
       const v1 = this.vTongueIndex;
@@ -111,7 +111,7 @@ export class ArticulatorController {
 
     // Jaw
     {
-      const w = 32.0;
+      const w = 52.0;
       const e = this.eJaw;
       const dx = this.current.jawOpening - target.jawOpening;
       const v = this.vJawOpening;
@@ -121,7 +121,7 @@ export class ArticulatorController {
 
     // Lips
     {
-      const w = 55.0;
+      const w = 88.0;
       const e = this.eLip;
       const dx1 = this.current.lipAperture - target.lipAperture;
       const v1 = this.vLipAperture;
@@ -136,7 +136,7 @@ export class ArticulatorController {
 
     // Velum
     {
-      const w = 50.0;
+      const w = 82.0;
       const e = this.eVelum;
       const dx = this.current.velum - target.velum;
       const v = this.vVelum;
@@ -146,7 +146,7 @@ export class ArticulatorController {
 
     // Consonant constriction
     {
-      const w = 95.0;
+      const w = 210.0;
       const e = this.eCons;
       const dx1 = this.current.constrictionIndex - target.constrictionIndex;
       const v1 = this.vConstrictionIndex;
@@ -163,14 +163,14 @@ export class ArticulatorController {
 
     // Voicing & tenseness
     {
-      const wV = 75.0;
+      const wV = 155.0;
       const eV = this.eVoice;
       const dxV = this.current.voicing - target.voicing;
       const vV = this.vVoicing;
       this.current.voicing = target.voicing + (dxV + (vV + wV * dxV) * safeDt) * eV;
       this.vVoicing = (vV - wV * (vV + wV * dxV) * safeDt) * eV;
 
-      const wT = 40.0;
+      const wT = 55.0;
       const eT = this.eTen;
       const dxT = this.current.tenseness - target.tenseness;
       const vT = this.vTenseness;
@@ -180,14 +180,14 @@ export class ArticulatorController {
 
     // Frication & plosive burst
     {
-      const wF = 110.0;
+      const wF = 160.0;
       const eF = this.eFric;
       const dxF = this.current.frication - target.frication;
       const vF = this.vFrication;
       this.current.frication = target.frication + (dxF + (vF + wF * dxF) * safeDt) * eF;
       this.vFrication = (vF - wF * (vF + wF * dxF) * safeDt) * eF;
 
-      const wP = 125.0;
+      const wP = 185.0;
       const eP = this.eBurst;
       const dxP = this.current.plosiveBurst - target.plosiveBurst;
       const vP = this.vPlosiveBurst;
@@ -197,7 +197,7 @@ export class ArticulatorController {
 
     // Pitch glide
     {
-      const wPitch = 44.0;
+      const wPitch = 78.0;
       const ePitch = this.ePitch;
       const dx = this.current.pitchHz - target.pitchHz;
       const v = this.vPitchHz;

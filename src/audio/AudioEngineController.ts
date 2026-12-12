@@ -11,6 +11,14 @@ import {
   unpackTelemetry,
 } from '../dsp/types';
 
+function isMobileContext(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia?.('(pointer: coarse)').matches ||
+    /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+  );
+}
+
 interface WorkletTelemetryMessage {
   type: 'telemetry';
   voiceCount: number;
@@ -47,6 +55,8 @@ export class AudioEngineController {
     genderShift: 0.0,
     reverbMix: 0.36,
     masterGain: 0.85,
+    dictionClarity: 0.75,
+    globalPitchSemitones: 0,
   };
 
   private readonly telemetryList: VoiceTelemetry[] = Array.from(
@@ -72,7 +82,8 @@ export class AudioEngineController {
 
   public async ensureStarted(): Promise<void> {
     if (this.audioCtx) {
-      if (this.audioCtx.state === 'suspended') {
+      const state = this.audioCtx.state as string;
+      if (state === 'suspended' || state === 'interrupted') {
         await this.audioCtx.resume();
       }
       return;
@@ -81,62 +92,92 @@ export class AudioEngineController {
       return this.initPromise;
     }
 
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioCtx({ sampleRate: DEFAULT_SAMPLE_RATE, latencyHint: 'interactive' });
+    } catch {
+      ctx = new AudioCtx();
+    }
+
+    // Resume and unlock hardware output synchronously inside the user gesture token for iOS Safari
+    const resumePromise = ctx.resume().catch(() => {});
+    try {
+      const silentBuf = ctx.createBuffer(1, 1, ctx.sampleRate);
+      const silentSrc = ctx.createBufferSource();
+      silentSrc.buffer = silentBuf;
+      silentSrc.connect(ctx.destination);
+      silentSrc.start(0);
+    } catch {
+      // Ignore unlock failures on restricted contexts
+    }
+
+    this.audioCtx = ctx;
+    this.sampleRate = ctx.sampleRate;
+
     this.initPromise = (async () => {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const ctx = new AudioCtx({ sampleRate: DEFAULT_SAMPLE_RATE });
-      this.audioCtx = ctx;
-      this.sampleRate = ctx.sampleRate;
-
-      let workletLoaded = false;
-      if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
-        const blob = new Blob([workletCode], { type: 'application/javascript' });
-        const blobUrl = URL.createObjectURL(blob);
-        try {
-          await ctx.audioWorklet.addModule(blobUrl);
-          const node = new AudioWorkletNode(ctx, 'vocalwire-processor', {
-            numberOfInputs: 0,
-            numberOfOutputs: 1,
-            outputChannelCount: [2],
-          });
-          node.port.onmessage = (event: MessageEvent<WorkletTelemetryMessage>) => {
-            if (event.data?.type === 'telemetry') {
-              this.handleWorkletTelemetry(event.data);
-            }
-          };
-          node.connect(ctx.destination);
-          this.workletNode = node;
-          this.usingFallback = false;
-          workletLoaded = true;
-          this.onAudioBackendReady?.('worklet');
-        } catch {
-          workletLoaded = false;
-        } finally {
-          URL.revokeObjectURL(blobUrl);
+      try {
+        let workletLoaded = false;
+        if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+          const blob = new Blob([workletCode], { type: 'application/javascript' });
+          const blobUrl = URL.createObjectURL(blob);
+          try {
+            await ctx.audioWorklet.addModule(blobUrl);
+            const node = new AudioWorkletNode(ctx, 'vocalwire-processor', {
+              numberOfInputs: 0,
+              numberOfOutputs: 1,
+              outputChannelCount: [2],
+            });
+            node.port.onmessage = (event: MessageEvent<WorkletTelemetryMessage>) => {
+              if (event.data?.type === 'telemetry') {
+                this.handleWorkletTelemetry(event.data);
+              }
+            };
+            node.connect(ctx.destination);
+            this.workletNode = node;
+            this.usingFallback = false;
+            workletLoaded = true;
+            this.onAudioBackendReady?.('worklet');
+          } catch {
+            workletLoaded = false;
+          } finally {
+            URL.revokeObjectURL(blobUrl);
+          }
         }
-      }
 
-      if (!workletLoaded) {
-        this.initFallbackScriptProcessor(ctx);
-      }
+        if (!workletLoaded) {
+          this.initFallbackScriptProcessor(ctx);
+        }
 
-      if (ctx.state === 'suspended') {
-        await ctx.resume();
-      }
+        await resumePromise;
+        const postState = ctx.state as string;
+        if (postState === 'suspended' || postState === 'interrupted') {
+          await ctx.resume();
+        }
 
-      // Sync current score & parameters into newly started audio processor
-      if (this.currentScore) {
-        this.postToBackend({
-          type: 'loadScore',
-          score: this.currentScore,
-          preservePlaybackState: true,
-        });
-        this.postToBackend({ type: 'seek', samplePosition: this.samplePosition });
-      }
-      this.postToBackend({ type: 'setParams', params: this.globalParams });
-      if (this.isPlaying) {
-        this.postToBackend({ type: 'play' });
+        // Sync current score & parameters into newly started audio processor
+        if (this.currentScore) {
+          this.postToBackend({
+            type: 'loadScore',
+            score: this.currentScore,
+            preservePlaybackState: true,
+          });
+          this.postToBackend({ type: 'seek', samplePosition: this.samplePosition });
+        }
+        this.postToBackend({ type: 'setParams', params: this.globalParams });
+        if (this.isPlaying) {
+          this.postToBackend({ type: 'play' });
+        }
+      } catch (err) {
+        this.initPromise = null;
+        if (this.audioCtx === ctx) {
+          this.audioCtx = null;
+          void ctx.close().catch(() => {});
+        }
+        throw err;
       }
     })();
 
@@ -148,7 +189,7 @@ export class AudioEngineController {
     this.fallbackEngine = engine;
     this.usingFallback = true;
 
-    const bufferSize = 1024;
+    const bufferSize = isMobileContext() ? 2048 : 1024;
     const node = ctx.createScriptProcessor(bufferSize, 0, 2);
     const tmpL = new Float32Array(bufferSize);
     const tmpR = new Float32Array(bufferSize);

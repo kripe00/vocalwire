@@ -1,5 +1,6 @@
-import { PhonemeCode } from '../dsp/types';
+import { LanguageCode, PhonemeCode } from '../dsp/types';
 import { getCmuDictionary } from './cmuDict';
+import { norwegianWordToPhonemes } from './noG2p';
 import { isVowelPhoneme } from './PhonemeTable';
 
 export interface Syllable {
@@ -20,17 +21,17 @@ export interface ParsedLyrics {
   phrases: string[][];
 }
 
-// Common valid English 2- and 3-phoneme onset clusters for Maximal Onset Principle
+// Common valid English & Norwegian 2- and 3-phoneme onset clusters for Maximal Onset Principle
 const VALID_ONSETS_2 = new Set([
-  'P L', 'P R', 'B L', 'B R', 'T R', 'T W', 'D R', 'D W',
-  'K L', 'K R', 'K W', 'G L', 'G R', 'G W',
-  'F L', 'F R', 'TH R', 'TH W', 'SH R',
-  'S P', 'S T', 'S K', 'S M', 'S N', 'S L', 'S W', 'S F',
+  'P L', 'P R', 'P RR', 'P LL', 'B L', 'B R', 'B RR', 'B LL', 'T R', 'T RR', 'T W', 'T V', 'D R', 'D RR', 'D W', 'D V',
+  'K L', 'K R', 'K RR', 'K LL', 'K W', 'K V', 'G L', 'G R', 'G RR', 'G LL', 'G W',
+  'F L', 'F R', 'F RR', 'F LL', 'TH R', 'TH W', 'SH R', 'V R', 'V RR',
+  'S P', 'S T', 'S K', 'S M', 'S N', 'S L', 'S LL', 'S W', 'S V', 'S F',
   'HH W', 'HH Y', 'M Y', 'N Y', 'F Y', 'V Y', 'K Y', 'P Y', 'B Y', 'T Y', 'D Y',
 ]);
 
 const VALID_ONSETS_3 = new Set([
-  'S P L', 'S P R', 'S T R', 'S K R', 'S K W', 'S K Y', 'S P Y',
+  'S P L', 'S P LL', 'S P R', 'S P RR', 'S T R', 'S T RR', 'S T Y', 'S K R', 'S K RR', 'S K LL', 'S K W', 'S K Y', 'S P Y',
 ]);
 
 function isValidOnsetCluster(cluster: PhonemeCode[]): boolean {
@@ -59,9 +60,15 @@ const CONTRACTIONS: Record<string, PhonemeCode[]> = {
   "i'll": ['AY', 'L'],
   "we'll": ['W', 'IY', 'L'],
   "you'll": ['Y', 'UW', 'L'],
+  "ye'll": ['Y', 'IY', 'L'],
   "i've": ['AY', 'V'],
+  "i'd": ['AY', 'D'],
+  "they'd": ['DH', 'EY', 'D'],
+  "e'er": ['EH', 'R'],
   "we've": ['W', 'IY', 'V'],
   "they've": ['DH', 'EY', 'V'],
+  "'twas": ['T', 'W', 'AA', 'Z'],
+  "what's": ['W', 'AH', 'T', 'S'],
 };
 
 /**
@@ -312,7 +319,13 @@ export function ruleBasedG2P(rawWord: string): PhonemeCode[] {
   return out;
 }
 
-export function wordToPhonemes(rawWord: string): { phonemes: PhonemeCode[]; source: 'dict' | 'rules' } {
+export function wordToPhonemes(
+  rawWord: string,
+  language: LanguageCode = 'en',
+): { phonemes: PhonemeCode[]; source: 'dict' | 'rules' } {
+  if (language === 'no') {
+    return norwegianWordToPhonemes(rawWord);
+  }
   const cleaned = rawWord.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/g, '');
   if (!cleaned) return { phonemes: ['AH'], source: 'rules' };
 
@@ -347,7 +360,11 @@ export function wordToPhonemes(rawWord: string): { phonemes: PhonemeCode[]; sour
   if (alphaOnly.endsWith('ing') && alphaOnly.length > 4) {
     const stem1 = alphaOnly.slice(0, -3);
     const stem2 = `${stem1}e`;
-    const match = dict.get(stem1) ?? dict.get(stem2);
+    let match: PhonemeCode[] | undefined;
+    if (stem1.length >= 3 && stem1[stem1.length - 1] === stem1[stem1.length - 2]) {
+      match = dict.get(stem1.slice(0, -1));
+    }
+    match = match ?? dict.get(stem2) ?? dict.get(stem1);
     if (match) {
       return { phonemes: [...match, 'IH', 'NG'], source: 'dict' };
     }
@@ -384,6 +401,19 @@ export function wordToPhonemes(rawWord: string): { phonemes: PhonemeCode[]; sour
     const match = dict.get(stem);
     if (match) {
       return { phonemes: [...match, 'Z'], source: 'dict' };
+    }
+  }
+  if (alphaOnly.endsWith('es') && alphaOnly.length > 3) {
+    const stem1 = alphaOnly.slice(0, -1);
+    const stem2 = alphaOnly.slice(0, -2);
+    const match = dict.get(stem1) ?? dict.get(stem2);
+    if (match) {
+      const last = match[match.length - 1];
+      if (last === 'S' || last === 'Z' || last === 'SH' || last === 'ZH' || last === 'CH' || last === 'JH') {
+        return { phonemes: [...match, 'IH', 'Z'], source: 'dict' };
+      }
+      const voiceless = last === 'P' || last === 'T' || last === 'K' || last === 'F' || last === 'TH';
+      return { phonemes: [...match, voiceless ? 'S' : 'Z'], source: 'dict' };
     }
   }
   if (alphaOnly.endsWith('s') && !alphaOnly.endsWith('ss') && alphaOnly.length > 2) {
@@ -480,15 +510,29 @@ export function syllabifyWord(
   rawWord: string,
   phraseIndex = 0,
   wordIndexInPhrase = 0,
+  language: LanguageCode = 'en',
 ): Syllable[] {
   const displayWord = rawWord.replace(/[_]/g, '').trim();
   if (!displayWord) return [];
 
   if (displayWord.includes('-')) {
     const parts = displayWord.split('-').filter((p) => p.length > 0);
+    const wholeClean = displayWord.replace(/-/g, '').replace(/^[^a-zA-Z0-9'æøåÆØÅ]+|[^a-zA-Z0-9'æøåÆØÅ]+$/g, '');
+    if (wholeClean) {
+      const { phonemes, source } = wordToPhonemes(wholeClean, language);
+      const wholeSylls = syllabifyPhonemes(phonemes, wholeClean, source, phraseIndex, wordIndexInPhrase);
+      if (wholeSylls.length === parts.length) {
+        return wholeSylls.map((s, idx) => ({
+          ...s,
+          text: parts[idx],
+          isWordStart: idx === 0,
+          isWordEnd: idx === parts.length - 1,
+        }));
+      }
+    }
     const result: Syllable[] = [];
     parts.forEach((part, idx) => {
-      const { phonemes, source } = wordToPhonemes(part);
+      const { phonemes, source } = wordToPhonemes(part, language);
       const subs = syllabifyPhonemes(phonemes, displayWord.replace(/-/g, ''), source, phraseIndex, wordIndexInPhrase);
       for (const s of subs) {
         result.push({
@@ -502,8 +546,8 @@ export function syllabifyWord(
     return result;
   }
 
-  const cleanDisplay = displayWord.replace(/^[^a-zA-Z0-9']+|[^a-zA-Z0-9']+$/g, '');
-  const { phonemes, source } = wordToPhonemes(cleanDisplay || displayWord);
+  const cleanDisplay = displayWord.replace(/^[^a-zA-Z0-9'æøåÆØÅ]+|[^a-zA-Z0-9'æøåÆØÅ]+$/g, '');
+  const { phonemes, source } = wordToPhonemes(cleanDisplay || displayWord, language);
   return syllabifyPhonemes(
     phonemes,
     cleanDisplay || displayWord,
@@ -516,7 +560,10 @@ export function syllabifyWord(
 /**
  * Parse multiline lyrics into phrase arrays and ordered singing syllables.
  */
-export function parseLyricsToSyllables(lyrics: string): ParsedLyrics {
+export function parseLyricsToSyllables(
+  lyrics: string,
+  language: LanguageCode = 'en',
+): ParsedLyrics {
   const rawLines = lyrics
     .split(/\n+|\s*\/\s*/)
     .map((l) => l.trim())
@@ -530,11 +577,11 @@ export function parseLyricsToSyllables(lyrics: string): ParsedLyrics {
     const phraseWords: string[] = [];
 
     rawTokens.forEach((token) => {
-      const cleanWord = token.replace(/-/g, '').replace(/^[^a-zA-Z0-9']+|[^a-zA-Z0-9']+$/g, '');
+      const cleanWord = token.replace(/-/g, '').replace(/^[^a-zA-Z0-9'æøåÆØÅ]+|[^a-zA-Z0-9'æøåÆØÅ]+$/g, '');
       if (!cleanWord) return;
       const wordIdx = phraseWords.length;
       phraseWords.push(cleanWord);
-      const wordSylls = syllabifyWord(token, phraseIndex, wordIdx);
+      const wordSylls = syllabifyWord(token, phraseIndex, wordIdx, language);
       for (const s of wordSylls) {
         syllables.push(s);
       }

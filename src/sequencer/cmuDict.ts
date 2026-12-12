@@ -874,6 +874,7 @@ face:F EY S
 fact:F AE K T
 factor:F AE K T ER
 fade:F EY D
+fading:F EY D IH NG
 fail:F EY L
 faint:F EY N T
 fair:F EH R
@@ -1162,6 +1163,7 @@ hail:HH EY L
 hair:HH EH R
 half:HH AE F
 hall:HH AO L
+hallelujah:HH AE L AH L UW Y AH
 halo:HH EY L OW
 halt:HH AO L T
 hammer:HH AE M ER
@@ -2979,6 +2981,7 @@ vital:V AY T AH L
 vivid:V IH V AH D
 vocal:V OW K AH L
 voice:V OY S
+voices:V OY S IH Z
 void:V OY D
 volt:V OW L T
 volume:V AA L Y UW M
@@ -4993,6 +4996,7 @@ estimate:EH S T AH M EY T
 estuary:EH S CH UW EH R IY
 etch:EH CH
 eternity:IH T ER N AH T IY
+ethereal:IH TH IH R IY AH L
 ethic:EH TH IH K
 ethnic:EH TH N IH K
 eulogy:Y UW L AH JH IY
@@ -9905,6 +9909,79 @@ zoo:Z UW
 zoology:Z OW AA L AH JH IY
 zucchini:Z UW K IY N IY
 zydeco:Z AY D AH K OW
+acquaintance:AH K W EY N T AH N S
+auld:AO L D
+forgot:F ER G AA T
+lang:L AE NG
+syne:S AY N
+fairest:F EH R IH S T
+jesus:JH IY Z AH S
+thou:DH AW
+afore:AH F AO R
+bonnie:B AA N IY
+braes:B R EY Z
+gae:G EY
+loch:L AA K
+lomond:L OW M AH N D
+scotland:S K AA T L AH N D
+ye:Y IY
+yon:Y AA N
+nay:N EY
+botheration:B AA DH ER EY SH AH N
+consolation:K AA N S AH L EY SH AH N
+cratur:K R EY CH ER
+gout:G AW T
+newspaper:N UW Z P EY P ER
+physic:F IH Z IH K
+poteen:P AA T IY N
+alehouse:EY L HH AW S
+ben:B EH N
+clearer:K L IH R ER
+draught:D R AE F T
+fairer:F EH R ER
+gloaming:G L OW M IH NG
+hotter:HH AA T ER
+milder:M AY L D ER
+purer:P Y UH R ER
+softer:S AO F T ER
+stronger:S T R AO NG G ER
+sweeter:S W IY T ER
+thine:DH AY N
+trusty:T R AH S T IY
+brunel:B R UW N EH L
+eoghain:OW AH N
+inis:IH N IH SH
+mister:M IH S T ER
+philosopher:F AH L AA S AH F ER
+thames:T EH M Z
+an:AE N
+caw:K AO
+dug:D AH G
+evermore:EH V ER M AO R
+faltoo:F AO L T UW
+farah:F AA R AH
+fiddler:F IH D L ER
+foundations:F AW N D EY SH AH N Z
+hey:HH EY
+lasses:L AE S IH Z
+norsemen:N AO R S M AH N
+pinewood:P AY N W UH D
+raltoora:R AO L T UW R AH
+riltoo:R IH L T UW
+settled:S EH T AH L D
+dearest:D IH R IH S T
+billowing:B IH L OW IH NG
+shenandoah:SH EH N AH N D OW
+missouri:M IH Z UH R IY
+johnny:JH AA N IY
+comrades:K AA M R AE D Z
+parting:P AA R T IH NG
+sweethearts:S W IY T HH AA R T S
+goodnight:G UH D N AY T
+wages:W EY JH IH Z
+rolling:R OW L IH NG
+gently:JH EH N T L IY
+winds:W IH N D Z
 `;
 
 let parsedMap: Map<string, PhonemeCode[]> | null = null;

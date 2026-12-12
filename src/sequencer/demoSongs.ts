@@ -1,133 +1,1563 @@
 import { ChoirSong, NoteEvent } from './ChoirScheduler';
 
-function makeTrackNotes(events: Array<[number, number]>): NoteEvent[] {
+function makeTrackNotes(events: Array<[number, number, boolean?]>): NoteEvent[] {
   let beat = 0;
-  return events.map(([durationBeats, midiNote]) => {
-    const note: NoteEvent = {
-      startBeat: beat,
-      durationBeats,
-      midiNote,
-    };
+  const out: NoteEvent[] = [];
+  for (const [durationBeats, midiNote, melisma] of events) {
+    if (midiNote > 0) {
+      out.push({
+        startBeat: beat,
+        durationBeats,
+        midiNote,
+        ...(melisma ? { melisma: true } : {}),
+      });
+    }
     beat += durationBeats;
-    return note;
-  });
+  }
+  return out;
 }
 
 /**
- * Demo 1: "Midnight Barbershop"
- * 4-part close harmony (Bass, Baritone, Tenor, Lead) in F Major with classic
- * secondary dominant barbershop swipes and resonant sustained tag.
- * 32 syllable-matched chord events (32 beats = 20s @ 96 BPM).
+ * Demo 1: "Auld Lang Syne"
+ * 4-part traditional choral arrangement in F Major (Verses 1 & 2 + Choruses).
+ * 104 syllable-matched chord events (128 beats = 85.3s @ 90 BPM).
  */
-const BARBERSHOP_LYRICS = `Soft-ly the mid-night stars a-glow
-Sing through the sil-ver shad-ows low
-Voi-ces in gold-en har-mo-ny
-Fad-ing in sweet e-ter-ni-ty`;
+const AULD_LANG_SYNE_LYRICS = `Should auld ac-quain-tance be for-got
+And nev-er brought to mind
+Should auld ac-quain-tance be for-got
+And days of auld lang syne
+For auld lang syne my dear
+For auld lang syne
+We'll take a cup of kind-ness yet
+For days of auld lang syne
+And there's a hand my trus-ty friend
+And give a hand of thine
+And we will take a right good draught
+For days of auld lang syne
+For auld lang syne my dear
+For auld lang syne
+We'll take a cup of kind-ness yet
+For days of auld lang syne`;
 
-// 32 chord steps matching the 32 syllables above
-const BARBERSHOP_CHORDS: Array<[number, number, number, number, number]> = [
-  // Phrase 1: Soft-ly (2) the (1) mid-night (2) stars (1) a-glow (2) -> 8 chords
-  [1.0, 41, 53, 57, 60], // Fmaj: F2 F3 A3 C4 ("Soft-")
-  [0.5, 41, 52, 57, 60], // Fmaj7 ("-ly")
-  [0.5, 45, 52, 57, 60], // Am/F ("the")
-  [1.0, 38, 50, 54, 62], // D7 ("mid-")
-  [1.0, 38, 48, 54, 60], // D7 swipe ("-night")
-  [1.0, 43, 53, 59, 62], // G7 ("stars")
-  [1.0, 43, 53, 59, 64], // G13 ("a-")
-  [2.0, 48, 52, 58, 64], // C7 ("-glow")
+const AULD_LANG_SYNE_NO_LYRICS = `Skal gam-melt venn-skap glem-mes bort
+Og al-dri min-nes mer
+Skal gam-melt venn-skap glem-mes bort
+Og da-ger som har gått
+For gam-le da-ger kjær
+For gam-le år
+Vi løf-ter glas-set varmt i kveld
+For da-ger som har gått
+Så rekk meg hån-den kjæ-re venn
+Og gi meg din i dag
+Så drik-ker vi en ven-ne-skål
+For da-ger som har gått
+For gam-le da-ger kjær
+For gam-le år
+Vi løf-ter glas-set varmt i kveld
+For da-ger som har gått`;
 
-  // Phrase 2: Sing (1) through (1) the (1) sil-ver (2) shad-ows (2) low (1) -> 8 chords
-  [1.0, 41, 53, 57, 65], // F ("Sing")
-  [0.5, 41, 51, 57, 65], // F7 ("through")
-  [0.5, 46, 53, 58, 65], // Bb ("the")
-  [1.0, 46, 53, 56, 62], // Bb7 ("sil-")
-  [1.0, 46, 52, 58, 60], // Gm7b5 ("-ver")
-  [1.0, 45, 51, 57, 63], // F7/A ("shad-")
-  [1.0, 44, 50, 56, 62], // Abdim7 ("-ows")
-  [2.0, 43, 50, 55, 62], // Gm7 ("low")
+const AULD_LANG_SYNE_SECTION_CHORDS: Array<[number, number, number, number, number]> = [
+  // Line 1: Should (1) auld (1.5) ac- (.5) quain- (1) tance (1) be (1.5) for- (.5) got (1)
+  [1.0, 48, 52, 55, 60],
+  [1.5, 41, 53, 57, 65],
+  [0.5, 41, 53, 57, 65],
+  [1.0, 45, 53, 60, 65],
+  [1.0, 45, 57, 60, 69],
+  [1.5, 48, 55, 60, 67],
+  [0.5, 48, 52, 58, 65],
+  [1.0, 48, 52, 58, 67],
 
-  // Phrase 3: Voi-ces (2) in (1) gold-en (2) har-mo-ny (3) -> 8 chords
-  [1.0, 48, 55, 58, 64], // C7 ("Voi-")
-  [0.5, 48, 53, 58, 62], // C9sus4 ("-ces")
-  [0.5, 41, 53, 57, 60], // F ("in")
-  [1.0, 43, 53, 59, 65], // G7 ("gold-")
-  [1.0, 43, 52, 58, 64], // C7/G ("-en")
-  [1.0, 45, 52, 57, 65], // Dm9/A ("har-")
-  [1.0, 44, 53, 56, 65], // Bbm6/Ab ("-mo-")
-  [2.0, 43, 53, 55, 64], // C9/G ("-ny")
+  // Line 2: And (1) nev- (1.5) er (.5) brought (1) to (1) mind (3)
+  [1.0, 48, 52, 60, 69],
+  [1.5, 41, 53, 57, 65],
+  [0.5, 41, 53, 57, 65],
+  [1.0, 45, 53, 60, 69],
+  [1.0, 48, 57, 65, 72],
+  [3.0, 46, 53, 62, 74],
 
-  // Phrase 4: Fad-ing (2) in (1) sweet (1) e-ter-ni-ty (4) -> 8 chords
-  [1.0, 41, 53, 57, 65], // F ("Fad-")
-  [1.0, 40, 52, 58, 64], // C7/E ("-ing")
-  [1.0, 38, 50, 57, 62], // Dm7 ("in")
-  [1.0, 46, 53, 58, 62], // Bbmaj7 ("sweet")
-  [0.75, 48, 55, 58, 64], // C7 ("e-")
-  [0.75, 46, 52, 58, 64], // C7/Bb ("-ter-")
-  [0.75, 45, 53, 57, 65], // F/A ("-ni-")
-  [3.75, 41, 53, 57, 65], // F6/F resonant tag ("-ty")
+  // Line 3: Should (1) auld (1.5) ac- (.5) quain- (1) tance (1) be (1.5) for- (.5) got (1)
+  [1.0, 46, 53, 62, 74],
+  [1.5, 45, 53, 65, 72],
+  [0.5, 45, 53, 60, 69],
+  [1.0, 41, 53, 60, 69],
+  [1.0, 41, 53, 57, 65],
+  [1.5, 43, 55, 62, 67],
+  [0.5, 43, 53, 58, 65],
+  [1.0, 48, 55, 58, 67],
+
+  // Line 4: And (1) days (1.5) of (.5) auld (1) lang (1) syne (3)
+  [1.0, 48, 52, 60, 69],
+  [1.5, 38, 53, 57, 65],
+  [0.5, 38, 50, 57, 62],
+  [1.0, 46, 53, 58, 62],
+  [1.0, 48, 52, 58, 60],
+  [3.0, 41, 53, 57, 65],
+
+  // Line 5: For (1) auld (1.5) lang (.5) syne (1) my (1) dear (3)
+  [1.0, 46, 53, 62, 74],
+  [1.5, 45, 53, 65, 72],
+  [0.5, 45, 53, 60, 69],
+  [1.0, 41, 53, 60, 69],
+  [1.0, 41, 53, 57, 65],
+  [3.0, 48, 55, 60, 67],
+
+  // Line 6: For (1) auld (2) lang (2) syne (3)
+  [1.0, 43, 55, 62, 74],
+  [2.0, 45, 53, 65, 72],
+  [2.0, 45, 57, 60, 69],
+  [3.0, 46, 53, 62, 74],
+
+  // Line 7: We'll (1) take (1.5) a (.5) cup (1) of (1) kind- (1.5) ness (.5) yet (1)
+  [1.0, 46, 53, 62, 74],
+  [1.5, 45, 53, 65, 72],
+  [0.5, 45, 53, 60, 69],
+  [1.0, 41, 53, 60, 69],
+  [1.0, 41, 53, 57, 65],
+  [1.5, 43, 55, 62, 67],
+  [0.5, 43, 53, 58, 65],
+  [1.0, 48, 55, 58, 67],
+
+  // Line 8: For (1) days (1.5) of (.5) auld (1) lang (1) syne (3)
+  [1.0, 48, 52, 60, 69],
+  [1.5, 38, 53, 57, 65],
+  [0.5, 38, 50, 57, 62],
+  [1.0, 46, 53, 58, 62],
+  [1.0, 48, 52, 58, 60],
+  [3.0, 41, 53, 57, 65],
+];
+
+const AULD_LANG_SYNE_CHORDS: Array<[number, number, number, number, number]> = [
+  ...AULD_LANG_SYNE_SECTION_CHORDS,
+  ...AULD_LANG_SYNE_SECTION_CHORDS,
 ];
 
 /**
- * Demo 2: "Solaris Awakening"
- * 5-part dramatic sci-fi choir (Sub-Bass dipping to D2/C2 vocal fry, Bass, Tenor, Alto, Lead).
- * 32 syllable-matched harmonic events (36 beats = 28.4s @ 76 BPM).
+ * Demo 2: "Daisy Bell" (Bicycle Built for Two)
+ * 4-part waltz choir arrangement in F Major (3/4 time, 64 bars = 192 beats = 73.8s @ 156 BPM).
+ * Homage to the historic 1961 Kelly-Lochbaum vocal tract synthesis demo.
+ * 102 syllable-matched chord events.
  */
-const SOLARIS_LYRICS = `Deep in the si-lent star-light void
-Waves of e-ther-e-al fire rise
-Chan-nels of light a-wak-en now
-So-lar-is breathes a-cross the skies`;
+const DAISY_BELL_LYRICS = `Dai-sy Dai-sy
+give me your an-swer do
+I'm half cra-zy
+all for the love of you
+It won't be a sty-lish mar-riage
+I can't af-ford a car-riage
+But you'll look sweet up-on the seat
+of a bi-cy-cle built for two
+Dai-sy Dai-sy
+tell me you love me true
+I'm half cra-zy
+dream-ing all day of you
+It won't be a sty-lish mar-riage
+I can't af-ford a car-riage
+But you'll look sweet up-on the seat
+of a bi-cy-cle built for two`;
 
-// 32 chord steps matching the 32 syllables above
-const SOLARIS_CHORDS: Array<[number, number, number, number, number, number]> = [
-  // Phrase 1: Deep (1) in (1) the (1) si-lent (2) star-light (2) void (1) -> 8 chords
-  [1.5, 38, 50, 57, 62, 65], // Dm (D2 sub-bass vocal fry!)
-  [0.5, 38, 50, 57, 62, 65], // Dm
-  [0.5, 38, 50, 57, 62, 67], // Dm11
-  [1.0, 36, 48, 55, 60, 67], // C/D -> C2 sub-bass fry!
-  [1.0, 36, 48, 55, 62, 67], // Csus2
-  [1.0, 34, 46, 53, 60, 65], // Bbmaj9
-  [1.0, 34, 46, 53, 62, 69], // Bbmaj7#11
-  [2.5, 33, 45, 52, 61, 69], // A7alt
+const DAISY_BELL_NO_LYRICS = `Dai-sy Dai-sy
+gi meg ditt svar i dag
+Jeg er gal av
+kjær-lig-het til deg nå
+Det blir ik-ke flott og dyrt nok
+jeg har ik-ke råd til vogn
+Men du blir søt på se-tet bak
+på en syk-kel bygd for oss to
+Dai-sy Dai-sy
+si at du els-ker meg
+Jeg er gal av
+drøm-mer hver dag om deg
+Det blir ik-ke flott og dyrt nok
+jeg har ik-ke råd til vogn
+Men du blir søt på se-tet bak
+på en syk-kel bygd for oss to`;
 
-  // Phrase 2: Waves (1) of (1) e-ther-e-al (4) fire (1) rise (1) -> 8 chords
-  [1.0, 38, 50, 57, 62, 69], // Dm9
-  [0.5, 38, 50, 57, 64, 69], // Dm9
-  [0.75, 43, 55, 58, 62, 70], // Gm7
-  [0.75, 43, 55, 60, 65, 70], // Gm11
-  [0.75, 41, 53, 57, 64, 69], // Fmaj7
-  [0.75, 40, 52, 57, 64, 67], // C6/E
-  [1.5, 39, 51, 58, 63, 70], // EbMaj7 dramatic sci-fi shift!
-  [2.0, 45, 52, 57, 61, 69], // A7sus4 -> A7
+const DAISY_BELL_CHORUS_CHORDS: Array<[number, number, number, number, number]> = [
+  // Line 1: Dai- (3) sy (3) Dai- (3) sy (3)
+  [3.0, 41, 53, 57, 72],
+  [3.0, 41, 53, 60, 69],
+  [3.0, 45, 53, 60, 65],
+  [3.0, 41, 53, 57, 60],
 
-  // Phrase 3: Chan-nels (2) of (1) light (1) a-wak-en (3) now (1) -> 8 chords
-  [1.0, 38, 50, 57, 65, 72], // Dm7
-  [0.5, 38, 50, 57, 64, 72], // Dm9
-  [0.5, 40, 52, 59, 64, 71], // Em7/E
-  [1.0, 41, 53, 60, 65, 72], // Fmaj7
-  [1.0, 43, 55, 59, 67, 74], // G6
-  [1.0, 44, 56, 60, 68, 75], // AbMaj7 luminous lift
-  [1.0, 46, 58, 62, 67, 74], // Bb6
-  [2.0, 45, 57, 61, 67, 73], // A7#9
+  // Line 2: give (1) me (1) your (1) an- (2) swer (1) do (6)
+  [1.0, 46, 53, 58, 62],
+  [1.0, 46, 53, 58, 64],
+  [1.0, 46, 53, 58, 65],
+  [2.0, 46, 53, 58, 62],
+  [1.0, 46, 53, 58, 65],
+  [6.0, 41, 53, 57, 60],
 
-  // Phrase 4: So-lar-is (3) breathes (1) a-cross (2) the (1) skies (1) -> 8 chords
-  [1.0, 38, 50, 57, 62, 74], // Dm
-  [0.75, 36, 48, 57, 64, 72], // Am7/C
-  [0.75, 34, 46, 58, 65, 70], // Bbmaj7
-  [1.5, 43, 55, 59, 67, 71], // G major bright subdominant
-  [0.75, 41, 53, 58, 65, 69], // Fadd9
-  [0.75, 40, 52, 57, 64, 67], // C/E
-  [0.75, 38, 50, 57, 62, 67], // Dsus4
-  [3.75, 38, 50, 57, 66, 74], // D Major Picardy Third resolution!
+  // Line 3: I'm (3) half (3) cra- (3) zy (3)
+  [3.0, 48, 52, 58, 67],
+  [3.0, 48, 55, 58, 72],
+  [3.0, 41, 53, 60, 69],
+  [3.0, 41, 53, 57, 65],
+
+  // Line 4: all (1) for (1) the (1) love (2) of (1) you (5)
+  [1.0, 46, 53, 58, 62],
+  [1.0, 46, 53, 58, 64],
+  [1.0, 46, 53, 58, 65],
+  [2.0, 43, 53, 59, 67],
+  [1.0, 43, 53, 59, 69],
+  [5.0, 48, 52, 58, 67],
+
+  // Line 5: It (1) won't (1) be (1) a (1) sty- (2) lish (1) mar- (1) riage (4)
+  [1.0, 48, 52, 60, 69],
+  [1.0, 48, 52, 60, 70],
+  [1.0, 48, 52, 60, 69],
+  [1.0, 48, 52, 58, 67],
+  [2.0, 45, 53, 60, 72],
+  [1.0, 45, 53, 60, 69],
+  [1.0, 48, 52, 58, 67],
+  [4.0, 41, 53, 57, 65],
+
+  // Line 6: I (1) can't (2) af- (1) ford (2) a (1) car- (1) riage (4)
+  [1.0, 48, 52, 58, 67],
+  [2.0, 41, 53, 60, 69],
+  [1.0, 41, 53, 57, 65],
+  [2.0, 46, 53, 58, 62],
+  [1.0, 46, 53, 58, 65],
+  [1.0, 46, 53, 58, 62],
+  [4.0, 41, 53, 57, 60],
+
+  // Line 7: But (1) you'll (2) look (1) sweet (2) up- (1) on (2) the (1) seat (1)
+  [1.0, 48, 52, 55, 60],
+  [2.0, 41, 53, 57, 65],
+  [1.0, 45, 53, 60, 69],
+  [2.0, 48, 52, 58, 67],
+  [1.0, 48, 52, 55, 60],
+  [2.0, 41, 53, 57, 65],
+  [1.0, 45, 53, 60, 69],
+  [1.0, 43, 55, 58, 67],
+
+  // Line 8: of (1) a (1) bi- (1) cy- (1) cle (1) built (2) for (1) two (6)
+  [1.0, 43, 55, 62, 69],
+  [1.0, 43, 55, 62, 70],
+  [1.0, 48, 57, 65, 72],
+  [1.0, 48, 57, 65, 69],
+  [1.0, 48, 57, 60, 65],
+  [2.0, 48, 52, 58, 67],
+  [1.0, 48, 52, 58, 60],
+  [6.0, 41, 53, 57, 65],
+];
+
+const DAISY_BELL_CHORDS: Array<[number, number, number, number, number]> = [
+  ...DAISY_BELL_CHORUS_CHORDS,
+  ...DAISY_BELL_CHORUS_CHORDS,
+];
+
+/**
+ * Demo 3: "Amazing Grace"
+ * 4-part deep warm baritone/tenor-lead hymn in A Major (3/4 time, 96 beats = 68.6s @ 84 BPM).
+ * Transposed from OpenHymnal SATB score ("New Britain", Carrell/Clayton/Excell);
+ * Lead sits in a rich E3–E4 register (tractLengthScale 1.02) with 64 notes over 56 syllables.
+ */
+const AMAZING_GRACE_LYRICS = `A-maz-ing grace how sweet the sound
+That saved a wretch like me
+I once was lost but now am found
+Was blind but now I see
+When we've been there ten thou-sand years
+Bright shin-ing as the sun
+We've no less days to sing God's praise
+Than when we first be-gun`;
+
+const AMAZING_GRACE_NO_LYRICS = `Å nå-de stor så skjønn en klang
+Som frel-ste meg en gang
+Jeg var for-tapt men nå i dag
+Var blind men nå jeg ser
+Når tu-sen år har gått for-bi
+Så kla-re som en sol
+Vi syng-er lov i e-vig tid
+Som da vår sang ble til`;
+
+const AMAZING_GRACE_VERSE_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  // Line 1: A- (1) maz- (2) ing (0.5 + 0.5 mel) grace (2) how (1) sweet (2) the (1) sound (2)
+  [1.0, 45, 49, 52, 52],
+  [2.0, 45, 49, 52, 57],
+  [0.5, 45, 52, 57, 61],
+  [0.5, 45, 49, 52, 57, true],
+  [2.0, 40, 45, 52, 61],
+  [1.0, 40, 47, 56, 59],
+  [2.0, 42, 49, 54, 57],
+  [1.0, 38, 45, 50, 54],
+  [2.0, 45, 49, 52, 52],
+
+  // Line 2: That (1) saved (2) a (0.5 + 0.5 mel) wretch (2) like (1) me (5)
+  [1.0, 45, 49, 52, 52],
+  [2.0, 45, 49, 52, 57],
+  [0.5, 45, 52, 57, 61],
+  [0.5, 45, 49, 52, 57, true],
+  [2.0, 40, 45, 52, 61],
+  [1.0, 40, 47, 56, 59],
+  [5.0, 40, 47, 56, 64],
+
+  // Line 3: I (1) once (2) was (1) lost (2) but (1) now (1.5 + 0.5 mel) am (1) found (2)
+  [1.0, 45, 49, 52, 61],
+  [2.0, 45, 52, 57, 64],
+  [1.0, 45, 52, 57, 61],
+  [2.0, 45, 49, 52, 57],
+  [1.0, 45, 49, 52, 52],
+  [1.5, 38, 45, 50, 54],
+  [0.5, 38, 45, 54, 57, true],
+  [1.0, 38, 45, 50, 54],
+  [2.0, 45, 49, 52, 52],
+
+  // Line 4: Was (1) blind (2) but (0.5 + 0.5 mel) now (2) I (1) see (5)
+  [1.0, 45, 49, 52, 52],
+  [2.0, 42, 49, 54, 57],
+  [0.5, 40, 45, 52, 61],
+  [0.5, 40, 45, 52, 57, true],
+  [2.0, 40, 45, 52, 61],
+  [1.0, 40, 47, 56, 59],
+  [5.0, 45, 49, 52, 57],
+];
+
+const AMAZING_GRACE_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  ...AMAZING_GRACE_VERSE_CHORDS,
+  ...AMAZING_GRACE_VERSE_CHORDS,
+];
+
+/**
+ * Demo 4: "Deilig er jorden" (Fairest Lord Jesus)
+ * 4-part deep Norwegian chorale in E Major (4/4 time, 128 beats = 76.8s @ 100 BPM).
+ * Transposed from Norsk Salmebok nr. 48 / OpenHymnal SATB score ("Crusader's Hymn", Silesian 1842 / Willis 1850);
+ * Lead sits in a rich E3–E4 register (tractLengthScale 1.02) with 84 notes over 73 syllables.
+ */
+const DEILIG_ER_JORDEN_LYRICS = `Fair-est Lord Je-sus
+Ru-ler of all na-ture
+O Thou of God and man the Son
+Thee will I cher-ish
+Thee will I hon-or
+Thou my soul's glo-ry joy and crown
+Fair are the mea-dows
+Fair-er still the wood-lands
+Robed in flow'rs of bloom-ing spring
+Je-sus is fair-er
+Je-sus is pur-er
+Who makes the woe-ful heart to sing`;
+
+const DEILIG_ER_JORDEN_NO_LYRICS = `Dei-lig er jor-den
+prek-tig er Guds him-mel
+skjønn er sje-le-nes pil-grims-gang
+Gjen-nom de fa-gre
+ri-ker på jor-den
+går vi til pa-ra-dis med sang
+Ti-der skal kom-me
+ti-der skal hen-rul-le
+slekt skal føl-ge slek-ters gang
+Ald-ri for-stum-mer
+to-nen fra him-len
+i sje-lens gla-de pil-grims-sang`;
+
+const DEILIG_ER_JORDEN_V1_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  // Line 1: Dei- (2) lig (1) er (1) jor- (1 + 1 mel) den (2)
+  [2.0, 40, 44, 47, 52],
+  [1.0, 40, 44, 49, 52],
+  [1.0, 40, 44, 49, 52],
+  [1.0, 45, 49, 52, 54],
+  [1.0, 42, 45, 47, 51, true],
+  [2.0, 40, 44, 47, 52],
+
+  // Line 2: prek- (1) tig (1) er (1) Guds (1) him- (1 + 1 mel) mel (2)
+  [1.0, 40, 47, 52, 56],
+  [1.0, 40, 47, 52, 56],
+  [1.0, 44, 49, 52, 56],
+  [1.0, 44, 49, 53, 56],
+  [1.0, 45, 49, 54, 57],
+  [1.0, 42, 47, 51, 54, true],
+  [2.0, 40, 47, 52, 56],
+
+  // Line 3: skjønn (2) er (1 + 1 mel) sje- (2) le- (1) nes (1) pil- (2) grims- (2) gang (4)
+  [2.0, 40, 47, 52, 59],
+  [1.0, 45, 52, 57, 64],
+  [1.0, 49, 52, 57, 61, true],
+  [2.0, 47, 52, 56, 59],
+  [1.0, 47, 51, 54, 57],
+  [1.0, 40, 47, 52, 56],
+  [2.0, 42, 49, 54, 57],
+  [2.0, 44, 47, 52, 56],
+  [4.0, 47, 47, 51, 54],
+
+  // Line 4: Gjen- (2) nom (1) de (1) fa- (1 + 1 mel) gre (2)
+  [2.0, 44, 52, 56, 59],
+  [1.0, 45, 52, 57, 61],
+  [1.0, 44, 52, 56, 59],
+  [1.0, 49, 53, 56, 59],
+  [1.0, 44, 49, 53, 56, true],
+  [2.0, 42, 49, 54, 57],
+
+  // Line 5: ri- (2) ker (1) på (1) jor- (1 + 1 mel) den (2)
+  [2.0, 42, 47, 51, 57],
+  [1.0, 42, 47, 51, 59],
+  [1.0, 42, 47, 51, 57],
+  [1.0, 47, 51, 54, 57],
+  [1.0, 42, 47, 51, 54, true],
+  [2.0, 40, 47, 52, 56],
+
+  // Line 6: går (2) vi (1) til (1) pa- (3) ra- (1) dis (2) med (2) sang (4)
+  [2.0, 40, 47, 52, 56],
+  [1.0, 44, 47, 52, 56],
+  [1.0, 40, 49, 52, 56],
+  [3.0, 44, 50, 52, 59],
+  [1.0, 45, 49, 52, 57],
+  [2.0, 47, 47, 52, 56],
+  [2.0, 42, 47, 51, 54],
+  [4.0, 40, 44, 47, 52],
+];
+
+const DEILIG_ER_JORDEN_V2_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  // Line 1 (V2): Ti- (2) der (1) skal (1) kom- (1 + 1 mel) me (2)
+  [2.0, 40, 44, 47, 52],
+  [1.0, 40, 44, 49, 52],
+  [1.0, 40, 44, 49, 52],
+  [1.0, 45, 49, 52, 54],
+  [1.0, 42, 45, 47, 51, true],
+  [2.0, 40, 44, 47, 52],
+
+  // Line 2 (V2): ti- (1) der (1) skal (1) hen- (1) rul- (1 + 1 mel) le (2)
+  [1.0, 40, 47, 52, 56],
+  [1.0, 40, 47, 52, 56],
+  [1.0, 44, 49, 52, 56],
+  [1.0, 44, 49, 53, 56],
+  [1.0, 45, 49, 54, 57],
+  [1.0, 42, 47, 51, 54, true],
+  [2.0, 40, 47, 52, 56],
+
+  // Line 3 (V2): slekt (2) skal (1 + 1 mel) føl- (2) ge (1 + 1 mel) slek- (2) ters (2) gang (4)
+  [2.0, 40, 47, 52, 59],
+  [1.0, 45, 52, 57, 64],
+  [1.0, 49, 52, 57, 61, true],
+  [2.0, 47, 52, 56, 59],
+  [1.0, 47, 51, 54, 57],
+  [1.0, 40, 47, 52, 56, true],
+  [2.0, 42, 49, 54, 57],
+  [2.0, 44, 47, 52, 56],
+  [4.0, 47, 47, 51, 54],
+
+  // Line 4 (V2): Ald- (2) ri (1) for- (1) stum- (1 + 1 mel) mer (2)
+  [2.0, 44, 52, 56, 59],
+  [1.0, 45, 52, 57, 61],
+  [1.0, 44, 52, 56, 59],
+  [1.0, 49, 53, 56, 59],
+  [1.0, 44, 49, 53, 56, true],
+  [2.0, 42, 49, 54, 57],
+
+  // Line 5 (V2): to- (2) nen (1) fra (1) him- (1 + 1 mel) len (2)
+  [2.0, 42, 47, 51, 57],
+  [1.0, 42, 47, 51, 59],
+  [1.0, 42, 47, 51, 57],
+  [1.0, 47, 51, 54, 57],
+  [1.0, 42, 47, 51, 54, true],
+  [2.0, 40, 47, 52, 56],
+
+  // Line 6 (V2): i (2) sje- (1) lens (1) gla- (3) de (1) pil- (2) grims- (2) sang (4)
+  [2.0, 40, 47, 52, 56],
+  [1.0, 44, 47, 52, 56],
+  [1.0, 40, 49, 52, 56],
+  [3.0, 44, 50, 52, 59],
+  [1.0, 45, 49, 52, 57],
+  [2.0, 47, 47, 52, 56],
+  [2.0, 42, 47, 51, 54],
+  [4.0, 40, 44, 47, 52],
+];
+
+const DEILIG_ER_JORDEN_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  ...DEILIG_ER_JORDEN_V1_CHORDS,
+  ...DEILIG_ER_JORDEN_V2_CHORDS,
+];
+
+/**
+ * Demo 5: "Loch Lomond" (The Bonnie Banks o' Loch Lomond)
+ * 4-part deep Scottish choral ballad in G Major (4/4 time, 132 beats = 94.3s @ 84 BPM).
+ * Verses 1 & 2 + Choruses; Lead sits in a rich D3–E4 register (tractLengthScale 1.02).
+ * 175 note events across 174 syllables (including a D7sus4 -> D7 melisma on the final "Lo-").
+ */
+const LOCH_LOMOND_LYRICS = `By yon bon-nie banks and by yon bon-nie braes
+Where the sun shines bright on Loch Lo-mond
+Where me and my true love were ev-er wont to gae
+On the bon-nie bon-nie banks of Loch Lo-mond
+Oh ye'll take the high road and I'll take the low road
+And I'll be in Scot-land a-fore ye
+But me and my true love will nev-er meet a-gain
+On the bon-nie bon-nie banks of Loch Lo-mond
+'Twas there that we part-ed in yon sha-dy glen
+On the steep steep side of Ben Lo-mond
+Where in deep pur-ple hue the high-land hills we view
+And the sil-ver moon shines bright in the gloam-ing
+Oh ye'll take the high road and I'll take the low road
+And I'll be in Scot-land a-fore ye
+But me and my true love will nev-er meet a-gain
+On the bon-nie bon-nie banks of Loch Lo-mond`;
+
+const LOCH_LOMOND_NO_LYRICS = `Ved de fa-gre stren-der og ved grøn-ne fjell
+Hvor vår sol står klar ved Loch Lo-mond
+Hvor jeg og min kjæ-re så of-te plei-de gå
+Ved den fa-gre fa-gre strand ved Loch Lo-mond
+Å du tar en høy vei og jeg tar en lav vei
+Og jeg når til Skott-land fram før deg
+Men jeg og min kjæ-re skal al-dri mø-tes mer
+Ved den fa-gre fa-gre strand ved Loch Lo-mond
+Det var der vi tok av-skjed i skyg-ge-dal
+På den brat-te li ved Ben Lo-mond
+Hvor i dyp-blå-e glans de hø-ye fjell vi ser
+Og vår må-ne står høyt o-ver Loch Lo-mond
+Å du tar en høy vei og jeg tar en lav vei
+Og jeg når til Skott-land fram før deg
+Men jeg og min kjæ-re skal al-dri mø-tes mer
+Ved den fa-gre fa-gre strand ved Loch Lo-mond`;
+
+const LOCH_LOMOND_FINAL_SECTION_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  // Line 1 (11): By (1) yon (1) bon- (.5) nie (.5) banks (1) and (.5) by (.5) yon (1) bon- (.5) nie (.5) braes (1)
+  [1.0, 38, 45, 50, 50],
+  [1.0, 43, 47, 50, 55],
+  [0.5, 43, 47, 50, 55],
+  [0.5, 43, 47, 50, 57],
+  [1.0, 43, 50, 55, 59],
+  [0.5, 42, 50, 54, 57],
+  [0.5, 40, 47, 52, 55],
+  [1.0, 45, 48, 52, 57],
+  [0.5, 45, 48, 52, 57],
+  [0.5, 45, 48, 52, 55],
+  [1.0, 40, 47, 52, 52],
+
+  // Line 2 (9): Where (.5) the (.5) sun (1) shines (1) bright (1) on (.5) Loch (.5) Lo- (2) mond (1.5)
+  [0.5, 38, 45, 50, 50],
+  [0.5, 38, 45, 50, 50],
+  [1.0, 43, 47, 50, 55],
+  [1.0, 40, 47, 52, 55],
+  [1.0, 48, 52, 55, 55],
+  [0.5, 47, 50, 55, 59],
+  [0.5, 43, 50, 55, 62],
+  [2.0, 48, 52, 55, 64],
+  [1.5, 38, 50, 54, 62],
+
+  // Line 3 (12): Where (.5) me (1) and (.5) my (.5) true (1) love (.5) were (.5) ev- (.5) er (.5) wont (.5) to (.5) gae (1)
+  [0.5, 38, 50, 54, 62],
+  [1.0, 48, 52, 55, 64],
+  [0.5, 48, 52, 55, 64],
+  [0.5, 48, 52, 55, 62],
+  [1.0, 43, 50, 55, 59],
+  [0.5, 43, 50, 55, 59],
+  [0.5, 47, 50, 55, 62],
+  [0.5, 45, 52, 57, 60],
+  [0.5, 47, 50, 55, 59],
+  [0.5, 45, 48, 52, 57],
+  [0.5, 43, 47, 50, 55],
+  [1.0, 40, 47, 52, 52],
+
+  // Line 4 (11): On (.5) the (.5) bon- (.5) nie (.5) bon- (.5) nie (.5) banks (1) of (.5) Loch (.5) Lo- (2) mond (1)
+  [0.5, 38, 45, 50, 50],
+  [0.5, 40, 47, 52, 52],
+  [0.5, 43, 47, 50, 55],
+  [0.5, 43, 47, 50, 55],
+  [0.5, 43, 50, 55, 59],
+  [0.5, 47, 50, 55, 62],
+  [1.0, 48, 52, 55, 64],
+  [0.5, 43, 50, 55, 62],
+  [0.5, 40, 47, 55, 59],
+  [2.0, 38, 48, 54, 57],
+  [1.0, 43, 47, 50, 55],
+
+  // Line 5 (12): Oh (1) ye'll (1) take (.5) the (.5) high (1) road (.5) and (.5) I'll (1) take (.5) the (.5) low (1) road (.5)
+  [1.0, 38, 45, 50, 50],
+  [1.0, 43, 47, 50, 55],
+  [0.5, 43, 47, 50, 55],
+  [0.5, 42, 50, 54, 57],
+  [1.0, 40, 47, 55, 59],
+  [0.5, 40, 47, 55, 59],
+  [0.5, 42, 50, 54, 57],
+  [1.0, 48, 52, 55, 55],
+  [0.5, 48, 52, 55, 55],
+  [0.5, 45, 48, 52, 52],
+  [1.0, 43, 47, 50, 50],
+  [0.5, 38, 45, 50, 50],
+
+  // Line 6 (9): And (.5) I'll (1) be (.5) in (.5) Scot- (1) land (.5) a- (.5) fore (2) ye (1.5)
+  [0.5, 38, 45, 50, 50],
+  [1.0, 43, 47, 50, 55],
+  [0.5, 43, 47, 50, 55],
+  [0.5, 40, 47, 52, 55],
+  [1.0, 48, 52, 55, 55],
+  [0.5, 47, 50, 55, 59],
+  [0.5, 43, 50, 55, 62],
+  [2.0, 48, 52, 55, 64],
+  [1.5, 38, 50, 54, 62],
+
+  // Line 7 (12): But (.5) me (1) and (.5) my (.5) true (1) love (.5) will (.5) nev- (.5) er (.5) meet (.5) a- (.5) gain (1)
+  [0.5, 38, 50, 54, 62],
+  [1.0, 48, 52, 55, 64],
+  [0.5, 48, 52, 55, 64],
+  [0.5, 48, 52, 55, 62],
+  [1.0, 43, 50, 55, 59],
+  [0.5, 43, 50, 55, 59],
+  [0.5, 47, 50, 55, 62],
+  [0.5, 45, 52, 57, 60],
+  [0.5, 47, 50, 55, 59],
+  [0.5, 45, 48, 52, 57],
+  [0.5, 43, 47, 50, 55],
+  [1.0, 40, 47, 52, 52],
+
+  // Line 8 (11): On (.5) the (.5) bon- (.5) nie (.5) bon- (.5) nie (.5) banks (1) of (.5) Loch (.5) Lo- (1 + 1 mel) mond (4)
+  [0.5, 38, 45, 50, 50],
+  [0.5, 40, 47, 52, 52],
+  [0.5, 43, 47, 50, 55],
+  [0.5, 43, 47, 50, 55],
+  [0.5, 43, 50, 55, 59],
+  [0.5, 47, 50, 55, 62],
+  [1.0, 48, 52, 55, 64],
+  [0.5, 43, 50, 55, 62],
+  [0.5, 40, 47, 55, 59],
+  [1.0, 38, 48, 55, 57],
+  [1.0, 38, 48, 54, 57, true],
+  [4.0, 43, 47, 50, 55],
+];
+
+const LOCH_LOMOND_FIRST_SECTION_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  ...LOCH_LOMOND_FINAL_SECTION_CHORDS.slice(0, -3),
+  [2.0, 38, 48, 54, 57],
+  [1.0, 43, 47, 50, 55],
+];
+
+const LOCH_LOMOND_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  ...LOCH_LOMOND_FIRST_SECTION_CHORDS,
+  ...LOCH_LOMOND_FINAL_SECTION_CHORDS,
+];
+
+/**
+ * Demo 6: "The Wild Rover"
+ * 4-part lively Irish pub-choir waltz in G Major (3/4 time, 213 beats = 84.1s @ 152 BPM).
+ * Authentic melody from MIT John Chambers archive (transposed to G Major), Verses 1 & 2 + Choruses.
+ * 142 note events across 140 syllables (including melisma on "er" in Chorus line 8).
+ */
+const WILD_ROVER_LYRICS = `I've been a wild ro-ver for man-y a year
+And I spent all my mon-ey on whis-key and beer
+But now I'm re-turn-ing with gold in great store
+And I nev-er will play the wild ro-ver no more
+And it's no nay nev-er
+No nay nev-er no more
+Will I play the wild ro-ver
+No nev-er no more
+I went to an ale-house I used to fre-quent
+And I told the land-la-dy my mon-ey was spent
+I asked her for cre-dit she an-swered me nay
+Such a cus-tom as yours I can have an-y day
+And it's no nay nev-er
+No nay nev-er no more
+Will I play the wild ro-ver
+No nev-er no more`;
+
+const WILD_ROVER_NO_LYRICS = `Jeg var en vill van-drer i år et-ter år
+Og jeg bruk-te hver kro-ne på whis-key og øl
+Men nå er jeg hjem-me med rik-dom og gull
+Og jeg blir al-dri mer en vill van-drer i-gjen
+Og så nei nei al-dri
+Nei nei al-dri i-gjen
+Skal jeg bli en vill van-drer
+Nei al-dri i-gjen
+Jeg gikk på den kro-a jeg kjen-te så vel
+Og jeg sa til vår vert at min lom-me var tom
+Jeg ba om litt kri-ta hun svar-te meg nei
+En så fat-tig en gjest har jeg nok av i dag
+Og så nei nei al-dri
+Nei nei al-dri i-gjen
+Skal jeg bli en vill van-drer
+Nei al-dri i-gjen`;
+
+const WILD_ROVER_SECTION_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  // Line 1 (11): I've (1) | been (1.5) a (.5) wild (1) | ro- (1) ver (1) for (1) | man- (.5) y (1.5) a (1) | year (5)
+  [1.0, 38, 45, 50, 50],
+  [1.5, 43, 47, 50, 55],
+  [0.5, 43, 47, 50, 57],
+  [1.0, 43, 47, 50, 55],
+  [1.0, 40, 47, 52, 52],
+  [1.0, 43, 47, 50, 50],
+  [1.0, 43, 50, 55, 59],
+  [0.5, 43, 50, 55, 59],
+  [1.5, 42, 50, 54, 57],
+  [1.0, 43, 50, 55, 59],
+  [5.0, 48, 52, 55, 60],
+
+  // Line 2 (12): And (.5) I (.5) | spent (1) all (1) my (1) | mon- (1) ey (1) on (1) | whis- (1) key (1.5) and (.5) | beer (5)
+  [0.5, 47, 50, 55, 59],
+  [0.5, 48, 52, 55, 60],
+  [1.0, 43, 50, 55, 62],
+  [1.0, 43, 50, 55, 59],
+  [1.0, 43, 50, 55, 62],
+  [1.0, 38, 48, 54, 60],
+  [1.0, 38, 48, 54, 57],
+  [1.0, 38, 48, 50, 54],
+  [1.0, 38, 45, 50, 50],
+  [1.5, 43, 50, 55, 59],
+  [0.5, 38, 48, 54, 57],
+  [5.0, 43, 47, 50, 55],
+
+  // Line 3 (11): But (1) | now (1.5) I'm (.5) re- (1) | turn- (1) ing (1) with (1) | gold (.5) in (1.5) great (1) | store (5)
+  [1.0, 38, 45, 50, 50],
+  [1.5, 43, 47, 50, 55],
+  [0.5, 43, 47, 50, 57],
+  [1.0, 43, 47, 50, 55],
+  [1.0, 40, 47, 52, 52],
+  [1.0, 43, 47, 50, 50],
+  [1.0, 43, 50, 55, 59],
+  [0.5, 43, 50, 55, 59],
+  [1.5, 42, 50, 54, 57],
+  [1.0, 43, 50, 55, 59],
+  [5.0, 48, 52, 55, 60],
+
+  // Line 4 (12): And (.5) I (.5) | nev- (1) er (1) will (1) | play (1) the (1) wild (1) | ro- (1) ver (1.5) no (.5) | more (4)
+  [0.5, 47, 50, 55, 59],
+  [0.5, 48, 52, 55, 60],
+  [1.0, 43, 50, 55, 62],
+  [1.0, 43, 50, 55, 59],
+  [1.0, 43, 50, 55, 62],
+  [1.0, 38, 48, 54, 60],
+  [1.0, 38, 48, 54, 57],
+  [1.0, 38, 48, 50, 54],
+  [1.0, 38, 45, 50, 50],
+  [1.5, 43, 50, 55, 59],
+  [0.5, 38, 48, 54, 57],
+  [4.0, 43, 47, 50, 55],
+
+  // Line 5 (6): And (1) it's (1) | no (3) | nay (3) | nev- (1) er (2)
+  [1.0, 42, 45, 50, 54],
+  [1.0, 43, 47, 50, 55],
+  [3.0, 38, 45, 54, 57],
+  [3.0, 38, 48, 54, 57],
+  [1.0, 38, 45, 50, 54],
+  [2.0, 38, 45, 50, 50],
+
+  // Line 6 (6): No (1) nay (1) nev- (1) | er (2) no (1) | more (4)
+  [1.0, 43, 47, 50, 50],
+  [1.0, 43, 50, 55, 59],
+  [1.0, 43, 50, 55, 59],
+  [2.0, 42, 50, 54, 57],
+  [1.0, 43, 50, 55, 59],
+  [4.0, 48, 52, 55, 60],
+
+  // Line 7 (7): Will (1) I (1) | play (4) the (1) wild (1) | ro- (1) ver (4)
+  [1.0, 47, 50, 55, 59],
+  [1.0, 48, 52, 55, 60],
+  [4.0, 43, 50, 55, 62],
+  [1.0, 43, 50, 55, 59],
+  [1.0, 43, 47, 50, 55],
+  [1.0, 42, 45, 50, 54],
+  [4.0, 40, 43, 48, 52],
+
+  // Line 8 (5, 6 notes w/ melisma on er): no (1) | nev- (1) er (2 + 2 mel) no (1) | more (5)
+  [1.0, 40, 43, 48, 52],
+  [1.0, 43, 47, 50, 50],
+  [2.0, 43, 50, 55, 59],
+  [2.0, 38, 50, 54, 59, true],
+  [1.0, 38, 48, 54, 57],
+  [5.0, 43, 47, 50, 55],
+];
+
+const WILD_ROVER_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  ...WILD_ROVER_SECTION_CHORDS,
+  ...WILD_ROVER_SECTION_CHORDS.slice(0, -1),
+  [6.0, 43, 47, 50, 55],
+];
+
+/**
+ * Demo 7: "The Parting Glass"
+ * 5-voice deep Irish/Scottish minor choir (with Sub-Bass) in E Minor (4/4 time, 130 beats = 92.9s @ 84 BPM).
+ * Verse 1 + Verse 2 = 133 syllable-matched chord events.
+ */
+const PARTING_GLASS_LYRICS = `Of all the mon-ey that e'er I spent
+I spent it in good com-pa-ny
+And all the harm that e'er I've done
+A-las it was to none but me
+And all I've done for want of wit
+To mem-o-ry now I can't re-call
+So fill to me the part-ing glass
+Good-night and joy be with you all
+
+Of all the com-rades that e'er I had
+They're sor-ry for my go-ing a-way
+And all the sweet-hearts that e'er I had
+They'd wish me one more day to stay
+But since it falls un-to my lot
+That I should rise and you should not
+I'll gent-ly rise and soft-ly call
+Good-night and joy be with you all`;
+
+const PARTING_GLASS_NO_LYRICS = `Av al-le pen-ger jeg har brukt opp
+Jeg bruk-te dem i go-de lag
+Og all den ska-de jeg har gjort
+Den ram-met in-gen enn meg selv
+Og alt jeg gjor-de u-ten vett
+Det hus-ker jeg ei len-ger i kveld
+Så fyll mitt av-skjeds-glass på nytt
+God natt og gle-de med hver venn
+
+Av al-le ven-ner jeg har kjent her
+De sør-ger o-ver at jeg drar bort
+Og al-le kjæ-re som jeg har møtt
+De øns-ker meg en dag til her
+Men si-den det har falt på meg
+At jeg må gå og du blir her
+Så rei-ser jeg meg stil-le nå
+God natt og gle-de med hver venn`;
+
+// 5-voice chord format: [durationBeats, subBass, bass, baritone, tenor, lead]
+const PARTING_GLASS_V1_CHORDS: Array<[number, number, number, number, number, number]> = [
+  // Line 1 (9): Of all | the mon-ey that e'er I | spent
+  [0.5, 40, 47, 52, 55, 59],
+  [0.5, 40, 47, 52, 54, 57],
+  [1.0, 40, 47, 52, 55, 55],
+  [0.5, 40, 47, 47, 52, 52],
+  [0.5, 40, 47, 47, 52, 52],
+  [0.5, 38, 45, 50, 50, 50],
+  [0.5, 38, 45, 50, 50, 52],
+  [1.0, 38, 47, 50, 55, 55],
+  [3.0, 43, 47, 50, 55, 55],
+
+  // Line 2 (8): I | spent it in good com-pa- | ny
+  [1.0, 43, 47, 50, 55, 55],
+  [1.0, 40, 48, 52, 55, 57],
+  [0.5, 40, 47, 52, 55, 59],
+  [0.5, 40, 47, 52, 55, 59],
+  [1.0, 43, 47, 50, 55, 62],
+  [0.5, 43, 47, 50, 55, 59],
+  [0.5, 38, 45, 50, 54, 57],
+  [3.0, 38, 45, 50, 54, 57],
+
+  // Line 3 (8): And all | the harm that e'er I've | done
+  [0.5, 40, 47, 52, 55, 59],
+  [0.5, 40, 47, 52, 54, 57],
+  [1.0, 40, 47, 52, 55, 55],
+  [1.0, 40, 47, 47, 52, 52],
+  [0.5, 38, 45, 50, 50, 50],
+  [0.5, 38, 45, 50, 50, 52],
+  [1.0, 38, 47, 50, 55, 55],
+  [3.0, 43, 47, 50, 55, 55],
+
+  // Line 4 (8): A-las | it was to none but | me
+  [0.5, 40, 47, 52, 55, 55],
+  [0.5, 40, 47, 52, 54, 57],
+  [1.0, 40, 47, 52, 55, 59],
+  [1.0, 36, 48, 52, 55, 59],
+  [0.5, 36, 48, 52, 55, 57],
+  [1.0, 38, 47, 50, 55, 55],
+  [0.5, 38, 45, 50, 54, 54],
+  [3.0, 40, 47, 52, 52, 52],
+
+  // Line 5 (8): And | all I've done for want of | wit
+  [1.0, 40, 47, 52, 55, 59],
+  [1.0, 43, 47, 50, 55, 59],
+  [0.5, 43, 47, 50, 55, 62],
+  [0.5, 36, 48, 52, 55, 64],
+  [1.0, 43, 47, 50, 55, 62],
+  [0.5, 43, 47, 50, 55, 59],
+  [0.5, 38, 45, 50, 54, 57],
+  [3.0, 43, 47, 50, 55, 55],
+
+  // Line 6 (9): To | mem-o-ry now I can't re- | call
+  [1.0, 43, 47, 50, 55, 55],
+  [0.5, 43, 47, 50, 55, 59],
+  [0.5, 43, 47, 50, 55, 59],
+  [0.5, 43, 47, 50, 55, 62],
+  [1.0, 36, 48, 52, 55, 64],
+  [0.5, 43, 47, 50, 55, 62],
+  [0.5, 43, 47, 50, 55, 59],
+  [0.5, 38, 45, 50, 54, 57],
+  [3.0, 38, 45, 50, 54, 57],
+
+  // Line 7 (8): So fill | to me the part-ing | glass
+  [0.5, 40, 47, 52, 55, 59],
+  [0.5, 40, 47, 52, 54, 57],
+  [1.0, 40, 47, 52, 55, 55],
+  [1.0, 36, 48, 52, 52, 52],
+  [0.5, 38, 45, 50, 50, 50],
+  [0.5, 38, 45, 50, 50, 52],
+  [1.0, 38, 47, 50, 55, 55],
+  [3.0, 43, 47, 50, 55, 55],
+
+  // Line 8 (8): Good-night | and joy be with you | all (+ rest)
+  [0.5, 40, 47, 52, 55, 55],
+  [0.5, 40, 47, 52, 54, 57],
+  [1.0, 40, 47, 52, 55, 59],
+  [1.0, 33, 45, 52, 55, 59],
+  [0.5, 33, 45, 52, 57, 57],
+  [1.0, 35, 47, 50, 55, 55],
+  [0.5, 35, 45, 51, 54, 54],
+  [3.0, 40, 47, 52, 52, 52],
+  [1.0, 0, 0, 0, 0, 0],
+];
+
+const PARTING_GLASS_V2_CHORDS: Array<[number, number, number, number, number, number]> = [
+  // Line 1 (9): Of all | the com-rades that e'er I | had
+  ...PARTING_GLASS_V1_CHORDS.slice(0, 9),
+
+  // Line 2 (9): They're sor- | ry for my go-ing a- | way
+  [0.5, 43, 47, 50, 55, 55],
+  [0.5, 43, 47, 50, 55, 55],
+  [1.0, 40, 48, 52, 55, 57],
+  [0.5, 40, 47, 52, 55, 59],
+  [0.5, 40, 47, 52, 55, 59],
+  [1.0, 43, 47, 50, 55, 62],
+  [0.5, 43, 47, 50, 55, 59],
+  [0.5, 38, 45, 50, 54, 57],
+  [3.0, 38, 45, 50, 54, 57],
+
+  // Line 3 (9): And all | the sweet-hearts that e'er I | had
+  ...PARTING_GLASS_V1_CHORDS.slice(0, 9),
+
+  // Line 4 (8): They'd wish | me one more day to | stay
+  ...PARTING_GLASS_V1_CHORDS.slice(25, 33),
+
+  // Line 5 (8): But | since it falls un-to my | lot
+  ...PARTING_GLASS_V1_CHORDS.slice(33, 41),
+
+  // Line 6 (8): That | I should rise and you should | not
+  [1.0, 43, 47, 50, 55, 55],
+  [1.0, 43, 47, 50, 55, 59],
+  [0.5, 43, 47, 50, 55, 62],
+  [1.0, 36, 48, 52, 55, 64],
+  [0.5, 43, 47, 50, 55, 62],
+  [0.5, 43, 47, 50, 55, 59],
+  [0.5, 38, 45, 50, 54, 57],
+  [3.0, 38, 45, 50, 54, 57],
+
+  // Line 7 (8): I'll gent- | ly rise and soft-ly | call
+  ...PARTING_GLASS_V1_CHORDS.slice(50, 58),
+
+  // Line 8 (8): Good-night | and joy be with you | all (final 4.0-beat hold)
+  ...PARTING_GLASS_V1_CHORDS.slice(58, 65),
+  [4.0, 40, 47, 52, 52, 52],
+];
+
+const PARTING_GLASS_CHORDS: Array<[number, number, number, number, number, number]> = [
+  ...PARTING_GLASS_V1_CHORDS,
+  ...PARTING_GLASS_V2_CHORDS,
+];
+
+/**
+ * Demo 8: "Leave Her, Johnny"
+ * 4-voice traditional sea shanty choir in G Major (4/4 time, 129.5 beats = 71.9s @ 108 BPM).
+ * Verse 1 + Chorus 1 + Verse 2 + Chorus 2 = 128 syllable-matched chord events.
+ */
+const LEAVE_HER_JOHNNY_LYRICS = `Oh the times were hard and the wa-ges low
+Leave her John-ny leave her
+I'll pack my bag and go be-low
+And it's time for us to leave her
+Leave her John-ny leave her
+Oh leave her John-ny leave her
+For the voy-age is done and the winds don't blow
+And it's time for us to leave her
+
+Oh I thought I heard our old cap-tain say
+Leave her John-ny leave her
+To-mor-row you will get your pay
+And it's time for us to leave her
+Leave her John-ny leave her
+Oh leave her John-ny leave her
+For the voy-age is done and the winds don't blow
+And it's time for us to leave her`;
+
+const LEAVE_HER_JOHNNY_NO_LYRICS = `Å vår tid var hard og vår hy-re lav
+La hen-ne John-ny gå
+Jeg pak-ker sek-ken min i dag
+Det er tid for oss å gå nå
+La hen-ne John-ny gå
+Å la hen-ne John-ny gå
+For vår rei-se er endt og vår vind står still
+Det er tid for oss å gå nå
+
+Å jeg hør-te gam-le kap-tei-nen sa
+La hen-ne John-ny gå
+I mor-gen får du løn-nen din
+Det er tid for oss å gå nå
+La hen-ne John-ny gå
+Å la hen-ne John-ny gå
+For vår rei-se er endt og vår vind står still
+Det er tid for oss å gå nå`;
+
+const LEAVE_HER_JOHNNY_SECTION_CHORDS: Array<[number, number, number, number, number]> = [
+  // Verse L1 (10): Oh the | times were hard and the wa-ges | low (+ rest)
+  [0.5, 38, 45, 50, 50],
+  [0.5, 43, 47, 50, 55],
+  [1.0, 43, 47, 50, 55],
+  [0.5, 43, 47, 50, 55],
+  [0.5, 40, 47, 52, 57],
+  [0.5, 40, 47, 55, 59],
+  [0.5, 40, 47, 55, 59],
+  [0.5, 43, 50, 54, 57],
+  [0.5, 43, 47, 50, 55],
+  [2.5, 43, 47, 50, 55],
+  [0.5, 0, 0, 0, 0],
+
+  // Refrain 1 (6): Leave her John-ny | leave her (+ rest)
+  [1.5, 43, 50, 55, 62],
+  [0.5, 43, 50, 55, 59],
+  [1.0, 38, 48, 54, 57],
+  [1.0, 43, 47, 50, 55],
+  [1.5, 38, 45, 54, 57],
+  [2.0, 38, 45, 54, 57],
+  [0.5, 0, 0, 0, 0],
+
+  // Verse L2 (8): I'll pack | my bag and go be- | low (+ rest)
+  [0.5, 43, 47, 50, 55],
+  [0.5, 43, 47, 52, 57],
+  [1.0, 43, 50, 55, 59],
+  [1.0, 40, 47, 55, 59],
+  [0.5, 43, 50, 55, 62],
+  [0.5, 43, 50, 55, 59],
+  [1.0, 38, 45, 54, 57],
+  [2.5, 43, 47, 50, 55],
+  [0.5, 0, 0, 0, 0],
+
+  // Refrain 2 (8): And it's | time for us to leave | her (+ rest)
+  [0.5, 38, 45, 50, 50],
+  [0.5, 43, 47, 50, 55],
+  [1.0, 43, 50, 55, 59],
+  [0.5, 48, 52, 55, 57],
+  [0.5, 48, 52, 55, 55],
+  [0.5, 40, 48, 52, 52],
+  [1.5, 38, 48, 50, 54],
+  [2.5, 43, 47, 50, 55],
+  [0.5, 0, 0, 0, 0],
+
+  // Chorus L1 (6): Leave her John-ny | leave her (+ rest)
+  [1.5, 48, 52, 55, 64],
+  [0.5, 48, 52, 55, 64],
+  [1.0, 48, 52, 55, 62],
+  [1.0, 43, 50, 55, 59],
+  [1.5, 43, 50, 55, 62],
+  [2.0, 43, 47, 55, 59],
+  [0.5, 0, 0, 0, 0],
+
+  // Chorus L2 (7): Oh | leave her John-ny leave | her (+ rest)
+  [1.0, 43, 47, 55, 59],
+  [1.0, 43, 50, 55, 62],
+  [0.5, 43, 50, 55, 59],
+  [0.5, 43, 50, 54, 57],
+  [1.0, 43, 47, 50, 55],
+  [1.0, 38, 45, 54, 57],
+  [2.5, 38, 45, 54, 57],
+  [0.5, 0, 0, 0, 0],
+
+  // Chorus L3 (11): For the | voy-age is done and the | winds don't blow
+  [0.5, 43, 47, 50, 55],
+  [0.5, 43, 47, 52, 57],
+  [1.0, 43, 50, 55, 59],
+  [0.5, 43, 50, 55, 59],
+  [0.5, 40, 47, 55, 59],
+  [1.0, 40, 47, 55, 62],
+  [0.5, 48, 52, 55, 59],
+  [0.5, 48, 52, 54, 57],
+  [1.0, 43, 50, 55, 55],
+  [1.0, 40, 48, 52, 52],
+  [2.0, 38, 45, 50, 50],
+
+  // Chorus L4 (8): And it's | time for us to leave | her (+ rest)
+  [0.5, 38, 45, 50, 50],
+  [0.5, 43, 47, 50, 55],
+  [1.0, 43, 50, 55, 59],
+  [0.5, 48, 52, 55, 57],
+  [0.5, 48, 52, 55, 55],
+  [0.5, 40, 48, 52, 52],
+  [1.5, 38, 48, 50, 54],
+  [2.5, 43, 47, 50, 55],
+  [0.5, 0, 0, 0, 0],
+];
+
+const LEAVE_HER_JOHNNY_CHORDS: Array<[number, number, number, number, number]> = [
+  ...LEAVE_HER_JOHNNY_SECTION_CHORDS,
+  ...LEAVE_HER_JOHNNY_SECTION_CHORDS.slice(0, -2),
+  [4.0, 43, 47, 50, 55],
+];
+
+/**
+ * Demo 9: "Shenandoah"
+ * 5-voice American folk choir (with Sub-Bass) in A Major (4/4 time, 108 beats = 83.1s @ 78 BPM).
+ * Verse 1 + Verse 2 = 74 syllable-matched chord events (+ 2 melismas = 76 pitched notes).
+ */
+const SHENANDOAH_LYRICS = `Oh Shen-an-doah I long to hear you
+A-way you roll-ing ri-ver
+Oh Shen-an-doah I long to hear you
+A-way we're bound a-way cross the wide Mis-sou-ri
+
+Oh Shen-an-doah I love your daugh-ter
+A-way you roll-ing ri-ver
+For her I'd cross your roll-ing wa-ter
+A-way we're bound a-way cross the wide Mis-sou-ri`;
+
+const SHENANDOAH_NO_LYRICS = `Å Shen-an-doah jeg leng-ter hjem nå
+Av sted du sto-re el-va
+Å Shen-an-doah jeg hø-rer deg nå
+Av sted vi må av sted o-ver bred Mis-sou-ri
+
+Å Shen-an-doah jeg els-ker hen-ne
+Av sted du sto-re el-va
+For hen-ne krys-ser jeg din bøl-ge
+Av sted vi må av sted o-ver bred Mis-sou-ri`;
+
+// 5-voice chord format: [durationBeats, subBass, bass, baritone, tenor, lead, melisma?]
+const SHENANDOAH_VERSE_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Phrase 1 (9): Oh Shen-an-doah I long to hear you (+ rest)
+  [1.0, 40, 47, 52, 52, 52],
+  [1.5, 33, 45, 49, 52, 57],
+  [0.5, 33, 45, 49, 52, 57],
+  [1.5, 33, 45, 52, 57, 57],
+  [0.5, 35, 47, 52, 56, 59],
+  [1.0, 37, 45, 52, 57, 61],
+  [1.0, 38, 45, 50, 57, 62],
+  [1.5, 35, 47, 50, 57, 66],
+  [2.5, 33, 45, 52, 57, 64],
+  [1.0, 0, 0, 0, 0, 0],
+
+  // Phrase 2 (7): A-way you roll-ing ri-ver (+ rest)
+  [1.0, 33, 45, 52, 57, 64],
+  [2.5, 38, 45, 50, 57, 66],
+  [0.5, 37, 45, 52, 57, 64],
+  [1.0, 35, 47, 50, 57, 62],
+  [1.0, 37, 45, 52, 57, 61],
+  [1.5, 40, 47, 52, 56, 59],
+  [3.5, 33, 45, 49, 52, 57],
+  [1.0, 0, 0, 0, 0, 0],
+
+  // Phrase 3 (9): Oh Shen-an-doah I long to hear you (+ rest)
+  [1.0, 33, 45, 49, 52, 57],
+  [1.5, 37, 49, 52, 56, 61],
+  [0.5, 37, 49, 52, 56, 61],
+  [1.5, 37, 49, 52, 56, 61],
+  [0.5, 38, 50, 54, 57, 62],
+  [1.0, 37, 49, 52, 57, 61],
+  [1.0, 42, 49, 54, 57, 59],
+  [1.5, 33, 45, 52, 54, 57],
+  [2.5, 40, 47, 52, 56, 59],
+  [1.0, 0, 0, 0, 0, 0],
+
+  // Phrase 4 (12 syl + 1 melisma = 13 notes): A-way we're bound a-way cross the wide [mel] Mis-sou-ri (+ rest)
+  [1.0, 33, 45, 49, 52, 57],
+  [2.0, 42, 49, 54, 57, 61],
+  [1.0, 33, 45, 52, 57, 64],
+  [1.0, 33, 45, 52, 57, 64],
+  [1.0, 42, 49, 54, 57, 61],
+  [2.0, 33, 45, 52, 57, 57],
+  [1.0, 38, 45, 50, 54, 57],
+  [1.0, 38, 47, 50, 56, 59],
+  [1.5, 33, 45, 52, 57, 61],
+  [0.5, 40, 47, 52, 56, 59, true],
+  [1.0, 38, 45, 50, 54, 57],
+  [1.0, 40, 47, 52, 56, 59],
+  [3.0, 33, 45, 49, 52, 57],
+  [1.0, 0, 0, 0, 0, 0],
+];
+
+const SHENANDOAH_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...SHENANDOAH_VERSE_CHORDS,
+  ...SHENANDOAH_VERSE_CHORDS.slice(0, -2),
+  [4.0, 33, 45, 49, 52, 57],
+];
+
+/**
+ * Demo 10: "Hvem kan seile foruten vind" (Vem kan segla förutan vind)
+ * 5-voice deep Nordic minor choir (with Sub-Bass) in G Minor (3/4 time, 144 beats = 77.1s @ 112 BPM).
+ * Verse 1 + Verse 2 + Verse 1 Reprise = 90 syllable-matched chord events.
+ */
+const VEM_KAN_SEGLA_LYRICS = `Who can sail with-out a-ny wind,
+Who can row with-out an oar?
+Who can part from their dear-est friend
+With-out cry-ing bit-ter tears?
+
+I can sail with-out a-ny wind,
+I can row with-out an oar,
+Yet not part from my dear-est friend
+With-out cry-ing bit-ter tears.
+
+Who can sail with-out a-ny wind,
+Who can row with-out an oar?
+Who can part from their dear-est friend
+With-out cry-ing bit-ter tears?`;
+
+const VEM_KAN_SEGLA_NO_LYRICS = `Hvem kan sei-le for-u-ten vind,
+hvem kan ro u-ten å-rer?
+Hvem kan skil-jes fra ven-nen sin
+u-ten å fel-le tå-rer?
+
+Jeg kan sei-le for-u-ten vind,
+jeg kan ro u-ten å-rer,
+men ei skil-jes fra ven-nen min
+u-ten å fel-le tå-rer.
+
+Hvem kan sei-le for-u-ten vind,
+hvem kan ro u-ten å-rer?
+Hvem kan skil-jes fra ven-nen sin
+u-ten å fel-le tå-rer?`;
+
+// 5-voice chord format: [durationBeats, subBass, bass, baritone, tenor, lead]
+const VEM_KAN_SEGLA_VERSE_CHORDS: Array<[number, number, number, number, number, number]> = [
+  // Line 1 (8): Hvem kan sei-le for-u-ten vind
+  [2.0, 38, 43, 50, 55, 55],
+  [1.0, 38, 43, 50, 54, 57],
+  [1.0, 36, 43, 50, 55, 58],
+  [1.0, 38, 43, 50, 54, 57],
+  [1.0, 38, 43, 50, 55, 55],
+  [2.0, 38, 46, 50, 58, 62],
+  [1.0, 38, 46, 50, 58, 62],
+  [3.0, 38, 46, 53, 58, 62],
+
+  // Line 2 (7): hvem kan ro u-ten å-rer
+  [2.0, 36, 43, 51, 55, 60],
+  [1.0, 36, 46, 51, 58, 62],
+  [1.0, 36, 48, 55, 60, 63],
+  [1.0, 38, 46, 53, 58, 62],
+  [1.0, 36, 48, 55, 60, 60],
+  [3.0, 38, 43, 50, 58, 67],
+  [3.0, 38, 43, 50, 58, 62],
+
+  // Line 3 (8): Hvem kan skil-jes fra ven-nen sin
+  [2.0, 36, 43, 51, 55, 60],
+  [1.0, 38, 46, 53, 58, 62],
+  [1.0, 36, 48, 55, 60, 63],
+  [1.0, 38, 46, 53, 58, 62],
+  [1.0, 36, 48, 55, 58, 60],
+  [2.0, 34, 46, 50, 55, 58],
+  [1.0, 34, 46, 50, 55, 58],
+  [3.0, 38, 43, 50, 55, 55],
+
+  // Line 4 (7): u-ten å fel-le tå-rer
+  [2.0, 36, 45, 51, 54, 57],
+  [1.0, 36, 45, 51, 54, 57],
+  [1.0, 34, 38, 45, 48, 50],
+  [1.0, 36, 40, 45, 48, 52],
+  [1.0, 38, 42, 45, 50, 54],
+  [3.0, 38, 43, 46, 50, 55],
+  [3.0, 38, 43, 46, 50, 55],
+];
+
+const VEM_KAN_SEGLA_CHORDS: Array<[number, number, number, number, number, number]> = [
+  ...VEM_KAN_SEGLA_VERSE_CHORDS,
+  ...VEM_KAN_SEGLA_VERSE_CHORDS,
+  ...VEM_KAN_SEGLA_VERSE_CHORDS,
+];
+
+/**
+ * Demo 11: "Mellom bakkar og berg" (Nordmannen — Ivar Aasen / L. M. Lindeman)
+ * 5-voice monumental Norwegian male choir (with Sub-Bass) in A Minor (4/4 time, 96 beats = 62.6s @ 92 BPM).
+ * Authentic 3 verses = 114 syllable-matched chord events (+ 3 melismas = 117 pitched notes).
+ */
+const MELLOM_BAKKAR_LYRICS = `Midst the hills and the crags by the o-cean,
+Bold-ly Norse-men have set-tled their home,
+Where they dug their foun-da-tions with la-bor
+And raised pine-wood and stone walls a-round.
+
+Out he gazed on the ston-y wild shore-line,
+Where no oth-er had lived here be-fore;
+Let us clear out the land and build ham-lets,
+And keep safe-ly our home ev-er-more!
+
+Out he gazed on the bil-low-ing o-cean,
+It was wild to set sail on the deep;
+Yet the fish played be-neath the dark wa-ters,
+And that sight drew his eyes to the sea!`;
+
+const MELLOM_BAKKAR_NO_LYRICS = `Mel-lom bak-kar og berg ut med ha-vet
+he-ve nord-man-nen fen-ge sin heim,
+der han sjølv he-ve tuf-te-ne gra-ve
+og sett sjølv si-ne hus op-på deim.
+
+Han såg ut på dei stein-u-te stren-der,
+det var in-gen som der had-de bygt;
+Lat oss ryd-ja og byg-gja oss gren-der,
+og så ei-ga me rud-nin-gen trygt!
+
+Han såg ut på det bå-ru-te ha-vet,
+der var rus-kut å leg-gja ut på;
+men der lei-ka-de fisk ned i ka-vet,
+og den lei-ken den vil-le han sjå!`;
+
+const MELLOM_BAKKAR_VERSE_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Pickup + Bar 1 + Bar 2a (10): Mel-lom | bak-kar og berg ut med | ha-vet
+  [0.75, 33, 45, 52, 57, 64],
+  [0.25, 33, 45, 52, 57, 60],
+  [1.0,  33, 45, 48, 52, 57],
+  [0.5,  33, 45, 48, 52, 57],
+  [0.5,  40, 44, 50, 56, 59],
+  [1.0,  33, 45, 52, 57, 60],
+  [0.5,  36, 48, 52, 57, 60],
+  [0.5,  38, 47, 53, 57, 62],
+  [2.0,  33, 45, 52, 57, 64],
+  [1.0,  33, 45, 52, 57, 60],
+
+  // Bar 2b + Bar 3 + Bar 4a (9): he-ve | nord-man-nen fen-ge sin | heim
+  [0.5,  36, 48, 55, 60, 64],
+  [0.5,  38, 47, 55, 59, 65],
+  [1.0,  36, 48, 55, 60, 67],
+  [0.5,  36, 48, 55, 60, 64],
+  [0.5,  36, 48, 52, 55, 60],
+  [1.0,  43, 47, 50, 53, 62],
+  [0.5,  43, 47, 50, 53, 59],
+  [0.5,  43, 47, 50, 53, 55],
+  [2.0,  36, 48, 52, 55, 60],
+  // Bar 4 beat 3: quarter rest
+  [1.0,  0,  0,  0,  0,  0],
+
+  // Bar 4 beat 4 + Bar 5 + Bar 6a (10): der han | sjølv he-ve tuf-te-ne | gra-ve
+  [0.75, 37, 45, 52, 57, 64],
+  [0.25, 38, 45, 53, 57, 65],
+  [1.0,  38, 45, 50, 57, 62],
+  [0.5,  38, 45, 50, 57, 62],
+  [0.5,  40, 47, 52, 56, 64],
+  [1.0,  33, 45, 52, 57, 60],
+  [0.5,  33, 45, 52, 57, 60],
+  [0.5,  38, 45, 50, 57, 62],
+  [2.0,  40, 47, 52, 56, 59],
+  [1.0,  40, 47, 52, 56, 64],
+
+  // Bar 6b + Bar 7 + Bar 8 (9 syl + 1 melisma = 10 notes): og sett | sjølv si-ne hus [melisma] op-på | deim
+  [0.5,  40, 47, 52, 59, 64],
+  [0.5,  40, 47, 52, 59, 68],
+  [1.0,  33, 45, 52, 60, 69],
+  [0.5,  33, 45, 52, 60, 64],
+  [0.5,  38, 45, 53, 57, 65],
+  [0.5,  40, 45, 52, 57, 64],
+  [0.5,  38, 45, 53, 57, 62, true],
+  [0.5,  40, 45, 52, 57, 60],
+  [0.5,  40, 44, 50, 56, 59],
+  [2.0,  33, 45, 48, 52, 57],
+  // Bar 8 beat 3: quarter rest before next verse pickup
+  [1.0,  0,  0,  0,  0,  0],
+];
+
+const MELLOM_BAKKAR_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...MELLOM_BAKKAR_VERSE_CHORDS,
+  ...MELLOM_BAKKAR_VERSE_CHORDS,
+  ...MELLOM_BAKKAR_VERSE_CHORDS.slice(0, -2),
+  [3.0, 33, 45, 48, 52, 57],
+];
+
+/**
+ * Demo 12: "Kråkevisa" (Og mannen han gjekk seg i vedaskog — trad. Norway)
+ * 4-voice spirited Norwegian folk choir in D Minor (6/8 time, 109.5 beats = 65.7s @ 100 BPM).
+ * 4 full verses = 152 syllable-matched chord events (+ 4 melismas = 156 pitched notes).
+ */
+const KRAKEVISA_LYRICS = `The good man he walked to the tim-ber wood,
+hey fa-rah, in tim-ber wood,
+A great old black crow in the for-est went caw,
+hey fa-rah, fal-too ril-too ral-too-ra!
+
+The good man he thought all a-lone in fright,
+hey fa-rah, a-lone in fright,
+I fear that this crow means to end my poor life,
+hey fa-rah, fal-too ril-too ral-too-ra!
+
+He drew back his bow right a-gainst his knee,
+hey fa-rah, a-gainst his knee,
+He shot down the black crow and felled it to earth,
+hey fa-rah, fal-too ril-too ral-too-ra!
+
+Of crow hide they made them twelve pairs of shoes,
+hey fa-rah, twelve pairs of shoes,
+And still there was leath-er e-nough left to spare,
+hey fa-rah, fal-too ril-too ral-too-ra!`;
+
+const KRAKEVISA_NO_LYRICS = `Og man-nen han gjekk seg i ve-da-skog,
+hei fa-ra, i ve-da-skog,
+då sat der ei krå-ka i lun-den og gol,
+hei fa-ra, fal-tu ril-tu ral-tu-ra!
+
+Og man-nen han tenk-te med sjøl-ve seg,
+hei fa-ra, med sjøl-ve seg,
+eg mei-ner vel den krå-ka vil dre-pa meg,
+hei fa-ra, fal-tu ril-tu ral-tu-ra!
+
+Så spen-te han bo-gen alt for sitt kne,
+hei fa-ra, alt for sitt kne,
+og skaut så den krå-ka til jor-da ho datt,
+hei fa-ra, fal-tu ril-tu ral-tu-ra!
+
+Av skin-net så gjor-de dei tolv par sko,
+hei fa-ra, dei tolv par sko,
+og en-då blei le-ret til o-vers i nok,
+hei fa-ra, fal-tu ril-tu ral-tu-ra!`;
+
+const KRAKEVISA_VERSE_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  // Line 1 (10): Og | man-nen han gjekk seg | i ve-da-skog
+  [0.5,  45, 49, 52, 57],
+  [1.0,  38, 45, 53, 62],
+  [0.5,  38, 45, 53, 62],
+  [0.5,  38, 45, 53, 62],
+  [0.5,  38, 45, 53, 62],
+  [0.5,  38, 50, 57, 65],
+  [0.5,  38, 50, 57, 69],
+  [0.5,  38, 50, 57, 69],
+  [0.5,  38, 50, 57, 69],
+  [1.5,  38, 50, 57, 69],
+
+  // Line 2 (7 syl + 1 melisma = 8 notes): hei fa-ra, i | ve-[mel]-da-skog
+  [1.0,  45, 52, 57, 71],
+  [0.5,  45, 52, 61, 73],
+  [1.0,  38, 50, 57, 69],
+  [0.5,  38, 50, 57, 69],
+  [0.75, 43, 50, 58, 67],
+  [0.25, 43, 50, 58, 65, true],
+  [0.5,  43, 50, 58, 67],
+  [1.0,  38, 50, 57, 69],
+
+  // Line 3 (11): då | sat der ei krå-ka i | lun-den og gol
+  [0.5,  38, 50, 57, 69],
+  [0.75, 46, 53, 58, 65],
+  [0.25, 48, 55, 60, 67],
+  [0.5,  41, 53, 60, 69],
+  [0.75, 46, 53, 58, 65],
+  [0.25, 48, 55, 60, 67],
+  [0.5,  41, 53, 60, 69],
+  [0.75, 43, 55, 58, 67],
+  [0.25, 46, 53, 58, 65],
+  [0.5,  45, 52, 57, 64],
+  [1.5,  46, 53, 58, 65],
+
+  // Line 4 (10): hei fa-ra, | fal-tu ril-tu | ral-tu-ra!
+  [1.0,  45, 52, 57, 64],
+  [0.5,  45, 52, 57, 61],
+  [1.5,  38, 45, 53, 62],
+  [1.0,  38, 45, 53, 62],
+  [0.5,  38, 50, 57, 69],
+  [1.0,  38, 50, 57, 69],
+  [0.5,  46, 53, 58, 65],
+  [1.0,  45, 52, 57, 64],
+  [0.5,  45, 52, 57, 61],
+  [1.0,  38, 45, 53, 62],
+];
+
+const KRAKEVISA_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  ...KRAKEVISA_VERSE_CHORDS,
+  ...KRAKEVISA_VERSE_CHORDS,
+  ...KRAKEVISA_VERSE_CHORDS,
+  ...KRAKEVISA_VERSE_CHORDS.slice(0, -1),
+  [2.5, 38, 45, 53, 62],
+];
+
+/**
+ * Demo 13: "Per Spelmann" (Trad. Norway)
+ * 4-voice lively Norwegian folk waltz in F Major (3/4 time, 198 beats = 76.2s @ 156 BPM).
+ * 3 verses = 180 syllable-matched chord events.
+ */
+const PER_SPELMANN_LYRICS = `Old Per was a fid-dler who owned just one cow,
+Old Per was a fid-dler who owned just one cow,
+He tra-ded his cow for a fine fid-dle now,
+He tra-ded his cow for a fine fid-dle now.
+Oh good old sweet toned vi-o-lin, sweet vi-o-lin, my fid-dle dear!
+
+And Per played his fid-dle with joy-ful bright sound,
+And Per played his fid-dle with joy-ful bright sound,
+The lads and the las-ses danced all through the night,
+The lads and the las-ses danced all through the night.
+Oh good old sweet toned vi-o-lin, sweet vi-o-lin, my fid-dle dear!
+
+Though old I may grow like a moss cov-ered stone,
+Though old I may grow like a moss cov-ered stone,
+I'll nev-er trade off my sweet old fid-dle free,
+I'll nev-er trade off my sweet old fid-dle free.
+Oh good old sweet toned vi-o-lin, sweet vi-o-lin, my fid-dle dear!`;
+
+const PER_SPELMANN_NO_LYRICS = `Per Spel-mann han had-de ei ein-as-te ku,
+Per Spel-mann han had-de ei ein-as-te ku,
+han byt-te bort ku-a, fekk fe-la i-gjen,
+han byt-te bort ku-a, fekk fe-la i-gjen.
+Du go-de, gam-le fi-o-lin, du fi-o-lin, du fe-la mi!
+
+Og Per Spel-mann spil-te så fe-la ho klang,
+Og Per Spel-mann spil-te så fe-la ho klang,
+så gu-tar og jen-ter i dan-sen dei gjekk,
+så gu-tar og jen-ter i dan-sen dei gjekk.
+Du go-de, gam-le fi-o-lin, du fi-o-lin, du fe-la mi!
+
+Om gam-mal eg vert som ein mo-sa-grå stein,
+Om gam-mal eg vert som ein mo-sa-grå stein,
+så ald-ri eg by-ter bort fe-la mi nei,
+så ald-ri eg by-ter bort fe-la mi nei.
+Du go-de, gam-le fi-o-lin, du fi-o-lin, du fe-la mi!`;
+
+const PER_SPELMANN_VERSE_CHORDS: Array<[number, number, number, number, number]> = [
+  // Line 1 (11): Per Spel-mann han had-de ei ein-as-te ku
+  [1.0, 41, 48, 53, 60],
+  [1.0, 48, 52, 55, 60],
+  [1.0, 48, 52, 55, 55],
+  [1.0, 48, 52, 55, 58],
+  [1.0, 41, 48, 53, 57],
+  [1.0, 41, 45, 48, 53],
+  [1.0, 41, 53, 57, 65],
+  [1.0, 48, 55, 60, 64],
+  [1.0, 41, 53, 57, 65],
+  [1.0, 46, 53, 58, 62],
+  [2.0, 41, 48, 53, 60],
+
+  // Line 2 (11): Per Spel-mann han had-de ei ein-as-te ku
+  [1.0, 41, 48, 53, 60],
+  [1.0, 48, 52, 55, 60],
+  [1.0, 48, 52, 55, 55],
+  [1.0, 48, 52, 55, 58],
+  [1.0, 41, 48, 53, 57],
+  [1.0, 41, 45, 48, 53],
+  [1.0, 41, 53, 57, 65],
+  [1.0, 43, 55, 59, 64],
+  [1.0, 41, 53, 57, 65],
+  [1.0, 43, 55, 59, 62],
+  [2.0, 48, 52, 55, 60],
+
+  // Line 3 (11): han byt-te bort ku-a, fekk fe-la i-gjen
+  [1.0, 48, 52, 55, 60],
+  [1.5, 48, 52, 55, 60],
+  [0.5, 48, 52, 58, 62],
+  [1.0, 48, 55, 58, 64],
+  [1.0, 41, 53, 57, 65],
+  [1.0, 41, 53, 57, 60],
+  [1.0, 41, 48, 53, 57],
+  [1.5, 48, 52, 55, 57],
+  [0.5, 48, 52, 55, 58],
+  [1.0, 48, 52, 55, 55],
+  [2.0, 41, 48, 53, 60],
+
+  // Line 4 (11): han byt-te bort ku-a, fekk fe-la i-gjen
+  [1.0, 48, 52, 55, 60],
+  [1.5, 48, 52, 55, 60],
+  [0.5, 48, 52, 58, 62],
+  [1.0, 48, 55, 58, 64],
+  [1.0, 41, 53, 57, 65],
+  [1.0, 41, 53, 57, 60],
+  [1.0, 41, 48, 53, 57],
+  [1.5, 48, 52, 55, 57],
+  [0.5, 48, 52, 55, 58],
+  [1.0, 48, 52, 55, 55],
+  [2.0, 41, 45, 48, 53],
+
+  // Line 5 (16): Du go-de, gam-le fi-o-lin, du fi-o-lin, du fe-la mi!
+  [1.0, 41, 48, 53, 60],
+  [2.0, 41, 53, 57, 65],
+  [1.0, 41, 48, 53, 60],
+  [2.0, 41, 48, 53, 57],
+  [1.0, 48, 52, 55, 55],
+  [0.5, 41, 45, 48, 53],
+  [0.5, 41, 45, 48, 53],
+  [1.0, 41, 45, 48, 53],
+  [1.0, 41, 48, 53, 57],
+  [0.5, 41, 45, 48, 53],
+  [0.5, 41, 45, 48, 53],
+  [1.0, 41, 45, 48, 53],
+  [1.0, 41, 48, 53, 57],
+  [2.0, 48, 52, 55, 55],
+  [1.0, 48, 50, 52, 52],
+  [2.0, 41, 45, 48, 53],
+];
+
+const PER_SPELMANN_CHORDS: Array<[number, number, number, number, number]> = [
+  ...PER_SPELMANN_VERSE_CHORDS,
+  ...PER_SPELMANN_VERSE_CHORDS,
+  ...PER_SPELMANN_VERSE_CHORDS,
 ];
 
 export const DEMO_SONGS: ChoirSong[] = [
   {
-    id: 'midnight-barbershop',
-    title: 'Midnight Barbershop',
-    subtitle: '4-Voice Close Harmony · F Major',
-    bpm: 96,
-    reverbMix: 0.34,
-    lyrics: BARBERSHOP_LYRICS,
+    id: 'auld-lang-syne',
+    title: 'Auld Lang Syne',
+    subtitle: '4-Voice Scottish Traditional · F Major',
+    bpm: 90,
+    reverbMix: 0.36,
+    lyrics: AULD_LANG_SYNE_LYRICS,
+    norwegianLyrics: AULD_LANG_SYNE_NO_LYRICS,
     tracks: [
       {
         config: {
@@ -135,14 +1565,14 @@ export const DEMO_SONGS: ChoirSong[] = [
           name: 'Bass',
           role: 'BASS',
           tractLengthScale: 1.15,
-          pan: -0.62,
+          pan: -0.65,
           color: '#00f0ff',
           baseTenseness: 0.68,
           gain: 1.05,
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(BARBERSHOP_CHORDS.map(([d, b]) => [d, b])),
+        notes: makeTrackNotes(AULD_LANG_SYNE_CHORDS.map(([d, b]) => [d, b])),
       },
       {
         config: {
@@ -150,14 +1580,14 @@ export const DEMO_SONGS: ChoirSong[] = [
           name: 'Baritone',
           role: 'BARI',
           tractLengthScale: 1.05,
-          pan: -0.22,
+          pan: -0.28,
           color: '#00e5a0',
           baseTenseness: 0.64,
           gain: 0.96,
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(BARBERSHOP_CHORDS.map(([d, , r]) => [d, r])),
+        notes: makeTrackNotes(AULD_LANG_SYNE_CHORDS.map(([d, , r]) => [d, r])),
       },
       {
         config: {
@@ -165,14 +1595,14 @@ export const DEMO_SONGS: ChoirSong[] = [
           name: 'Tenor',
           role: 'TENOR',
           tractLengthScale: 0.96,
-          pan: 0.22,
+          pan: 0.42,
           color: '#ffb020',
           baseTenseness: 0.62,
           gain: 0.95,
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(BARBERSHOP_CHORDS.map(([d, , , t]) => [d, t])),
+        notes: makeTrackNotes(AULD_LANG_SYNE_CHORDS.map(([d, , , t]) => [d, t])),
       },
       {
         config: {
@@ -180,99 +1610,931 @@ export const DEMO_SONGS: ChoirSong[] = [
           name: 'Lead',
           role: 'LEAD',
           tractLengthScale: 0.88,
-          pan: 0.62,
+          pan: 0.12,
           color: '#ff2e93',
           baseTenseness: 0.66,
-          gain: 1.06,
+          gain: 1.12,
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(BARBERSHOP_CHORDS.map(([d, , , , l]) => [d, l])),
+        notes: makeTrackNotes(AULD_LANG_SYNE_CHORDS.map(([d, , , , l]) => [d, l])),
       },
     ],
   },
   {
-    id: 'solaris-awakening',
-    title: 'Solaris Awakening',
-    subtitle: '5-Voice Sci-Fi Choral Cadence · D Minor -> Picardy',
-    bpm: 76,
-    reverbMix: 0.46,
-    lyrics: SOLARIS_LYRICS,
+    id: 'daisy-bell',
+    title: 'Daisy Bell',
+    subtitle: '4-Voice Waltz Choir · F Major (1961 Kelly-Lochbaum Tribute)',
+    bpm: 156,
+    reverbMix: 0.34,
+    lyrics: DAISY_BELL_LYRICS,
+    norwegianLyrics: DAISY_BELL_NO_LYRICS,
     tracks: [
-      {
-        config: {
-          id: 'sub-bass',
-          name: 'Sub-Bass',
-          role: 'SUB',
-          tractLengthScale: 1.18,
-          pan: -0.75,
-          color: '#38bdf8',
-          baseTenseness: 0.72,
-          gain: 1.08,
-          muted: false,
-          solo: false,
-        },
-        notes: makeTrackNotes(SOLARIS_CHORDS.map(([d, s]) => [d, s])),
-      },
       {
         config: {
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.1,
-          pan: -0.38,
+          tractLengthScale: 1.15,
+          pan: -0.65,
           color: '#00f0ff',
-          baseTenseness: 0.66,
-          gain: 0.98,
+          baseTenseness: 0.68,
+          gain: 1.05,
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(SOLARIS_CHORDS.map(([d, , b]) => [d, b])),
+        notes: makeTrackNotes(DAISY_BELL_CHORDS.map(([d, b]) => [d, b])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.05,
+          pan: -0.28,
+          color: '#00e5a0',
+          baseTenseness: 0.64,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(DAISY_BELL_CHORDS.map(([d, , r]) => [d, r])),
       },
       {
         config: {
           id: 'tenor',
           name: 'Tenor',
           role: 'TENOR',
-          tractLengthScale: 0.99,
-          pan: 0.0,
-          color: '#00e5a0',
-          baseTenseness: 0.63,
+          tractLengthScale: 0.96,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.62,
           gain: 0.95,
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(SOLARIS_CHORDS.map(([d, , , t]) => [d, t])),
-      },
-      {
-        config: {
-          id: 'alto',
-          name: 'Alto',
-          role: 'ALTO',
-          tractLengthScale: 0.92,
-          pan: 0.38,
-          color: '#ffb020',
-          baseTenseness: 0.62,
-          gain: 0.96,
-          muted: false,
-          solo: false,
-        },
-        notes: makeTrackNotes(SOLARIS_CHORDS.map(([d, , , , a]) => [d, a])),
+        notes: makeTrackNotes(DAISY_BELL_CHORDS.map(([d, , , t]) => [d, t])),
       },
       {
         config: {
           id: 'lead',
           name: 'Lead',
           role: 'LEAD',
-          tractLengthScale: 0.85,
-          pan: 0.75,
+          tractLengthScale: 0.88,
+          pan: 0.12,
           color: '#ff2e93',
           baseTenseness: 0.66,
-          gain: 1.06,
+          gain: 1.12,
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(SOLARIS_CHORDS.map(([d, , , , , l]) => [d, l])),
+        notes: makeTrackNotes(DAISY_BELL_CHORDS.map(([d, , , , l]) => [d, l])),
+      },
+    ],
+  },
+  {
+    id: 'amazing-grace',
+    title: 'Amazing Grace',
+    subtitle: '4-Voice Deep Warm Choir · A Major (3/4)',
+    bpm: 84,
+    reverbMix: 0.34,
+    lyrics: AMAZING_GRACE_LYRICS,
+    norwegianLyrics: AMAZING_GRACE_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.65,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.88,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(AMAZING_GRACE_CHORDS.map(([d, b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.28,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.82,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(AMAZING_GRACE_CHORDS.map(([d, , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.82,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(AMAZING_GRACE_CHORDS.map(([d, , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.02,
+          pan: 0.10,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.32,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(AMAZING_GRACE_CHORDS.map(([d, , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'deilig-er-jorden',
+    title: 'Deilig er jorden',
+    subtitle: '4-Voice Deep Norwegian Chorale · E Major (4/4)',
+    bpm: 100,
+    reverbMix: 0.32,
+    defaultLanguage: 'no',
+    lyrics: DEILIG_ER_JORDEN_LYRICS,
+    norwegianLyrics: DEILIG_ER_JORDEN_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.65,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.88,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(DEILIG_ER_JORDEN_CHORDS.map(([d, b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.28,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.82,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(DEILIG_ER_JORDEN_CHORDS.map(([d, , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.82,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(DEILIG_ER_JORDEN_CHORDS.map(([d, , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.02,
+          pan: 0.10,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.32,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(DEILIG_ER_JORDEN_CHORDS.map(([d, , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'loch-lomond',
+    title: 'Loch Lomond',
+    subtitle: '4-Voice Scottish Traditional · G Major (4/4)',
+    bpm: 84,
+    reverbMix: 0.44,
+    lyrics: LOCH_LOMOND_LYRICS,
+    norwegianLyrics: LOCH_LOMOND_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.65,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 1.08,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(LOCH_LOMOND_CHORDS.map(([d, b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.28,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(LOCH_LOMOND_CHORDS.map(([d, , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(LOCH_LOMOND_CHORDS.map(([d, , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.02,
+          pan: 0.10,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.14,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(LOCH_LOMOND_CHORDS.map(([d, , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'wild-rover',
+    title: 'The Wild Rover',
+    subtitle: '4-Voice Irish Traditional · G Major (3/4)',
+    bpm: 152,
+    reverbMix: 0.38,
+    lyrics: WILD_ROVER_LYRICS,
+    norwegianLyrics: WILD_ROVER_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.65,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 1.08,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(WILD_ROVER_CHORDS.map(([d, b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.28,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(WILD_ROVER_CHORDS.map(([d, , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(WILD_ROVER_CHORDS.map(([d, , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.02,
+          pan: 0.10,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.14,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(WILD_ROVER_CHORDS.map(([d, , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'parting-glass',
+    title: 'The Parting Glass',
+    subtitle: '5-Voice Irish/Scottish Minor Choir · E Minor (4/4)',
+    bpm: 84,
+    reverbMix: 0.48,
+    lyrics: PARTING_GLASS_LYRICS,
+    norwegianLyrics: PARTING_GLASS_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.25,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, sb]) => [d, sb])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , b]) => [d, b])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.92,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , , r]) => [d, r])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , , , t]) => [d, t])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.01,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , , , , l]) => [d, l])),
+      },
+    ],
+  },
+  {
+    id: 'leave-her-johnny',
+    title: 'Leave Her, Johnny',
+    subtitle: '4-Voice Traditional Sea Shanty · G Major (4/4)',
+    bpm: 108,
+    reverbMix: 0.38,
+    lyrics: LEAVE_HER_JOHNNY_LYRICS,
+    norwegianLyrics: LEAVE_HER_JOHNNY_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.65,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 1.08,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, b]) => [d, b])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.28,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, , r]) => [d, r])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, , , t]) => [d, t])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.02,
+          pan: 0.10,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.14,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, , , , l]) => [d, l])),
+      },
+    ],
+  },
+  {
+    id: 'shenandoah',
+    title: 'Shenandoah',
+    subtitle: '5-Voice American Folk Choir · A Major (4/4)',
+    bpm: 78,
+    reverbMix: 0.50,
+    lyrics: SHENANDOAH_LYRICS,
+    norwegianLyrics: SHENANDOAH_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.25,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SHENANDOAH_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SHENANDOAH_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.92,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SHENANDOAH_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SHENANDOAH_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.01,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SHENANDOAH_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'vem-kan-segla',
+    title: 'Hvem kan seile foruten vind',
+    subtitle: '5-Voice Deep Nordic Minor Choir · G Minor (3/4)',
+    bpm: 112,
+    reverbMix: 0.50,
+    defaultLanguage: 'no',
+    lyrics: VEM_KAN_SEGLA_LYRICS,
+    norwegianLyrics: VEM_KAN_SEGLA_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.25,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(VEM_KAN_SEGLA_CHORDS.map(([d, sb]) => [d, sb])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(VEM_KAN_SEGLA_CHORDS.map(([d, , b]) => [d, b])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.92,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(VEM_KAN_SEGLA_CHORDS.map(([d, , , r]) => [d, r])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(VEM_KAN_SEGLA_CHORDS.map(([d, , , , t]) => [d, t])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.01,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(VEM_KAN_SEGLA_CHORDS.map(([d, , , , , l]) => [d, l])),
+      },
+    ],
+  },
+  {
+    id: 'mellom-bakkar-og-berg',
+    title: 'Mellom bakkar og berg',
+    subtitle: '5-Voice Norwegian Male Choir · A Minor (4/4)',
+    bpm: 92,
+    reverbMix: 0.48,
+    defaultLanguage: 'no',
+    lyrics: MELLOM_BAKKAR_LYRICS,
+    norwegianLyrics: MELLOM_BAKKAR_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.25,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.95,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(MELLOM_BAKKAR_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(MELLOM_BAKKAR_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.92,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(MELLOM_BAKKAR_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(MELLOM_BAKKAR_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.01,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(MELLOM_BAKKAR_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'krakevisa',
+    title: 'Kråkevisa',
+    subtitle: '4-Voice Norwegian Folk Choir · D Minor (6/8)',
+    bpm: 100,
+    reverbMix: 0.40,
+    defaultLanguage: 'no',
+    lyrics: KRAKEVISA_LYRICS,
+    norwegianLyrics: KRAKEVISA_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.65,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.95,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(KRAKEVISA_CHORDS.map(([d, b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.28,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.92,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(KRAKEVISA_CHORDS.map(([d, , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(KRAKEVISA_CHORDS.map(([d, , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.00,
+          pan: 0.10,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.16,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(KRAKEVISA_CHORDS.map(([d, , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'per-spelmann',
+    title: 'Per Spelmann',
+    subtitle: '4-Voice Norwegian Folk Waltz · F Major (3/4)',
+    bpm: 156,
+    reverbMix: 0.36,
+    defaultLanguage: 'no',
+    lyrics: PER_SPELMANN_LYRICS,
+    norwegianLyrics: PER_SPELMANN_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.18,
+          pan: -0.65,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(PER_SPELMANN_CHORDS.map(([d, b]) => [d, b])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.28,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(PER_SPELMANN_CHORDS.map(([d, , r]) => [d, r])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.92,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(PER_SPELMANN_CHORDS.map(([d, , , t]) => [d, t])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.02,
+          pan: 0.10,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.16,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(PER_SPELMANN_CHORDS.map(([d, , , , l]) => [d, l])),
       },
     ],
   },

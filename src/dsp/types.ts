@@ -29,9 +29,11 @@ export const MAX_VOICES = 6;
  */
 export const TELEMETRY_STRIDE = 160;
 
+export type LanguageCode = 'en' | 'no';
+
 export type PhonemeCode =
   | 'SIL'
-  // Monophthongs
+  // Monophthongs (English)
   | 'IY'
   | 'IH'
   | 'EH'
@@ -42,19 +44,32 @@ export type PhonemeCode =
   | 'UW'
   | 'AH'
   | 'ER'
+  // Norwegian Monophthongs
+  | 'YY'
+  | 'OE'
+  | 'UU'
+  | 'OO'
+  | 'EE'
+  | 'OA'
+  | 'SCH'
   // Diphthongs
   | 'EY'
   | 'AY'
   | 'OY'
   | 'OW'
   | 'AW'
+  | 'EI'
+  | 'AU'
+  | 'OEY'
   // Nasals
   | 'M'
   | 'N'
   | 'NG'
   // Liquids / Glides
   | 'L'
+  | 'LL'
   | 'R'
+  | 'RR'
   | 'W'
   | 'Y'
   // Fricatives
@@ -62,6 +77,7 @@ export type PhonemeCode =
   | 'Z'
   | 'SH'
   | 'ZH'
+  | 'KJ'
   | 'F'
   | 'V'
   | 'TH'
@@ -105,6 +121,7 @@ export interface VoiceConfig {
   gain: number;
   muted: boolean;
   solo: boolean;
+  pitchShiftSemitones?: number;
 }
 
 export interface PhonemeSpan {
@@ -118,6 +135,10 @@ export interface PhonemeSpan {
   midiNote: number;
   isOnset: boolean;
   isCoda: boolean;
+  isRelease?: boolean;
+  gainScale?: number;
+  isWordStart?: boolean;
+  isWordEnd?: boolean;
 }
 
 export interface CompiledVoiceTrack {
@@ -194,6 +215,8 @@ export interface EngineGlobalParams {
   genderShift: number;
   reverbMix: number;
   masterGain: number;
+  dictionClarity: number;
+  globalPitchSemitones?: number;
 }
 
 export function clamp(val: number, min: number, max: number): number {

@@ -42,14 +42,19 @@ export class VocalTract {
   private velumW2 = 0.99;
   private velumW3 = 0.02;
 
-  // Continuous tract-length phase accumulator & linear interpolation state
+  // Continuous tract-length phase accumulator, anti-checkerboard & linear interpolation state
   private stepPhase = 0;
   private currOut = 0;
   private nextOut = 0;
+  private prevRawOut = 0;
+  private prevGlottal = 0;
+  private prevTurb = 0;
 
-  // DC blocker state
+  // DC blocker & lip-radiation pre-emphasis state
   private dcX1 = 0;
   private dcY1 = 0;
+  private radX1 = 0;
+  private radLp = 0;
 
   // Frication bandpass biquad state
   private fricB0 = 0;
@@ -61,10 +66,14 @@ export class VocalTract {
   private fricX2 = 0;
   private fricY1 = 0;
   private fricY2 = 0;
+  private fricLp = 0;
+  private fricLpAlpha = 0;
   private lastFricCenter = -1;
+  private lastFricQ = -1;
 
   // Plosive release transient state
-  private prevMinDiameter = 1.5;
+  private wasOccluded = false;
+  private occludedIndex = 34;
   private burstEnvelope = 0;
   private burstIndex = 30;
 
@@ -80,9 +89,9 @@ export class VocalTract {
   constructor(sampleRate: number, seed = 4242) {
     this.sampleRate = sampleRate;
     this.rngState = (seed >>> 0) || 1;
-    this.burstDecay = Math.exp(-(1.0 / sampleRate) * 62.0);
+    this.burstDecay = Math.exp(-(1.0 / sampleRate) * 75.0);
     this.initDefaultGeometry();
-    this.tuneFricativeFilter(3600);
+    this.tuneFricativeFilter(3600, 1.5);
   }
 
   private initDefaultGeometry(): void {
@@ -159,13 +168,20 @@ export class VocalTract {
     this.stepPhase = 0;
     this.currOut = 0;
     this.nextOut = 0;
+    this.prevRawOut = 0;
+    this.prevGlottal = 0;
+    this.prevTurb = 0;
     this.dcX1 = 0;
     this.dcY1 = 0;
+    this.radX1 = 0;
+    this.radLp = 0;
     this.fricX1 = 0;
     this.fricX2 = 0;
     this.fricY1 = 0;
     this.fricY2 = 0;
-    this.prevMinDiameter = 1.5;
+    this.fricLp = 0;
+    this.wasOccluded = false;
+    this.occludedIndex = 34;
     this.burstEnvelope = 0;
     this.lastTurbulenceEnergy = 0;
     this.anatomyCounter = 0;
@@ -182,25 +198,22 @@ export class VocalTract {
     const tongueIdx = state.tongueIndex < 10.0 ? 10.0 : state.tongueIndex > 38.0 ? 38.0 : state.tongueIndex;
     const tongueDiam = state.tongueDiameter < 0.15 ? 0.15 : state.tongueDiameter > 3.2 ? 3.2 : state.tongueDiameter;
     const jaw = state.jawOpening < 0.05 ? 0.05 : state.jawOpening > 1.2 ? 1.2 : state.jawOpening;
-    const lipAp = state.lipAperture < 0.02 ? 0.02 : state.lipAperture > 2.5 ? 2.5 : state.lipAperture;
+    const lipAp = state.lipAperture < 0.02 ? 0.02 : state.lipAperture > 3.0 ? 3.0 : state.lipAperture;
     const lipProt = state.lipProtrusion < 0.0 ? 0.0 : state.lipProtrusion > 1.0 ? 1.0 : state.lipProtrusion;
     const velum = state.velum < 0.015 ? 0.015 : state.velum > 0.95 ? 0.95 : state.velum;
     const conIdx = state.constrictionIndex < 4.0 ? 4.0 : state.constrictionIndex > 43.0 ? 43.0 : state.constrictionIndex;
     const conDiam = state.constrictionDiameter < 0.02 ? 0.02 : state.constrictionDiameter > 3.5 ? 3.5 : state.constrictionDiameter;
 
-    // Front tongue pulls pharynx wide (~2.6cm for /IY/); back tongue narrows pharynx (~0.75cm for /AA/)
-    const frontShift = (tongueIdx - 22.0) / 14.0;
-    let pharynxWidth = 1.48 + frontShift * 1.18 + (jaw - 0.5) * 0.12;
-    if (pharynxWidth < 0.64) pharynxWidth = 0.64;
-    else if (pharynxWidth > 2.95) pharynxWidth = 2.95;
+    // Front tongue widens pharynx; back/low tongue narrows pharynx
+    const frontShift = (tongueIdx - 21.0) / 11.0;
+    let pharynxWidth = 1.60 + frontShift * 1.15 - (jaw - 0.5) * 0.30;
+    if (pharynxWidth < 0.55) pharynxWidth = 0.55;
+    else if (pharynxWidth > 3.0) pharynxWidth = 3.0;
 
-    const palateCeiling = 2.28 + jaw * 1.25;
-    const baseOral = palateCeiling - (1.0 - jaw) * 0.35;
-    const tongueLow = tongueDiam + jaw * 0.22;
+    const baseOral = 2.00 + jaw * 1.45;
     const hasConstriction = conDiam < 2.2;
-    const conWidth = conIdx >= 38 ? 2.1 : 2.8;
-    const invArchRadius = 1.0 / 8.2;
-    const isBackVowel = tongueIdx < 18.0;
+    const conWidth = conIdx >= 38 ? 2.2 : 3.2;
+    const invArchRadius = 1.0 / 9.0;
 
     let minDiam = 4.0;
     const cIdxClamped = conIdx < 8 ? 8 : conIdx > ORAL_N - 1 ? ORAL_N - 1 : conIdx;
@@ -208,38 +221,34 @@ export class VocalTract {
 
     for (let i = 0; i < ORAL_N; i++) {
       let d: number;
-      if (i < 6) {
-        d = 0.68 + (i / 6) * (pharynxWidth - 0.68);
+      if (i < 5) {
+        d = 0.78 + (i / 5) * (pharynxWidth - 0.78);
       } else if (i < 11) {
-        if (isBackVowel) {
-          d = pharynxWidth;
-        } else {
-          const t = (i - 6) * 0.2;
-          d = pharynxWidth * (1 - t) + baseOral * t * 0.35 + pharynxWidth * t * 0.65;
-        }
-      } else if (i < 39) {
+        d = pharynxWidth;
+      } else if (i < 38) {
         const u = (i - tongueIdx) * invArchRadius;
         if (u > -1 && u < 1) {
           const t = 1 - u * u;
           const arch2 = t * t;
-          d = baseOral * (1 - arch2) + tongueLow * arch2;
+          d = baseOral * (1 - arch2) + tongueDiam * arch2;
         } else {
           d = baseOral;
         }
-        if (i < 19) {
-          const blend = (19 - i) / 8;
-          const weight = isBackVowel ? blend * 0.78 : blend * 0.65;
+        if (i < 17) {
+          const blend = (17 - i) / 6;
+          const weight = blend * 0.7;
           d = d * (1 - weight) + pharynxWidth * weight;
         }
       } else {
-        const t = (i - 39) * 0.25;
-        let teethDiam = 1.15 + jaw * 1.05;
-        if (teethDiam < 0.4) teethDiam = 0.4;
-        else if (teethDiam > 2.8) teethDiam = 2.8;
-        let lipTarget = lipAp * (1.0 - lipProt * 0.14);
+        const t = (i - 38) / 5.0;
+        let teethDiam = baseOral * 0.80 + lipAp * 0.20;
+        if (teethDiam < 0.45) teethDiam = 0.45;
+        else if (teethDiam > 3.3) teethDiam = 3.3;
+        let lipTarget = lipAp * (1.0 - lipProt * 0.16);
         if (lipTarget < 0.02) lipTarget = 0.02;
-        else if (lipTarget > 2.8) lipTarget = 2.8;
-        d = teethDiam * (1 - t) + lipTarget * t;
+        else if (lipTarget > 3.2) lipTarget = 3.2;
+        const curve = lipProt > 0.35 ? Math.pow(t, 0.70) : t;
+        d = teethDiam * (1 - curve) + lipTarget * curve;
       }
 
       if (hasConstriction) {
@@ -276,15 +285,17 @@ export class VocalTract {
     this.recomputeReflections();
   }
 
-  private tuneFricativeFilter(centerHz: number): void {
+  private tuneFricativeFilter(centerHz: number, q: number, lpAlpha = 0): void {
+    this.fricLpAlpha = lpAlpha;
     const maxFc = this.sampleRate * 0.42 < 9500 ? this.sampleRate * 0.42 : 9500;
     const fc = centerHz < 500 ? 500 : centerHz > maxFc ? maxFc : centerHz;
-    if (Math.abs(fc - this.lastFricCenter) < 40) return;
+    const safeQ = q < 0.5 ? 0.5 : q > 4.0 ? 4.0 : q;
+    if (Math.abs(fc - this.lastFricCenter) < 40 && Math.abs(safeQ - this.lastFricQ) < 0.05) return;
     this.lastFricCenter = fc;
+    this.lastFricQ = safeQ;
 
-    const Q = 1.65;
     const w0 = (2 * Math.PI * fc) / this.sampleRate;
-    const alpha = Math.sin(w0) / (2 * Q);
+    const alpha = Math.sin(w0) / (2 * safeQ);
     const cosW0 = Math.cos(w0);
     const a0 = 1 + alpha;
     this.fricB0 = alpha / a0;
@@ -294,18 +305,37 @@ export class VocalTract {
     this.fricA2 = (1 - alpha) / a0;
   }
 
-  private placeToFricativeCenterHz(idx: number): number {
-    if (idx >= 39) return 1450;
-    if (idx >= 33) return 5800;
-    if (idx >= 27) return 2950;
-    if (idx >= 20) return 2200;
-    return 1550;
+  private tuneFricativeForPlace(idx: number, isBurstDominated: boolean, lipProtrusion = 0): void {
+    if (idx <= 12) {
+      this.tuneFricativeFilter(1100, 0.55, 0.65);
+    } else if (idx <= 26) {
+      this.tuneFricativeFilter(2100, 1.6, 0.50);
+    } else if (idx <= 34) {
+      if (idx >= 27 && lipProtrusion < 0.25) {
+        this.tuneFricativeFilter(3700, 1.9, 0.42);
+      } else {
+        this.tuneFricativeFilter(2500, 1.9, 0.68);
+      }
+    } else if (idx <= 38) {
+      if (isBurstDominated) this.tuneFricativeFilter(3800, 1.3, 0.35);
+      else this.tuneFricativeFilter(5800, 2.2, 0.0);
+    } else if (idx <= 40) {
+      this.tuneFricativeFilter(2400, 0.70, 0.62);
+    } else {
+      if (isBurstDominated) this.tuneFricativeFilter(1100, 1.0, 0.55);
+      else this.tuneFricativeFilter(1900, 0.65, 0.65);
+    }
   }
 
-  private stepWaveguideTick(glottalIn: number, turbSample: number, turbSegment: number): number {
+  private stepWaveguideTick(
+    glottalIn: number,
+    turbSample: number,
+    turbSegment: number,
+    isBurst: boolean,
+  ): number {
     const N = ORAL_N;
-    const glottalReflection = 0.75;
-    const lipReflection = -0.85;
+    const glottalReflection = 0.82;
+    const lipReflection = -0.88;
 
     const R = this.R;
     const L = this.L;
@@ -319,75 +349,92 @@ export class VocalTract {
     const nOutL = this.noseJunctionOutL;
     const nRefl = this.noseReflection;
 
-    // 1. Glottis boundary (with tiny anti-denormal bias & safety clamp)
+    // 1. Glottis boundary (volume-velocity waveguide with tiny anti-denormal bias & safety clamp)
     let gIn = L[0] * glottalReflection + glottalIn + 1e-18;
     if (gIn > 6.0) gIn = 6.0;
     else if (gIn < -6.0) gIn = -6.0;
     jOutR[0] = gIn;
 
-    // 2. Oral 2-way Kelly-Lochbaum junctions before VELUM_IDX
+    // 2. Oral 2-way Kelly-Lochbaum volume-velocity junctions before VELUM_IDX
     for (let i = 1; i < VELUM_IDX; i++) {
       const rPrev = R[i - 1];
       const lCurr = L[i];
-      const w = refl[i] * (rPrev - lCurr);
-      jOutR[i] = rPrev + w;
+      const w = refl[i] * (rPrev + lCurr);
+      jOutR[i] = rPrev - w;
       jOutL[i - 1] = lCurr + w;
     }
 
-    // 3. Exact passive 3-way velum junction at VELUM_IDX = 17
+    // 3. Exact passive 3-way volume-velocity velum junction at VELUM_IDX = 17
     {
       const r16 = R[VELUM_IDX - 1];
       const l17 = L[VELUM_IDX];
       const nl0 = noseL[0];
-      const pJ = this.velumW1 * r16 + this.velumW2 * l17 + this.velumW3 * nl0;
-      jOutL[VELUM_IDX - 1] = pJ - r16;
-      jOutR[VELUM_IDX] = pJ - l17;
-      nOutR[0] = pJ - nl0 + 1e-18;
+      const sJ = r16 + l17 + nl0;
+      jOutL[VELUM_IDX - 1] = this.velumW1 * sJ - r16;
+      jOutR[VELUM_IDX] = this.velumW2 * sJ - l17;
+      nOutR[0] = this.velumW3 * sJ - nl0 + 1e-18;
     }
 
-    // 4. Oral 2-way Kelly-Lochbaum junctions after VELUM_IDX
+    // 4. Oral 2-way Kelly-Lochbaum volume-velocity junctions after VELUM_IDX
     for (let i = VELUM_IDX + 1; i < N; i++) {
       const rPrev = R[i - 1];
       const lCurr = L[i];
-      const w = refl[i] * (rPrev - lCurr);
-      jOutR[i] = rPrev + w;
+      const w = refl[i] * (rPrev + lCurr);
+      jOutR[i] = rPrev - w;
       jOutL[i - 1] = lCurr + w;
     }
 
     // 5. Lip radiation boundary
     const rEnd = R[N - 1];
-    const lipOut = rEnd * 0.55;
+    let directTurb = 0;
     jOutL[N - 1] = lipReflection * rEnd;
 
-    // 6. Inject fricative turbulence & plosive burst downstream of narrowest constriction
+    // 6. Inject fricative turbulence & plosive burst downstream of constriction
     if (turbSample !== 0) {
-      const inj = turbSegment < 2 ? 2 : turbSegment > N - 2 ? N - 2 : turbSegment;
-      const halfTurb = turbSample * 0.5;
-      jOutR[inj] += halfTurb;
-      jOutL[inj - 1] += halfTurb;
+      const inj = turbSegment <= 12 ? 1 : turbSegment > N - 2 ? N - 2 : Math.min(turbSegment + 2, N - 2);
+      if (turbSegment >= 29 && turbSegment <= 34) {
+        jOutR[inj] += turbSample * 1.45;
+        jOutL[inj - 1] -= turbSample * 0.72;
+        directTurb = turbSample * 0.72;
+      } else if (turbSegment >= 35 && turbSegment <= 38) {
+        jOutR[inj] += turbSample;
+        jOutL[inj - 1] -= turbSample * 0.5;
+        directTurb = turbSample * 0.28;
+      } else if (turbSegment >= 39 && !isBurst) {
+        jOutR[inj] += turbSample * 0.36;
+        jOutL[inj - 1] -= turbSample * 0.18;
+        directTurb = turbSample * 0.08;
+      } else {
+        jOutR[inj] += turbSample;
+        jOutL[inj - 1] -= turbSample * 0.5;
+        if (turbSegment >= 41) {
+          directTurb = turbSample * 0.32;
+        }
+      }
     }
+    const lipOut = rEnd * 0.68 + directTurb;
 
-    // 7. Nasal 2-way junctions
+    // 7. Nasal 2-way volume-velocity junctions
     for (let i = 1; i < NOSE_N; i++) {
       const rPrev = noseR[i - 1];
       const lCurr = noseL[i];
-      const w = nRefl[i] * (rPrev - lCurr);
-      nOutR[i] = rPrev + w;
+      const w = nRefl[i] * (rPrev + lCurr);
+      nOutR[i] = rPrev - w;
       nOutL[i - 1] = lCurr + w;
     }
 
     const nrEnd = noseR[NOSE_N - 1];
-    const noseOut = nrEnd * 0.55;
+    const noseOut = nrEnd * 0.42;
     nOutL[NOSE_N - 1] = lipReflection * nrEnd;
 
-    // 8. Commit traveling waves with mild wall damping (zero inner-loop branches)
-    const oralDamp = 0.9985;
+    // 8. Commit traveling waves with calibrated wall damping (zero inner-loop branches)
+    const oralDamp = 0.9992;
     for (let i = 0; i < N; i++) {
       R[i] = jOutR[i] * oralDamp;
       L[i] = jOutL[i] * oralDamp;
     }
 
-    const noseDamp = 0.9972;
+    const noseDamp = 0.9945;
     for (let i = 0; i < NOSE_N; i++) {
       noseR[i] = nOutR[i] * noseDamp;
       noseL[i] = nOutL[i] * noseDamp;
@@ -402,6 +449,7 @@ export class VocalTract {
     state: ArticulatorTarget,
     tractLengthScale: number,
     _dt: number,
+    consonantNoiseScale = 1.0,
   ): number {
     if ((this.anatomyCounter & 15) === 0) {
       this.updateAnatomy(state);
@@ -428,19 +476,49 @@ export class VocalTract {
     const minDiam = this.cachedMinDiam;
     const minIdx = this.cachedMinIdx;
 
-    if (this.prevMinDiameter < 0.10 && minDiam >= 0.13) {
+    if (minDiam < 0.10 && state.velum < 0.15 && state.voicing < 0.45) {
+      this.wasOccluded = true;
+      this.occludedIndex = minIdx;
+    } else if (this.wasOccluded && minDiam >= 0.14) {
       if (1.0 > this.burstEnvelope) this.burstEnvelope = 1.0;
-      this.burstIndex = minIdx;
+      this.burstIndex = this.occludedIndex;
+      this.wasOccluded = false;
     }
-    this.prevMinDiameter = minDiam;
 
     if (state.plosiveBurst > 0.05 && minDiam >= 0.10) {
       if (state.plosiveBurst > this.burstEnvelope) this.burstEnvelope = state.plosiveBurst;
-      this.burstIndex = minIdx;
+      const cIdx = Math.round(
+        state.constrictionIndex < 8 ? 8 : state.constrictionIndex > ORAL_N - 1 ? ORAL_N - 1 : state.constrictionIndex,
+      );
+      this.burstIndex = cIdx;
     }
 
+    let geomFric = 0;
+    if (
+      state.velum < 0.15 &&
+      (state.frication > 0.05 || state.constrictionDiameter > 0.08) &&
+      minDiam < 0.38 &&
+      minDiam > 0.04
+    ) {
+      let openFactor = (minDiam - 0.04) / 0.08;
+      if (openFactor > 1) openFactor = 1;
+      let narrowFactor = (0.38 - minDiam) / 0.20;
+      if (narrowFactor > 1) narrowFactor = 1;
+      geomFric = openFactor * narrowFactor;
+    }
+
+    let fricGain = state.frication * 0.85 + geomFric * 0.45;
+    if (fricGain < 0) fricGain = 0;
+    else if (fricGain > 1.2) fricGain = 1.2;
+
+    const burstGain = this.burstEnvelope * 0.95;
+    this.burstEnvelope *= this.burstDecay;
+    if (this.burstEnvelope < 1e-4) this.burstEnvelope = 0;
+
+    const lipProt = state.lipProtrusion < 0.0 ? 0.0 : state.lipProtrusion > 1.0 ? 1.0 : state.lipProtrusion;
+    const isBurstDominated = burstGain > fricGain * 0.8;
     const activeIdx = this.burstEnvelope > 0.15 ? this.burstIndex : minIdx;
-    this.tuneFricativeFilter(this.placeToFricativeCenterHz(activeIdx));
+    this.tuneFricativeForPlace(activeIdx, isBurstDominated, lipProt);
 
     // Inline xorshift32 PRNG
     let rx = this.rngState;
@@ -462,24 +540,16 @@ export class VocalTract {
     this.fricY2 = this.fricY1;
     this.fricY1 = bp;
 
-    let geomFric = 0;
-    if (minDiam < 0.72 && minDiam > 0.04) {
-      let openFactor = (minDiam - 0.04) / 0.12;
-      if (openFactor > 1) openFactor = 1;
-      let narrowFactor = (0.72 - minDiam) / 0.55;
-      if (narrowFactor > 1) narrowFactor = 1;
-      geomFric = openFactor * narrowFactor;
+    if (this.fricLpAlpha > 0) {
+      this.fricLp = this.fricLp * this.fricLpAlpha + bp * (1.0 - this.fricLpAlpha);
+      if (this.fricLp > -1e-20 && this.fricLp < 1e-20) this.fricLp = 0;
+      bp = this.fricLp;
+    } else {
+      this.fricLp = bp;
     }
 
-    let fricGain = state.frication * 0.85 + geomFric * 0.45;
-    if (fricGain < 0) fricGain = 0;
-    else if (fricGain > 1.2) fricGain = 1.2;
-
-    const burstGain = this.burstEnvelope * 0.95;
-    this.burstEnvelope *= this.burstDecay;
-    if (this.burstEnvelope < 1e-4) this.burstEnvelope = 0;
-
-    let turbSample = bp * fricGain * 0.24 + (bp * 0.7 + white * 0.3) * burstGain * 0.28;
+    const noiseScale = consonantNoiseScale < 0 ? 0 : consonantNoiseScale > 1.5 ? 1.5 : consonantNoiseScale;
+    let turbSample = (bp * fricGain * 0.32 + (bp * 0.96 + white * 0.04) * burstGain * 0.44) * noiseScale;
     if (turbSample > -1e-20 && turbSample < 1e-20) turbSample = 0;
 
     const turbAmp = turbSample < 0 ? -turbSample : turbSample;
@@ -489,23 +559,47 @@ export class VocalTract {
     }
 
     const clampedScale = tractLengthScale < 0.72 ? 0.72 : tractLengthScale > 1.35 ? 1.35 : tractLengthScale;
-    let rate = (2.0 * (48000 / this.sampleRate)) / clampedScale;
+    let effectiveScale = clampedScale * (1.0 + lipProt * 0.12);
+    if (effectiveScale < 0.70) effectiveScale = 0.70;
+    else if (effectiveScale > 1.48) effectiveScale = 1.48;
+
+    let rate = (2.0 * (48000 / this.sampleRate)) / effectiveScale;
     if (rate < 0.5) rate = 0.5;
     else if (rate > 4.0) rate = 4.0;
 
     const rawInterpolated = this.currOut + (this.nextOut - this.currOut) * this.stepPhase;
     this.stepPhase += rate;
+    const totalTicks = this.stepPhase >= 1.0 ? Math.floor(this.stepPhase) : 0;
+    let tickIdx = 0;
     while (this.stepPhase >= 1.0) {
       this.stepPhase -= 1.0;
+      tickIdx++;
+      const frac = totalTicks > 1 ? tickIdx / totalTicks : 1.0;
+      const gTick = this.prevGlottal + (glottalSample - this.prevGlottal) * frac;
+      const tTick = this.prevTurb + (turbSample - this.prevTurb) * frac;
+      const rawTick = this.stepWaveguideTick(gTick, tTick, activeIdx, isBurstDominated);
+      const smooth = 0.5 * (rawTick + this.prevRawOut);
+      this.prevRawOut = rawTick;
       this.currOut = this.nextOut;
-      this.nextOut = this.stepWaveguideTick(glottalSample, turbSample, activeIdx);
+      this.nextOut = smooth;
     }
+    this.prevGlottal = glottalSample;
+    this.prevTurb = turbSample;
 
     let dcOut = rawInterpolated - this.dcX1 + 0.995 * this.dcY1;
     if (dcOut > -1e-20 && dcOut < 1e-20) dcOut = 0;
     this.dcX1 = rawInterpolated;
     this.dcY1 = dcOut;
 
-    return Number.isFinite(dcOut) ? dcOut : 0;
+    let radRaw = (dcOut - 0.80 * this.radX1) * 2.05;
+    if (radRaw > -1e-20 && radRaw < 1e-20) radRaw = 0;
+    this.radX1 = dcOut;
+
+    // Gentle ~7.5 kHz 1-pole low-pass to remove ultrasonic waveguide hash/air hiss
+    let lpOut = this.radLp + (radRaw - this.radLp) * 0.58;
+    if (lpOut > -1e-20 && lpOut < 1e-20) lpOut = 0;
+    this.radLp = lpOut;
+
+    return Number.isFinite(lpOut) ? lpOut : 0;
   }
 }

@@ -10,6 +10,7 @@ interface VoiceRackProps {
   onToggleMute: (index: number) => void;
   onToggleSolo: (index: number) => void;
   onChangeTractScale: (index: number, scale: number) => void;
+  onChangePitchShift: (index: number, semitones: number) => void;
   onChangePan: (index: number, pan: number) => void;
   onChangeTenseness: (index: number, tenseness: number) => void;
 }
@@ -24,20 +25,21 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
   onToggleMute,
   onToggleSolo,
   onChangeTractScale,
+  onChangePitchShift,
   onChangePan,
   onChangeTenseness,
 }) => {
   return (
     <section
       aria-label="Per-Voice Vocal Tract Mixer"
-      className="studio-surface rounded-xl p-4 flex flex-col gap-3"
+      className="studio-surface rounded-xl p-3 sm:p-4 flex flex-col gap-3"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-1">
         <h2 className="text-sm font-semibold tracking-wide text-[#eef5ff]">
           Choir Voice Architecture
         </h2>
-        <span className="font-mono text-[11px] text-[#7f8fa8]">
-          TRACT LENGTH · STEREO FIELD · GLOTTAL TENSENESS
+        <span className="hidden sm:inline font-mono text-[11px] text-[#7f8fa8]">
+          TRACT LENGTH · PITCH · STEREO FIELD · GLOTTAL TENSENESS
         </span>
       </div>
 
@@ -69,7 +71,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   id={`btn-rack-solo-${idx}`}
                   type="button"
                   onClick={() => onToggleSolo(idx)}
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
+                  className={`min-w-[32px] min-h-[30px] sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
                     v.solo
                       ? 'bg-[#ffb020]/25 text-[#ffb020] border-[#ffb020]/60'
                       : 'bg-[#111824] text-[#7f8fa8] border-white/10 hover:text-[#eef5ff]'
@@ -81,7 +83,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   id={`btn-rack-mute-${idx}`}
                   type="button"
                   onClick={() => onToggleMute(idx)}
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
+                  className={`min-w-[32px] min-h-[30px] sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
                     v.muted
                       ? 'bg-[#ff2e93]/25 text-[#ff2e93] border-[#ff2e93]/60'
                       : 'bg-[#111824] text-[#7f8fa8] border-white/10 hover:text-[#eef5ff]'
@@ -92,7 +94,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 text-[10px] font-mono">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2 sm:gap-2 text-[10px] font-mono">
               <div className="flex flex-col gap-0.5">
                 <div className="flex justify-between text-[#7f8fa8]">
                   <span>TRACT</span>
@@ -108,6 +110,28 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   value={v.tractLengthScale}
                   onChange={(e) => onChangeTractScale(idx, Number(e.target.value))}
                   className="studio-slider w-full"
+                />
+              </div>
+
+              <div className="flex flex-col gap-0.5">
+                <div className="flex justify-between text-[#7f8fa8]">
+                  <span>PITCH</span>
+                  <span className="text-[#cfe6ff]">
+                    {(v.pitchShiftSemitones ?? 0) > 0
+                      ? `+${v.pitchShiftSemitones ?? 0}st`
+                      : `${v.pitchShiftSemitones ?? 0}st`}
+                  </span>
+                </div>
+                <input
+                  id={`slider-voice-pitch-${idx}`}
+                  aria-label={`${v.name} Pitch Shift`}
+                  type="range"
+                  min={-12}
+                  max={12}
+                  step={1}
+                  value={v.pitchShiftSemitones ?? 0}
+                  onChange={(e) => onChangePitchShift(idx, Number(e.target.value))}
+                  className="studio-slider slider-emerald w-full"
                 />
               </div>
 

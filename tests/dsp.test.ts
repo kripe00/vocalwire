@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { ArticulatorController } from '../src/dsp/ArticulatorController';
 import { ChoirEngine } from '../src/dsp/ChoirEngine';
+import { ChoirVoice } from '../src/dsp/ChoirVoice';
+import { ConsonantEngine } from '../src/dsp/ConsonantEngine';
+import { FormantClarifier } from '../src/dsp/FormantClarifier';
 import { Glottis } from '../src/dsp/Glottis';
 import { HallReverb } from '../src/dsp/HallReverb';
 import { VocalTract } from '../src/dsp/VocalTract';
-import { DEFAULT_SAMPLE_RATE, createDefaultTarget } from '../src/dsp/types';
+import { DEFAULT_SAMPLE_RATE, PhonemeSpan, createDefaultTarget } from '../src/dsp/types';
 import { PHONEME_TABLE } from '../src/sequencer/PhonemeTable';
 import { compileChoirScore } from '../src/sequencer/ChoirScheduler';
 import { DEMO_SONGS } from '../src/sequencer/demoSongs';
 
-function computeFormantPeaks(tract: VocalTract, targetVowel: 'IY' | 'AA' | 'UW'): number[] {
+function computeFormantPeaks(
+  tract: VocalTract,
+  targetVowel:
+    | 'IY' | 'IH' | 'EH' | 'AE' | 'AA' | 'AO' | 'UH' | 'UW' | 'AH' | 'ER'
+    | 'YY' | 'OE' | 'UU' | 'OO' | 'EE' | 'OA' | 'SCH',
+  tractLengthScale = 1.0,
+): number[] {
   const sr = DEFAULT_SAMPLE_RATE;
   const dt = 1 / sr;
   const target = { ...PHONEME_TABLE[targetVowel].target, pitchHz: 120 };
@@ -18,7 +27,7 @@ function computeFormantPeaks(tract: VocalTract, targetVowel: 'IY' | 'AA' | 'UW')
   const N = 2048;
   const ir = new Float32Array(N);
   for (let i = 0; i < N; i++) {
-    ir[i] = tract.step(i === 0 ? 1.0 : 0.0, target, 1.0, dt);
+    ir[i] = tract.step(i === 0 ? 1.0 : 0.0, target, tractLengthScale, dt);
   }
 
   // Magnitude spectrum up to 3500 Hz via DFT bins
@@ -50,7 +59,7 @@ function computeFormantPeaks(tract: VocalTract, targetVowel: 'IY' | 'AA' | 'UW')
 
   const selected: number[] = [];
   for (const cand of localMax) {
-    if (selected.every((f) => Math.abs(f - cand.freq) >= 350)) {
+    if (selected.every((f) => Math.abs(f - cand.freq) >= 220)) {
       selected.push(cand.freq);
       if (selected.length === 3) break;
     }
@@ -131,23 +140,181 @@ describe('VocalTract 1D Digital Waveguide', () => {
     expect(lateEnergy).toBeLessThan(earlyEnergy * 0.02);
   });
 
-  it('produces distinct vowel formant signatures for /IY/, /AA/, and /UW/', () => {
+  it('produces distinct vowel formant signatures for /IY/, /AA/, /UW/, /AE/, /AO/, and /ER/', () => {
     const tract = new VocalTract(DEFAULT_SAMPLE_RATE, 55);
     const peaksIY = computeFormantPeaks(tract, 'IY');
     const peaksAA = computeFormantPeaks(tract, 'AA');
     const peaksUW = computeFormantPeaks(tract, 'UW');
+    const peaksAE = computeFormantPeaks(tract, 'AE');
+    const peaksAO = computeFormantPeaks(tract, 'AO');
+    const peaksER = computeFormantPeaks(tract, 'ER');
 
     expect(peaksIY.length).toBeGreaterThanOrEqual(2);
     expect(peaksAA.length).toBeGreaterThanOrEqual(2);
     expect(peaksUW.length).toBeGreaterThanOrEqual(2);
+    expect(peaksAE.length).toBeGreaterThanOrEqual(2);
+    expect(peaksAO.length).toBeGreaterThanOrEqual(2);
+    expect(peaksER.length).toBeGreaterThanOrEqual(3);
 
     // /AA/ has noticeably higher F1 than /IY/ and /UW/
-    expect(peaksAA[0]).toBeGreaterThan(peaksIY[0] + 200);
+    expect(peaksAA[0]).toBeGreaterThan(peaksIY[0] + 250);
     expect(peaksAA[0]).toBeGreaterThan(peaksUW[0] + 250);
 
     // /IY/ has much higher F2 than /UW/ and /AA/
-    expect(peaksIY[1]).toBeGreaterThan(peaksUW[1] + 700);
-    expect(peaksIY[1]).toBeGreaterThan(peaksAA[1] + 450);
+    expect(peaksIY[1]).toBeGreaterThan(peaksUW[1] + 900);
+    expect(peaksIY[1]).toBeGreaterThan(peaksAA[1] + 700);
+
+    // /AE/ has higher F2 than /AA/, and /AO/ has lower F2 than /AE/
+    expect(peaksAE[1]).toBeGreaterThan(peaksAA[1] + 350);
+    expect(peaksAO[1]).toBeLessThan(peaksAE[1] - 400);
+
+    // /ER/ exhibits characteristic low rhotic F3 (< 2000 Hz)
+    expect(peaksER[2]).toBeLessThan(2000);
+  });
+
+  it('keeps closed-lip /B/ and nasal /M/ quieter than open /AA/ (volume-velocity passivity)', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+    const measureRms = (code: 'AA' | 'M' | 'B') => {
+      const tract = new VocalTract(sr, 77);
+      const glottis = new Glottis(sr, 77);
+      const t = { ...PHONEME_TABLE[code].target, pitchHz: 140 };
+      let sumSq = 0;
+      for (let i = 0; i < 4800; i++) {
+        const g = glottis.step(140, t.tenseness, t.voicing, dt);
+        const y = tract.step(g, t, 1.0, dt);
+        if (i >= 1200) sumSq += y * y;
+      }
+      return Math.sqrt(sumSq / 3600);
+    };
+
+    const rmsAA = measureRms('AA');
+    const rmsM = measureRms('M');
+    const rmsB = measureRms('B');
+    expect(rmsAA).toBeGreaterThan(0.04);
+    expect(rmsB).toBeLessThan(rmsAA * 0.25);
+    expect(rmsM).toBeLessThan(rmsAA * 0.78);
+  });
+
+  it('balances fricative intensities (/SH/, /S/ > /F/, /TH/) and spectral centroids (/S/ > /SH/)', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+    const analyzeFric = (code: 'S' | 'SH' | 'F' | 'TH') => {
+      const tract = new VocalTract(sr, 55);
+      const glottis = new Glottis(sr, 55);
+      const t = { ...PHONEME_TABLE[code].target, pitchHz: 180 };
+      const N = 4800;
+      const buf = new Float32Array(N);
+      let sumSq = 0;
+      for (let i = 0; i < N; i++) {
+        const g = glottis.step(180, t.tenseness, t.voicing, dt);
+        buf[i] = tract.step(g, t, 1.0, dt);
+        if (i >= 1200) sumSq += buf[i] * buf[i];
+      }
+      let num = 0;
+      let den = 0;
+      for (let f = 400; f <= 9000; f += 100) {
+        let re = 0;
+        let im = 0;
+        const w = (2 * Math.PI * f) / sr;
+        for (let n = 1200; n < 3248; n++) {
+          re += buf[n] * Math.cos(w * n);
+          im -= buf[n] * Math.sin(w * n);
+        }
+        const pwr = re * re + im * im;
+        num += f * pwr;
+        den += pwr;
+      }
+      return { rms: Math.sqrt(sumSq / 3600), centroid: den > 0 ? num / den : 0 };
+    };
+
+    const s = analyzeFric('S');
+    const sh = analyzeFric('SH');
+    const f = analyzeFric('F');
+    const th = analyzeFric('TH');
+    expect(sh.rms).toBeGreaterThan(f.rms * 0.85);
+    expect(s.rms).toBeGreaterThan(th.rms);
+    expect(s.centroid).toBeGreaterThan(sh.centroid + 800);
+  });
+
+  it('separates Norwegian vowel formants (/YY/, /OE/, /UU/, /OO/) and palatal /KJ/ from /SH/', () => {
+    const tract = new VocalTract(DEFAULT_SAMPLE_RATE, 55);
+    const peaksYY = computeFormantPeaks(tract, 'YY');
+    const peaksOE = computeFormantPeaks(tract, 'OE');
+    const peaksUU = computeFormantPeaks(tract, 'UU');
+    const peaksOO = computeFormantPeaks(tract, 'OO');
+
+    expect(peaksYY.length).toBeGreaterThanOrEqual(2);
+    expect(peaksOE.length).toBeGreaterThanOrEqual(2);
+    expect(peaksUU.length).toBeGreaterThanOrEqual(2);
+    expect(peaksOO.length).toBeGreaterThanOrEqual(2);
+
+    expect(peaksUU[1]).toBeGreaterThan(peaksOO[1] + 400);
+    expect(peaksYY[1]).toBeGreaterThan(peaksOE[1] + 200);
+
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+    const centroidFor = (code: 'S' | 'SH' | 'KJ') => {
+      const t = { ...PHONEME_TABLE[code].target, pitchHz: 180 };
+      const tr = new VocalTract(sr, 55);
+      const gl = new Glottis(sr, 55);
+      const buf = new Float32Array(4800);
+      for (let i = 0; i < 4800; i++) {
+        buf[i] = tr.step(gl.step(180, t.tenseness, t.voicing, dt), t, 1.0, dt);
+      }
+      let num = 0;
+      let den = 0;
+      for (let f = 400; f <= 9000; f += 100) {
+        let re = 0;
+        let im = 0;
+        const w = (2 * Math.PI * f) / sr;
+        for (let n = 1200; n < 3248; n++) {
+          re += buf[n] * Math.cos(w * n);
+          im -= buf[n] * Math.sin(w * n);
+        }
+        const pwr = re * re + im * im;
+        num += f * pwr;
+        den += pwr;
+      }
+      return den > 0 ? num / den : 0;
+    };
+
+    const cS = centroidFor('S');
+    const cKJ = centroidFor('KJ');
+    const cSH = centroidFor('SH');
+    expect(cS).toBeGreaterThan(cSH + 800);
+    expect(Math.abs(cKJ - cSH)).toBeGreaterThan(300);
+  });
+
+  it('fires audible plosive release bursts when /K/, /T/, and /P/ release into a vowel', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+    for (const stop of ['K', 'T', 'P'] as const) {
+      const tract = new VocalTract(sr, 88);
+      const stopTarget = { ...PHONEME_TABLE[stop].target, plosiveBurst: 0.0, pitchHz: 140 };
+      const releaseTarget = { ...PHONEME_TABLE.AA.target, plosiveBurst: 0.9, pitchHz: 140 };
+
+      for (let i = 0; i < 960; i++) {
+        tract.step(0, stopTarget, 1.0, dt);
+      }
+      let peakBurst = 0;
+      for (let i = 0; i < 960; i++) {
+        const y = tract.step(0, releaseTarget, 1.0, dt);
+        peakBurst = Math.max(peakBurst, Math.abs(y));
+      }
+      expect(peakBurst).toBeGreaterThan(0.02);
+      expect(tract.lastTurbulenceEnergy).toBeGreaterThan(0.002);
+    }
+  });
+
+  it('scales vowel formants cleanly across non-unit tractLengthScale values', () => {
+    const tract = new VocalTract(DEFAULT_SAMPLE_RATE, 55);
+    const shortPeaks = computeFormantPeaks(tract, 'AA', 0.88);
+    const longPeaks = computeFormantPeaks(tract, 'AA', 1.15);
+    expect(shortPeaks.length).toBeGreaterThanOrEqual(2);
+    expect(longPeaks.length).toBeGreaterThanOrEqual(2);
+    expect(shortPeaks[0]).toBeGreaterThan(longPeaks[0] + 60);
+    expect(shortPeaks[1]).toBeGreaterThan(longPeaks[1] + 100);
   });
 
   it('routes acoustic energy into the nasal cavity when velum opens', () => {
@@ -237,7 +404,7 @@ describe('ArticulatorController & HallReverb', () => {
 });
 
 describe('ChoirEngine Deterministic Block Rendering', () => {
-  it('renders Midnight Barbershop cleanly in 800-sample blocks and matches bit-for-bit on rerun', () => {
+  it('renders default demo song cleanly in 800-sample blocks and matches bit-for-bit on rerun', () => {
     const score = compileChoirScore(DEMO_SONGS[0]);
     const e1 = new ChoirEngine(DEFAULT_SAMPLE_RATE);
     const e2 = new ChoirEngine(DEFAULT_SAMPLE_RATE);
@@ -272,5 +439,560 @@ describe('ChoirEngine Deterministic Block Rendering', () => {
     expect(mismatch).toBe(0);
     expect(rms).toBeGreaterThan(0.015);
     expect(peak).toBeLessThanOrEqual(1.0);
+  });
+
+  it('maintains strong F2/F3 choral intelligibility energy (1.4-4.2 kHz) in default demo song', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const score = compileChoirScore(DEMO_SONGS[0]);
+    const eng = new ChoirEngine(sr);
+    eng.loadScore(score);
+    eng.play();
+
+    const total = sr * 4;
+    const buf = new Float32Array(total);
+    const bL = new Float32Array(800);
+    const bR = new Float32Array(800);
+    for (let p = 0; p < total; p += 800) {
+      eng.processBlock(bL, bR, 800);
+      buf.set(bL, p);
+    }
+
+    const bandEnergy = (fLo: number, fHi: number) => {
+      let e = 0;
+      for (let wIdx = 0; wIdx < 8; wIdx++) {
+        const off = Math.floor((wIdx + 0.5) * (total / 8)) - 1024;
+        for (let f = fLo; f <= fHi; f += 50) {
+          let re = 0;
+          let im = 0;
+          const w = (2 * Math.PI * f) / sr;
+          for (let n = 0; n < 2048; n += 2) {
+            const x = buf[off + n];
+            re += x * Math.cos(w * n);
+            im -= x * Math.sin(w * n);
+          }
+          e += re * re + im * im;
+        }
+      }
+      return e;
+    };
+
+    const lowMid = bandEnergy(300, 700);
+    const presence = bandEnergy(1400, 4200);
+    const relDb = 10 * Math.log10(presence / Math.max(lowMid, 1e-12) + 1e-12);
+    expect(relDb).toBeGreaterThan(-15.0);
+  });
+
+  it('produces deterministic bounded output from FormantClarifier and renders Norwegian demo cleanly', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+    const c1 = new FormantClarifier(sr);
+    const c2 = new FormantClarifier(sr);
+    const g1 = new Glottis(sr, 42);
+    const g2 = new Glottis(sr, 42);
+
+    let maxAbs = 0;
+    let nonFinite = 0;
+    let mismatch = 0;
+    for (let i = 0; i < 2400; i++) {
+      const y1 = c1.step(g1.step(180, 0.7, 1.0, dt), 'IY', 0, 1.0, 0.96, 0.75);
+      const y2 = c2.step(g2.step(180, 0.7, 1.0, dt), 'IY', 0, 1.0, 0.96, 0.75);
+      if (!Number.isFinite(y1)) nonFinite++;
+      if (y1 !== y2) mismatch++;
+      maxAbs = Math.max(maxAbs, Math.abs(y1));
+    }
+    expect(nonFinite).toBe(0);
+    expect(mismatch).toBe(0);
+    expect(maxAbs).toBeGreaterThan(0.01);
+    expect(maxAbs).toBeLessThan(1.5);
+
+    const song = DEMO_SONGS[0];
+    const scoreNo = compileChoirScore(song, undefined, song.norwegianLyrics, sr, 'no');
+    const eng = new ChoirEngine(sr);
+    eng.loadScore(scoreNo);
+    eng.setParams({ dictionClarity: 0.75 });
+    eng.play();
+
+    const L = new Float32Array(800);
+    const R = new Float32Array(800);
+    let sumSq = 0;
+    let peak = 0;
+    for (let b = 0; b < 120; b++) {
+      eng.processBlock(L, R, 800);
+      for (let i = 0; i < 800; i++) {
+        sumSq += L[i] * L[i];
+        peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+      }
+    }
+    const rms = Math.sqrt(sumSq / (120 * 800));
+    expect(rms).toBeGreaterThan(0.015);
+    expect(peak).toBeLessThanOrEqual(1.0);
+  });
+
+  it('synthesizes place-accurate bursts (P < K < T), fricatives (SH < KJ < S), and audible F/TH in ConsonantEngine', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const measureCentroid = (buf: Float32Array, start = 0, end = buf.length) => {
+      let num = 0;
+      let den = 0;
+      for (let f = 400; f <= 9500; f += 100) {
+        let re = 0;
+        let im = 0;
+        const w = (2 * Math.PI * f) / sr;
+        for (let n = start; n < end; n++) {
+          re += buf[n] * Math.cos(w * n);
+          im -= buf[n] * Math.sin(w * n);
+        }
+        const pwr = re * re + im * im;
+        num += f * pwr;
+        den += pwr;
+      }
+      return den > 0 ? num / den : 0;
+    };
+
+    const runConsonant = (ph: 'P' | 'K' | 'T' | 'SH' | 'KJ' | 'S' | 'F' | 'TH', isRelease: boolean) => {
+      const c1 = new ConsonantEngine(sr, 6151);
+      const c2 = new ConsonantEngine(sr, 6151);
+      const N = 2400;
+      const buf = new Float32Array(N);
+      let sumSq = 0;
+      let mismatch = 0;
+      let nonFinite = 0;
+      for (let i = 0; i < N; i++) {
+        const y1 = c1.step(ph, isRelease, true, 100, 0, 1.0);
+        const y2 = c2.step(ph, isRelease, true, 100, 0, 1.0);
+        if (!Number.isFinite(y1)) nonFinite++;
+        if (y1 !== y2) mismatch++;
+        buf[i] = y1;
+        sumSq += y1 * y1;
+      }
+      expect(nonFinite).toBe(0);
+      expect(mismatch).toBe(0);
+      return { rms: Math.sqrt(sumSq / N), centroid: measureCentroid(buf, 0, Math.min(N, 1536)) };
+    };
+
+    const p = runConsonant('P', true);
+    const k = runConsonant('K', true);
+    const t = runConsonant('T', true);
+    expect(p.centroid).toBeLessThan(k.centroid);
+    expect(k.centroid).toBeLessThan(t.centroid);
+
+    const sh = runConsonant('SH', false);
+    const kj = runConsonant('KJ', false);
+    const s = runConsonant('S', false);
+    expect(sh.centroid).toBeLessThan(kj.centroid);
+    expect(kj.centroid).toBeLessThan(s.centroid);
+
+    const f = runConsonant('F', false);
+    const th = runConsonant('TH', false);
+    expect(f.rms).toBeGreaterThan(0.006);
+    expect(f.rms).toBeLessThan(0.06);
+    expect(th.rms).toBeGreaterThan(0.006);
+    expect(th.rms).toBeLessThan(0.06);
+  });
+
+  it('tracks labial /B/ low F2 locus and alveolar /D/ high F2 locus in FormantClarifier', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+
+    const trackLocus = (ph: 'B' | 'D') => {
+      const c = new FormantClarifier(sr);
+      const g = new Glottis(sr, 77);
+      for (let i = 0; i < 1600; i++) {
+        c.step(g.step(160, 0.6, 0.3, dt), ph, 0, 0.3, 1.0, 0.75);
+      }
+      return c.getCurrentFormants();
+    };
+
+    const [, f2B] = trackLocus('B');
+    const [, f2D] = trackLocus('D');
+    expect(f2B).toBeLessThan(1000);
+    expect(f2D).toBeGreaterThan(1500);
+  });
+
+  it('renders crisp dry consonants on EN/NO ChoirEngine without false /RR/ burst', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const song = DEMO_SONGS[0];
+    const scoreNo = compileChoirScore(song, undefined, song.norwegianLyrics, sr, 'no');
+    const eng = new ChoirEngine(sr);
+    eng.loadScore(scoreNo);
+    eng.setParams({ dictionClarity: 0.75 });
+    eng.play();
+
+    const bL = new Float32Array(128);
+    const bR = new Float32Array(128);
+    let maxDryS = 0;
+    let maxDryRR = 0;
+    let peak = 0;
+
+    // Step through first 5.5 seconds covering "Skal gammelt vennskap glemmes bort"
+    const blocks = Math.floor((5.5 * sr) / 128);
+    for (let b = 0; b < blocks; b++) {
+      eng.processBlock(bL, bR, 128);
+      for (let i = 0; i < 128; i++) {
+        peak = Math.max(peak, Math.abs(bL[i]), Math.abs(bR[i]));
+      }
+      const lead = eng.voices[eng.getVoiceCount() - 1];
+      if (lead.activePhoneme === 'S') {
+        maxDryS = Math.max(maxDryS, Math.abs(lead.lastDryConsonant));
+      }
+      if (lead.activePhoneme === 'RR') {
+        maxDryRR = Math.max(maxDryRR, Math.abs(lead.lastDryConsonant));
+      }
+    }
+
+    expect(maxDryS).toBeGreaterThan(0.01);
+    expect(maxDryRR).toBeLessThan(0.01);
+    expect(peak).toBeLessThanOrEqual(1.0);
+  });
+
+  it('produces balanced F1/F2/F3 vowel formants and high HNR (> 30 dB) in combined ChoirVoice', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+    const f0 = 160;
+
+    const analyzeVowel = (ph: 'IY' | 'AA' | 'UW' | 'ER') => {
+      const lead = new ChoirVoice(sr, 0, {
+        id: 'lead',
+        name: 'Lead',
+        role: 'Lead',
+        tractLengthScale: 1.0,
+        pan: 0,
+        color: '#ffffff',
+        baseTenseness: 0.68,
+        gain: 1.0,
+        muted: false,
+        solo: false,
+      });
+      lead.isLeadVoice = true;
+      lead.dictionClarity = 0.75;
+
+      const target = { ...PHONEME_TABLE[ph].target, pitchHz: f0 };
+      const span: PhonemeSpan = {
+        startSample: 0,
+        endSample: 24000,
+        phoneme: ph,
+        target,
+        syllable: ph,
+        word: ph,
+        midiNote: 52,
+        isOnset: false,
+        isCoda: false,
+      };
+
+      // Settle for 8000 samples, then capture 4096 samples
+      for (let i = 0; i < 8000; i++) {
+        lead.stepFromSpan(span, i, dt);
+      }
+      const N = 4096;
+      const buf = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        buf[i] = lead.stepFromSpan(span, 8000 + i, dt);
+      }
+
+      const bandPeakDb = (minHz: number, maxHz: number) => {
+        let maxPwr = 1e-12;
+        for (let f = minHz; f <= maxHz; f += 25) {
+          let re = 0;
+          let im = 0;
+          const w = (2 * Math.PI * f) / sr;
+          for (let n = 0; n < N; n++) {
+            const win = 0.5 * (1 - Math.cos((2 * Math.PI * n) / (N - 1)));
+            const x = buf[n] * win;
+            re += x * Math.cos(w * n);
+            im -= x * Math.sin(w * n);
+          }
+          const pwr = (re * re + im * im) / (N * N);
+          if (pwr > maxPwr) maxPwr = pwr;
+        }
+        return 10 * Math.log10(maxPwr);
+      };
+
+      // HNR via cycle-by-cycle fractional-lag difference (isolates true air/noise floor from vibrato)
+      const nominalLag = sr / f0;
+      let sigE = 0;
+      let resE = 1e-12;
+      const cycleLen = Math.round(nominalLag);
+      for (let c = 0; c < 10; c++) {
+        const off = 400 + c * cycleLen;
+        let cycE = 0;
+        let bestE = Infinity;
+        for (let i = off; i < off + cycleLen; i++) {
+          cycE += buf[i] * buf[i];
+        }
+        for (let lag = nominalLag - 15; lag <= nominalLag + 15; lag += 0.2) {
+          let rE = 0;
+          for (let i = off; i < off + cycleLen; i++) {
+            const idx = i - lag;
+            const i0 = Math.floor(idx);
+            const frac = idx - i0;
+            const pred = buf[i0] * (1 - frac) + buf[i0 + 1] * frac;
+            const d = buf[i] - pred;
+            rE += d * d;
+          }
+          if (rE < bestE) bestE = rE;
+        }
+        sigE += cycE;
+        resE += bestE * 0.5;
+      }
+      const hnrDb = 10 * Math.log10(Math.max(1e-12, sigE) / resE);
+
+      return {
+        f1Db: bandPeakDb(200, 900),
+        f2IYDb: bandPeakDb(1950, 2550),
+        f3IYDb: bandPeakDb(2750, 3350),
+        f2AADb: bandPeakDb(950, 1300),
+        f3UWDb: bandPeakDb(2000, 3200),
+        f3ERDb: bandPeakDb(1520, 1850),
+        hfDb: bandPeakDb(4500, 8000),
+        hnrDb,
+      };
+    };
+
+    const iy = analyzeVowel('IY');
+    const aa = analyzeVowel('AA');
+    const uw = analyzeVowel('UW');
+    const er = analyzeVowel('ER');
+
+    // F2 and F3 on /IY/ must not collapse below -18 dB relative to F1
+    expect(iy.f2IYDb - iy.f1Db).toBeGreaterThan(-18);
+    expect(iy.f3IYDb - iy.f1Db).toBeGreaterThan(-22);
+    // /UW/ back vowel must stay warm and dark (no metallic upper-formant buzz)
+    expect(uw.f3UWDb - uw.f1Db).toBeLessThan(-12);
+    // /ER/ must have prominent rhotic F3 energy
+    expect(er.f3ERDb - er.f1Db).toBeGreaterThan(-18);
+    // Clean harmonic vowel periodicity with negligible air hiss (HNR > 30 dB, HF > 25 dB down)
+    for (const v of [iy, aa, uw, er]) {
+      expect(v.hnrDb).toBeGreaterThan(30);
+      expect(v.f1Db - v.hfDb).toBeGreaterThan(25);
+    }
+  });
+
+  it('transposes individual and global choir pitch cleanly via pitchShiftSemitones and globalPitchSemitones', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const score = compileChoirScore(DEMO_SONGS[0]);
+    const leadIdx = score.tracks.length - 1;
+
+    const renderSampleAtMidNote = (voiceSemitones: number, globalSemitones = 0) => {
+      const eng = new ChoirEngine(sr);
+      eng.loadScore(score);
+      eng.setParams({ globalPitchSemitones: globalSemitones });
+      eng.setVoiceControl({ voiceIndex: leadIdx, pitchShiftSemitones: voiceSemitones });
+      eng.play();
+      const L = new Float32Array(256);
+      const R = new Float32Array(256);
+      let peak = 0;
+      for (let b = 0; b < 60; b++) {
+        eng.processBlock(L, R, 256);
+        for (let i = 0; i < 256; i++) {
+          expect(Number.isFinite(L[i])).toBe(true);
+          expect(Number.isFinite(R[i])).toBe(true);
+          peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+        }
+      }
+      const snaps = eng.captureTelemetry();
+      return {
+        bassPitchHz: snaps[0].pitchHz,
+        bassMidiNote: snaps[0].midiNote,
+        pitchHz: snaps[leadIdx].pitchHz,
+        midiNote: snaps[leadIdx].midiNote,
+        peak,
+      };
+    };
+
+    const normal = renderSampleAtMidNote(0, 0);
+    const octaveDown = renderSampleAtMidNote(-12, 0);
+    const globalDown5 = renderSampleAtMidNote(0, -5);
+    const stackedDown = renderSampleAtMidNote(-7, -5);
+
+    expect(octaveDown.peak).toBeLessThanOrEqual(1.0);
+    expect(octaveDown.midiNote).toBe(normal.midiNote - 12);
+    expect(Math.abs(octaveDown.pitchHz / normal.pitchHz - 0.5)).toBeLessThan(0.02);
+
+    const ratio5 = Math.pow(2, -5 / 12);
+    expect(globalDown5.bassMidiNote).toBe(normal.bassMidiNote - 5);
+    expect(globalDown5.midiNote).toBe(normal.midiNote - 5);
+    expect(Math.abs(globalDown5.bassPitchHz / normal.bassPitchHz - ratio5)).toBeLessThan(0.02);
+    expect(Math.abs(globalDown5.pitchHz / normal.pitchHz - ratio5)).toBeLessThan(0.02);
+
+    // Global (-5) + per-voice (-7) stacks cleanly to -12 semitones on Lead
+    expect(stackedDown.midiNote).toBe(normal.midiNote - 12);
+    expect(Math.abs(stackedDown.pitchHz / normal.pitchHz - 0.5)).toBeLessThan(0.02);
+  });
+
+  it('separates dedicated Norwegian vowels/diphthongs/clear-L cleanly in FormantClarifier', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+
+    const measureFormants = (ph: 'EE' | 'EH' | 'OA' | 'AO' | 'SCH' | 'AH' | 'LL' | 'L' | 'EI' | 'EY' | 'OEY' | 'OY', blend = 0) => {
+      const c = new FormantClarifier(sr);
+      const g = new Glottis(sr, 77);
+      for (let i = 0; i < 4096; i++) {
+        c.step(g.step(160, 0.65, 1.0, dt), ph, blend, 1.0, 1.0, 0.75, 160);
+      }
+      return c.getCurrentFormants();
+    };
+
+    const [f1EE, f2EE] = measureFormants('EE');
+    const [f1EH, f2EH] = measureFormants('EH');
+    expect(f1EE).toBeLessThan(f1EH - 120);
+    expect(f2EE).toBeGreaterThan(f2EH + 200);
+
+    const [f1OA] = measureFormants('OA');
+    const [f1AO] = measureFormants('AO');
+    expect(f1OA).toBeLessThan(f1AO - 90);
+
+    const [f1SCH, f2SCH] = measureFormants('SCH');
+    const [f1AH, f2AH] = measureFormants('AH');
+    expect(f1SCH).toBeLessThan(f1AH - 90);
+    expect(f2SCH).toBeGreaterThan(f2AH + 200);
+
+    const [, f2LL] = measureFormants('LL');
+    const [, f2L] = measureFormants('L');
+    expect(f2LL).toBeGreaterThan(f2L + 400);
+
+    const [f1EI] = measureFormants('EI');
+    const [f1EY] = measureFormants('EY');
+    expect(f1EI).toBeGreaterThan(f1EY + 70);
+
+    const [f1OEYStart, f2OEYStart] = measureFormants('OEY', 0);
+    const [f1OEYEnd, f2OEYEnd] = measureFormants('OEY', 1.0);
+    const [, f2OY] = measureFormants('OY', 0);
+    expect(f2OEYStart).toBeGreaterThan(1350);
+    expect(f2OY).toBeLessThan(1000);
+    expect(f1OEYEnd).toBeLessThan(f1OEYStart - 120);
+    expect(f2OEYEnd).toBeGreaterThan(f2OEYStart + 350);
+  });
+
+  it('schedules 2-tap initial RR trill and 1-tap medial RR flap with zero dry hiss', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+    const deilig = DEMO_SONGS.find((s) => s.id === 'deilig-er-jorden')!;
+    const score = compileChoirScore(deilig, deilig.bpm, deilig.norwegianLyrics, sr, 'no');
+    const leadSpans = score.tracks[3].spans;
+
+    const rikerRR = leadSpans.filter((sp) => sp.word === 'riker' && sp.syllable === 'ri' && sp.phoneme === 'RR');
+    expect(rikerRR.length).toBe(4);
+    expect(rikerRR.map((sp) => sp.target.voicing < 0.3)).toEqual([true, false, true, false]);
+
+    const jordenRR = leadSpans.filter((sp) => sp.word === 'jorden' && sp.syllable === 'jor' && sp.phoneme === 'RR');
+    expect(jordenRR.length).toBe(4);
+    expect(jordenRR.slice(0, 2).map((sp) => sp.target.voicing < 0.3)).toEqual([true, false]);
+
+    // Step ChoirVoice across the initial RR trill spans and verify voiced tap dip + 0 dry noise
+    const voice = new ChoirVoice(sr, 3, { ...score.tracks[3].config });
+    voice.isLeadVoice = true;
+    voice.dictionClarity = 0.75;
+    const firstSp = rikerRR[0];
+    const startIdx = Math.max(0, leadSpans.indexOf(firstSp) - 1);
+    const windowSpans = leadSpans.slice(startIdx, startIdx + 5);
+
+    let minTapEnv = Infinity;
+    let maxOpenEnv = 0;
+    let maxDry = 0;
+    for (const sp of windowSpans) {
+      let sq = 0;
+      const len = sp.endSample - sp.startSample;
+      for (let p = sp.startSample; p < sp.endSample; p++) {
+        const y = voice.stepFromSpan(sp, p, dt);
+        sq += y * y;
+        maxDry = Math.max(maxDry, Math.abs(voice.lastDryConsonant));
+      }
+      if (sp.phoneme === 'RR') {
+        const rms = Math.sqrt(sq / Math.max(1, len));
+        if (sp.target.voicing < 0.3) minTapEnv = Math.min(minTapEnv, rms);
+        else maxOpenEnv = Math.max(maxOpenEnv, rms);
+      }
+    }
+    expect(maxDry).toBe(0);
+    expect(maxOpenEnv).toBeGreaterThan(minTapEnv * 1.15);
+  });
+
+  it('preserves full-length codas without truncation in Deilig er jorden NO', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const deilig = DEMO_SONGS.find((s) => s.id === 'deilig-er-jorden')!;
+    const score = compileChoirScore(deilig, deilig.bpm, deilig.norwegianLyrics, sr, 'no');
+    const leadSpans = score.tracks[3].spans;
+    const ms = (sp: PhonemeSpan) => ((sp.endSample - sp.startSample) / sr) * 1000;
+
+    const jordenN = leadSpans.find(
+      (sp) => sp.word === 'jorden' && sp.isCoda && sp.phoneme === 'N',
+    );
+    expect(jordenN).toBeDefined();
+    expect(ms(jordenN!)).toBeGreaterThanOrEqual(35);
+
+    const jordenRRRel = leadSpans.find(
+      (sp) =>
+        sp.word === 'jorden' &&
+        sp.isCoda &&
+        sp.phoneme === 'RR' &&
+        sp.target.voicing > 0.5,
+    );
+    expect(jordenRRRel).toBeDefined();
+    expect(ms(jordenRRRel!)).toBeGreaterThanOrEqual(18);
+
+    const prektigK = leadSpans.filter(
+      (sp) => sp.word === 'prektig' && sp.isCoda && sp.phoneme === 'K',
+    );
+    const prektigKTotal = prektigK.reduce((acc, sp) => acc + ms(sp), 0);
+    expect(prektigKTotal).toBeGreaterThanOrEqual(30);
+
+    const himmelLL = leadSpans.find(
+      (sp) => sp.word === 'himmel' && sp.isCoda && sp.phoneme === 'LL',
+    );
+    expect(himmelLL).toBeDefined();
+    expect(ms(himmelLL!)).toBeGreaterThanOrEqual(35);
+  });
+
+  it('keeps close and open Norwegian vowels balanced within 2.0x RMS in Lead ChoirVoice', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+    const vowels = ['IY', 'EE', 'OO', 'UU', 'YY', 'OE', 'OA', 'AA', 'AE', 'SCH'] as const;
+    const pitches = [165, 200, 247];
+    const rmsValues: number[] = [];
+
+    for (const ph of vowels) {
+      let pitchRmsSum = 0;
+      for (const f0 of pitches) {
+        const lead = new ChoirVoice(sr, 3, {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.02,
+          pan: 0,
+          color: '#ffffff',
+          baseTenseness: 0.68,
+          gain: 1.32,
+          muted: false,
+          solo: false,
+        });
+        lead.isLeadVoice = true;
+        lead.dictionClarity = 0.75;
+
+        const span: PhonemeSpan = {
+          startSample: 0,
+          endSample: 24000,
+          phoneme: ph,
+          target: { ...PHONEME_TABLE[ph].target, pitchHz: f0 },
+          syllable: ph,
+          word: ph,
+          midiNote: 56,
+          isOnset: false,
+          isCoda: false,
+        };
+        for (let i = 0; i < 8000; i++) lead.stepFromSpan(span, i, dt);
+        let sq = 0;
+        const N = 4096;
+        for (let i = 0; i < N; i++) {
+          const y = lead.stepFromSpan(span, 8000 + i, dt);
+          sq += y * y;
+        }
+        pitchRmsSum += Math.sqrt(sq / N);
+      }
+      rmsValues.push(pitchRmsSum / pitches.length);
+    }
+
+    const minRms = Math.min(...rmsValues);
+    const maxRms = Math.max(...rmsValues);
+    expect(minRms).toBeGreaterThan(0.08);
+    expect(maxRms / minRms).toBeLessThan(2.0);
   });
 });

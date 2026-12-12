@@ -21,9 +21,47 @@ export interface SagittalGeometry {
   noseMidline: Point2D[];
   skullOutline: Point2D[];
   jawOutline: Point2D[];
+  headFillPoly: Point2D[];
+  innerCranium: Point2D[];
+  brainSulci: Point2D[][];
+  eyeSocket: Point2D[];
+  eyeIris: Point2D[];
+  earOutline: Point2D[];
+  earInner: Point2D[];
+  frontalSinus: Point2D[];
+  turbinates: Point2D[][];
+  vertebrae: Point2D[][];
+  hardPalatePoly: Point2D[];
+  velumBody: Point2D[];
+  tongueBody: Point2D[];
+  tongueFibers: Point2D[][];
+  upperTooth: Point2D[];
+  lowerTooth: Point2D[];
+  upperLipBody: Point2D[];
+  lowerLipBody: Point2D[];
+  epiglottis: Point2D[];
+  larynxCartilage: Point2D[];
+  tracheaRings: Array<[Point2D, Point2D]>;
+  cerebellumOutline: Point2D[];
+  cerebellumFolia: Point2D[][];
+  brainstemOutline: Point2D[];
+  spinalCordPath: Point2D[];
+  vertebraProcesses: Point2D[][];
+  intervertebralDiscs: Point2D[][];
+  sphenoidSinus: Point2D[];
+  mandibleBone: Point2D[];
+  hyoidBone: Point2D[];
+  cricoidCartilage: Point2D[];
+  esophagusPath: Point2D[];
+  waveguideRibs: Array<[Point2D, Point2D]>;
+  constrictionMarker: Point2D;
+  tonguePeakMarker: Point2D;
+  oralStreamline: Point2D[];
+  nasalStreamline: Point2D[];
   hingePoint: Point2D;
   glottisLeft: Point2D;
   glottisRight: Point2D;
+  mouthExit: Point2D;
   velumFlap: Point2D[];
   tractScale: number;
   cx: number;
@@ -32,7 +70,10 @@ export interface SagittalGeometry {
 }
 
 // Precomputed normalized sagittal centerline anchors (0 = glottis, 43 = lips)
-function sampleOralCenterline(i: number, lipProtrusion: number): { x: number; y: number; tx: number; ty: number } {
+function sampleOralCenterline(
+  i: number,
+  lipProtrusion: number,
+): { x: number; y: number; tx: number; ty: number } {
   const t = i / (TRACT_SEGMENTS - 1); // [0..1]
   let x: number;
   let y: number;
@@ -102,11 +143,7 @@ export function computeSagittalGeometry(
     const dx = next.x - prev.x;
     const dy = next.y - prev.y;
     const len = Math.hypot(dx, dy) || 1;
-    // Outward (posterior/palatal) normal = (-dy, dx) for our upward-then-rightward curve!
-    // Check: pharynx goes up (dx=0, dy=-1) -> (-dy, dx) = (1, 0) = right/anterior! Wait:
-    // We want upper/posterior wall to stay on BACK of throat & ROOF of palate:
-    // Along pharynx (upward: dx≈0, dy<0), posterior is LEFT (-1, 0) = (dy, -dx)!
-    // Along palate (rightward: dx>0, dy≈0), roof is UP (0, -1) = (dy, -dx)!
+    // Posterior/palatal outward normal
     const nx = dy / len;
     const ny = -dx / len;
 
@@ -136,12 +173,22 @@ export function computeSagittalGeometry(
     midline[i] = toCanvas((ux + lx) * 0.5, (uy + ly) * 0.5);
   }
 
-  // Velum flap curve from hard palate rear (i=21) toward posterior pharyngeal wall (i=15)
+  // Velum flap curve & fleshy soft palate + uvula teardrop
   const velumDrop = clamp(telemetry.velum, 0.01, 0.9) * 0.055;
   const velumFlap: Point2D[] = [
     toCanvas(0.505, 0.388),
     toCanvas(0.455, 0.398 + velumDrop * 0.45),
     toCanvas(0.415 - velumDrop * 0.15, 0.422 + velumDrop),
+  ];
+
+  const velumBody: Point2D[] = [
+    toCanvas(0.512, 0.376),
+    toCanvas(0.505, 0.392),
+    toCanvas(0.460, 0.402 + velumDrop * 0.45),
+    toCanvas(0.418 - velumDrop * 0.12, 0.428 + velumDrop),
+    toCanvas(0.408 - velumDrop * 0.16, 0.418 + velumDrop),
+    toCanvas(0.422 - velumDrop * 0.10, 0.402 + velumDrop * 0.72),
+    toCanvas(0.464, 0.384 + velumDrop * 0.3),
   ];
 
   // Nasal cavity roof & floor from live 28-segment noseDiameters
@@ -177,22 +224,43 @@ export function computeSagittalGeometry(
     noseMidline[j] = toCanvas((fx + rx) * 0.5, (fy + ry) * 0.5);
   }
 
-  // Stylized head silhouette (cranium, brow, nose, upper lip, back of head & neck)
-  const noseTipX = 0.835;
+  // Nasal turbinates (superior & inferior conchae inside nasal vault)
+  const turbinates: Point2D[][] = [[], []];
+  for (let j = 6; j <= 21; j++) {
+    const t = (j - 6) / 15;
+    const arch = Math.sin(t * Math.PI);
+    const base = noseMidline[j];
+    turbinates[0].push({ x: base.x, y: base.y - size * 0.011 * arch });
+    turbinates[1].push({ x: base.x, y: base.y + size * 0.008 * arch });
+  }
+
+  // Hard palate bony maxilla wedge between nasal floor & oral roof
+  const hardPalatePoly: Point2D[] = [];
+  for (let j = 6; j <= 25; j += 2) {
+    hardPalatePoly.push(noseFloor[j]);
+  }
+  for (let i = 36; i >= 22; i -= 2) {
+    hardPalatePoly.push(upperWall[i]);
+  }
+
+  // Refined human sagittal silhouette (cranium, brow, nose, philtrum, upper lip, nape)
+  const noseTipX = 0.842;
   const upperLipPt = upperWall[TRACT_SEGMENTS - 1];
   const skullOutline: Point2D[] = [
-    toCanvas(0.32, 0.86), // back neck base
-    toCanvas(0.28, 0.68), // nape
-    toCanvas(0.20, 0.50), // occiput
-    toCanvas(0.21, 0.30), // posterior parietal
-    toCanvas(0.34, 0.14), // crown back
-    toCanvas(0.55, 0.11), // vertex
-    toCanvas(0.71, 0.17), // forehead
-    toCanvas(0.76, 0.27), // brow ridge
-    toCanvas(0.765, 0.31), // nasal bridge
-    toCanvas(noseTipX, 0.405), // nose tip
-    toCanvas(0.785, 0.435), // philtrum base
-    { x: upperLipPt.x + size * 0.018, y: upperLipPt.y - size * 0.006 },
+    toCanvas(0.255, 0.87), // back neck base
+    toCanvas(0.235, 0.70), // nape
+    toCanvas(0.185, 0.53), // occipital curve
+    toCanvas(0.175, 0.36), // back cranium
+    toCanvas(0.245, 0.21), // posterior parietal
+    toCanvas(0.39, 0.115), // crown back
+    toCanvas(0.56, 0.105), // vertex
+    toCanvas(0.70, 0.16), // forehead
+    toCanvas(0.755, 0.255), // glabella / brow ridge
+    toCanvas(0.762, 0.308), // nasal bridge
+    toCanvas(noseTipX, 0.402), // nose tip
+    toCanvas(0.818, 0.428), // columella / nostril base
+    toCanvas(0.785, 0.442), // philtrum
+    { x: upperLipPt.x + size * 0.022, y: upperLipPt.y - size * 0.004 },
   ];
 
   // Articulated lower jaw & chin hinged near TMJ (0.46, 0.47)
@@ -200,7 +268,7 @@ export function computeSagittalGeometry(
   const hingePoint = toCanvas(hingeNorm.x, hingeNorm.y);
   const lowerLipPt = lowerWall[TRACT_SEGMENTS - 1];
   const chinAngle = clamp(telemetry.jawOpening, 0.05, 1.2) * 0.21;
-  const rotateAroundHinge = (nx: number, ny: number): Point2D => {
+  const rotateNormAroundHinge = (nx: number, ny: number): Point2D => {
     const rx = nx - hingeNorm.x;
     const ry = ny - hingeNorm.y;
     const cosA = Math.cos(chinAngle);
@@ -209,17 +277,306 @@ export function computeSagittalGeometry(
   };
 
   const jawOutline: Point2D[] = [
-    { x: lowerLipPt.x + size * 0.016, y: lowerLipPt.y + size * 0.008 },
-    rotateAroundHinge(0.785, 0.59), // lower lip base
-    rotateAroundHinge(0.79, 0.66), // chin apex
-    rotateAroundHinge(0.72, 0.70), // submental curve
-    rotateAroundHinge(0.56, 0.69), // mandible body
-    toCanvas(0.49, 0.73), // anterior neck / thyroid cartilage
-    toCanvas(0.495, 0.86), // front neck base
+    { x: lowerLipPt.x + size * 0.020, y: lowerLipPt.y + size * 0.008 },
+    rotateNormAroundHinge(0.782, 0.585), // labiomental groove
+    rotateNormAroundHinge(0.802, 0.648), // chin apex
+    rotateNormAroundHinge(0.750, 0.692), // chin underside
+    rotateNormAroundHinge(0.620, 0.688), // submental floor
+    rotateNormAroundHinge(0.535, 0.678), // mandible angle
+    toCanvas(0.478, 0.735), // anterior neck / thyroid prominence
+    toCanvas(0.490, 0.87), // front neck base
+  ];
+
+  // Closed head silhouette for radial gradient interior shading
+  const headFillPoly: Point2D[] = [
+    ...skullOutline,
+    upperWall[TRACT_SEGMENTS - 1],
+    lowerWall[TRACT_SEGMENTS - 1],
+    ...jawOutline,
+  ];
+
+  // Inner cranial vault + cerebral sulci folds
+  const innerCranium: Point2D[] = [
+    toCanvas(0.228, 0.46),
+    toCanvas(0.218, 0.33),
+    toCanvas(0.285, 0.215),
+    toCanvas(0.42, 0.142),
+    toCanvas(0.565, 0.138),
+    toCanvas(0.68, 0.188),
+    toCanvas(0.695, 0.262),
+    toCanvas(0.56, 0.292),
+    toCanvas(0.425, 0.335),
+    toCanvas(0.325, 0.415),
+  ];
+
+  const brainSulci: Point2D[][] = [
+    [toCanvas(0.31, 0.25), toCanvas(0.44, 0.195), toCanvas(0.59, 0.21)],
+    [toCanvas(0.28, 0.33), toCanvas(0.39, 0.265), toCanvas(0.54, 0.265)],
+    [toCanvas(0.38, 0.305), toCanvas(0.49, 0.265), toCanvas(0.61, 0.275)],
+    // Corpus callosum arch
+    [toCanvas(0.37, 0.34), toCanvas(0.455, 0.298), toCanvas(0.535, 0.312)],
+  ];
+
+  // Orbital eye socket & iris profile
+  const eyeSocket: Point2D[] = [
+    toCanvas(0.695, 0.272),
+    toCanvas(0.732, 0.258),
+    toCanvas(0.752, 0.276),
+    toCanvas(0.730, 0.294),
+  ];
+  const eyeIris: Point2D[] = [
+    toCanvas(0.734, 0.263),
+    toCanvas(0.747, 0.276),
+    toCanvas(0.734, 0.288),
+  ];
+
+  // Frontal sinus behind glabella
+  const frontalSinus: Point2D[] = [
+    toCanvas(0.718, 0.215),
+    toCanvas(0.746, 0.245),
+    toCanvas(0.736, 0.274),
+    toCanvas(0.708, 0.252),
+  ];
+
+  // External ear / pinna near TMJ
+  const earOutline: Point2D[] = [
+    toCanvas(0.388, 0.415),
+    toCanvas(0.352, 0.410),
+    toCanvas(0.336, 0.455),
+    toCanvas(0.352, 0.505),
+    toCanvas(0.384, 0.500),
+  ];
+  const earInner: Point2D[] = [
+    toCanvas(0.376, 0.432),
+    toCanvas(0.354, 0.448),
+    toCanvas(0.360, 0.484),
+  ];
+
+  // 6 cervical vertebrae (C1..C6) aligned behind posterior pharyngeal wall
+  const vertebrae: Point2D[][] = [];
+  for (let v = 0; v < 6; v++) {
+    const y0 = 0.475 + v * 0.062;
+    const y1 = y0 + 0.046;
+    const xL = 0.278 - v * 0.002;
+    const xR = 0.334 - v * 0.001;
+    vertebrae.push([
+      toCanvas(xL, y0),
+      toCanvas(xR, y0 + 0.003),
+      toCanvas(xR - 0.003, y1),
+      toCanvas(xL + 0.002, y1 - 0.002),
+    ]);
+  }
+
+  // Fleshed-out upper & lower lip silhouettes
+  const upperLipBody: Point2D[] = [
+    toCanvas(0.785, 0.442),
+    { x: upperLipPt.x + size * 0.024, y: upperLipPt.y - size * 0.006 },
+    { x: upperLipPt.x + size * 0.015, y: upperLipPt.y + size * 0.010 },
+    upperWall[TRACT_SEGMENTS - 3],
+    upperWall[TRACT_SEGMENTS - 5],
+  ];
+
+  const lowerLipFront = rotateNormAroundHinge(0.782, 0.585);
+  const lowerLipBody: Point2D[] = [
+    lowerWall[TRACT_SEGMENTS - 5],
+    lowerWall[TRACT_SEGMENTS - 3],
+    { x: lowerLipPt.x + size * 0.016, y: lowerLipPt.y - size * 0.006 },
+    { x: lowerLipPt.x + size * 0.023, y: lowerLipPt.y + size * 0.009 },
+    lowerLipFront,
+  ];
+
+  // Upper & lower incisors (lower rotates live with jawOpening)
+  const uToothAnchor = upperWall[38];
+  const upperTooth: Point2D[] = [
+    { x: uToothAnchor.x - size * 0.008, y: uToothAnchor.y },
+    { x: uToothAnchor.x + size * 0.008, y: uToothAnchor.y + size * 0.002 },
+    { x: uToothAnchor.x + size * 0.004, y: uToothAnchor.y + size * 0.026 },
+    { x: uToothAnchor.x - size * 0.006, y: uToothAnchor.y + size * 0.022 },
+  ];
+
+  const lToothBaseL = rotateNormAroundHinge(0.734, 0.555);
+  const lToothBaseR = rotateNormAroundHinge(0.750, 0.554);
+  const lToothTipL = rotateNormAroundHinge(0.736, 0.530);
+  const lToothTipR = rotateNormAroundHinge(0.747, 0.531);
+  const lowerTooth: Point2D[] = [lToothBaseL, lToothTipL, lToothTipR, lToothBaseR];
+
+  // Volumetric muscular tongue polygon bounded on top by live waveguide lowerWall[7..38]
+  const tongueRootHyoid = toCanvas(0.445, 0.685);
+  const tongueJawFloorBack = rotateNormAroundHinge(0.555, 0.655);
+  const tongueJawFloorFront = rotateNormAroundHinge(0.675, 0.588);
+  const tongueUnderTip = {
+    x: lowerWall[38].x - size * 0.010,
+    y: lowerWall[38].y + size * 0.024,
+  };
+
+  const tongueBody: Point2D[] = [];
+  for (let i = 7; i <= 38; i++) {
+    tongueBody.push(lowerWall[i]);
+  }
+  tongueBody.push(tongueUnderTip, tongueJawFloorFront, tongueJawFloorBack, tongueRootHyoid);
+
+  // Fan-shaped genioglossus muscle fiber curves inside the tongue
+  const fiberOrigin = toCanvas(0.495, 0.625);
+  const fiberTargets = [13, 20, 27, 34];
+  const tongueFibers: Point2D[][] = fiberTargets.map((idx) => {
+    const dst = lowerWall[idx];
+    const mid = {
+      x: (fiberOrigin.x + dst.x) * 0.5 - size * 0.012,
+      y: (fiberOrigin.y + dst.y) * 0.5 - size * 0.015,
+    };
+    return [fiberOrigin, mid, dst];
+  });
+
+  // Leaf-shaped epiglottis at base of tongue & thyroid/larynx cartilage
+  const epiglottis: Point2D[] = [
+    toCanvas(0.422, 0.675),
+    toCanvas(0.410, 0.618),
+    toCanvas(0.402, 0.578),
+    toCanvas(0.414, 0.585),
+    toCanvas(0.426, 0.645),
+  ];
+
+  const larynxCartilage: Point2D[] = [
+    toCanvas(0.432, 0.720),
+    toCanvas(0.456, 0.745),
+    toCanvas(0.454, 0.788),
+    toCanvas(0.434, 0.818),
+  ];
+
+  // Subglottal tracheal rings descending from larynx
+  const tracheaRings: Array<[Point2D, Point2D]> = [];
+  for (let r = 0; r < 4; r++) {
+    const ry = 0.794 + r * 0.022;
+    tracheaRings.push([toCanvas(0.364, ry), toCanvas(0.418, ry)]);
+  }
+
+  // Cerebellum (arbor vitae) & brainstem/spinal cord descending behind C1-C6
+  const cerebellumOutline: Point2D[] = [
+    toCanvas(0.315, 0.382),
+    toCanvas(0.248, 0.392),
+    toCanvas(0.215, 0.438),
+    toCanvas(0.242, 0.482),
+    toCanvas(0.305, 0.472),
+    toCanvas(0.328, 0.432),
+  ];
+  const cerebellumFolia: Point2D[][] = [
+    [toCanvas(0.298, 0.435), toCanvas(0.262, 0.408), toCanvas(0.236, 0.416)],
+    [toCanvas(0.298, 0.435), toCanvas(0.254, 0.438), toCanvas(0.228, 0.454)],
+    [toCanvas(0.298, 0.435), toCanvas(0.270, 0.464), toCanvas(0.246, 0.474)],
+  ];
+
+  const brainstemOutline: Point2D[] = [
+    toCanvas(0.395, 0.345),
+    toCanvas(0.368, 0.368),
+    toCanvas(0.346, 0.422),
+    toCanvas(0.335, 0.472),
+    toCanvas(0.312, 0.475),
+    toCanvas(0.326, 0.410),
+    toCanvas(0.354, 0.348),
+  ];
+
+  const spinalCordPath: Point2D[] = [
+    toCanvas(0.324, 0.468),
+    toCanvas(0.308, 0.560),
+    toCanvas(0.298, 0.680),
+    toCanvas(0.290, 0.855),
+  ];
+
+  // Posterior vertebral spinous processes & intervertebral discs for C1..C6
+  const vertebraProcesses: Point2D[][] = [];
+  const intervertebralDiscs: Point2D[][] = [];
+  for (let v = 0; v < 6; v++) {
+    const y0 = 0.475 + v * 0.062;
+    const y1 = y0 + 0.046;
+    const xL = 0.278 - v * 0.002;
+    const xR = 0.334 - v * 0.001;
+    vertebraProcesses.push([
+      toCanvas(xL, y0 + 0.008),
+      toCanvas(xL - 0.036, y0 + 0.028),
+      toCanvas(xL - 0.032, y1 + 0.006),
+      toCanvas(xL + 0.002, y1 - 0.004),
+    ]);
+    if (v < 5) {
+      intervertebralDiscs.push([
+        toCanvas(xL + 0.004, y1 + 0.002),
+        toCanvas(xR - 0.004, y1 + 0.003),
+        toCanvas(xR - 0.004, y1 + 0.012),
+        toCanvas(xL + 0.004, y1 + 0.011),
+      ]);
+    }
+  }
+
+  // Secondary sphenoid sinus pocket behind posterior nasal vault
+  const sphenoidSinus: Point2D[] = [
+    toCanvas(0.455, 0.326),
+    toCanvas(0.502, 0.318),
+    toCanvas(0.515, 0.352),
+    toCanvas(0.472, 0.362),
+  ];
+
+  // Live-rotating mandibular bone cross-section & floating hyoid bone
+  const mandibleBone: Point2D[] = [
+    rotateNormAroundHinge(0.754, 0.568),
+    rotateNormAroundHinge(0.778, 0.592),
+    rotateNormAroundHinge(0.775, 0.652),
+    rotateNormAroundHinge(0.735, 0.662),
+    rotateNormAroundHinge(0.605, 0.656),
+    rotateNormAroundHinge(0.512, 0.625),
+    rotateNormAroundHinge(0.476, 0.515),
+    rotateNormAroundHinge(0.495, 0.505),
+    rotateNormAroundHinge(0.535, 0.606),
+    rotateNormAroundHinge(0.728, 0.628),
+  ];
+
+  const hyoidShiftX = ((telemetry.tongueIndex - 22) / 16) * 0.014;
+  const hyoidShiftY = clamp(telemetry.jawOpening, 0, 1.2) * 0.016;
+  const hyoidBone: Point2D[] = [
+    toCanvas(0.432 + hyoidShiftX, 0.676 + hyoidShiftY),
+    toCanvas(0.468 + hyoidShiftX, 0.672 + hyoidShiftY),
+    toCanvas(0.472 + hyoidShiftX, 0.690 + hyoidShiftY),
+    toCanvas(0.434 + hyoidShiftX, 0.692 + hyoidShiftY),
+  ];
+
+  // Cricoid cartilage ring & posterior esophageal wall
+  const cricoidCartilage: Point2D[] = [
+    toCanvas(0.356, 0.774),
+    toCanvas(0.428, 0.772),
+    toCanvas(0.428, 0.788),
+    toCanvas(0.356, 0.788),
+  ];
+  const esophagusPath: Point2D[] = [
+    toCanvas(0.352, 0.625),
+    toCanvas(0.350, 0.745),
+    toCanvas(0.348, 0.870),
+  ];
+
+  // Cross-sectional 44-segment waveguide ribs & active constriction/tongue markers
+  const waveguideRibs: Array<[Point2D, Point2D]> = [];
+  for (let i = 0; i < TRACT_SEGMENTS; i += 2) {
+    waveguideRibs.push([upperWall[i], lowerWall[i]]);
+  }
+  const cIdx = clamp(Math.round(telemetry.constrictionIndex), 0, TRACT_SEGMENTS - 1);
+  const tIdx = clamp(Math.round(telemetry.tongueIndex), 0, TRACT_SEGMENTS - 1);
+  const constrictionMarker = midline[cIdx];
+  const tonguePeakMarker = lowerWall[tIdx];
+
+  // Continuous laminar oral & nasal airflow streamlines (trachea -> glottis -> oral/nasal exits)
+  const oralStreamline: Point2D[] = [
+    toCanvas(0.391, 0.865),
+    toCanvas(0.391, 0.805),
+    ...midline.filter((_, idx) => idx % 3 === 0 || idx === TRACT_SEGMENTS - 1),
+  ];
+  const nasalStreamline: Point2D[] = [
+    midline[14],
+    ...noseMidline.filter((_, idx) => idx % 3 === 0 || idx === NOSE_SEGMENTS - 1),
   ];
 
   const glottisLeft = toCanvas(basePts[0].x - 0.028, basePts[0].y);
   const glottisRight = toCanvas(basePts[0].x + 0.028, basePts[0].y);
+  const mouthExit: Point2D = {
+    x: (upperLipPt.x + lowerLipPt.x) * 0.5 + size * 0.022,
+    y: (upperLipPt.y + lowerLipPt.y) * 0.5,
+  };
 
   return {
     upperWall,
@@ -230,9 +587,47 @@ export function computeSagittalGeometry(
     noseMidline,
     skullOutline,
     jawOutline,
+    headFillPoly,
+    innerCranium,
+    brainSulci,
+    eyeSocket,
+    eyeIris,
+    earOutline,
+    earInner,
+    frontalSinus,
+    turbinates,
+    vertebrae,
+    hardPalatePoly,
+    velumBody,
+    tongueBody,
+    tongueFibers,
+    upperTooth,
+    lowerTooth,
+    upperLipBody,
+    lowerLipBody,
+    epiglottis,
+    larynxCartilage,
+    tracheaRings,
+    cerebellumOutline,
+    cerebellumFolia,
+    brainstemOutline,
+    spinalCordPath,
+    vertebraProcesses,
+    intervertebralDiscs,
+    sphenoidSinus,
+    mandibleBone,
+    hyoidBone,
+    cricoidCartilage,
+    esophagusPath,
+    waveguideRibs,
+    constrictionMarker,
+    tonguePeakMarker,
+    oralStreamline,
+    nasalStreamline,
     hingePoint,
     glottisLeft,
     glottisRight,
+    mouthExit,
     velumFlap,
     tractScale: telemetry.tractLengthScale,
     cx: ox + size * 0.5,

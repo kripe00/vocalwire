@@ -114,7 +114,7 @@ export class Glottis {
     }
     this.lastCalcTenseness = t;
 
-    const Rd = clamp(3.0 * (1.0 - t), 0.5, 2.7);
+    const Rd = clamp(1.65 * (1.0 - t) + 0.20, 0.32, 2.0);
     const Ra = -0.01 + 0.048 * Rd;
     const Rk = 0.224 + 0.118 * Rd;
     const Rg = ((Rk / 4.0) * (0.5 + 1.2 * Rk)) / Math.max(0.11 * Rd - Ra * (0.5 + 1.2 * Rk), 0.02);
@@ -240,10 +240,10 @@ export class Glottis {
 
     const openPhaseMod =
       this.phase < this.Te ? 0.65 + 0.35 * Math.sin((Math.PI * this.phase) / this.Te) : 0.22;
-    const breathiness = (1.0 - sqrtTen) * 0.30 + 0.02;
-    const aspiration = bp * breathiness * openPhaseMod * (0.2 + 0.8 * safeVoicing);
+    const breathiness = (1.0 - sqrtTen) * 0.06 + 0.004;
+    const aspiration = bp * breathiness * openPhaseMod * safeVoicing;
 
-    let out = voiceSignal * 0.78 + aspiration * 0.55;
+    let out = voiceSignal * 0.85 + aspiration * 0.25;
     if (out > -1e-20 && out < 1e-20) out = 0;
     if (!Number.isFinite(out)) out = 0;
     const absOut = out < 0 ? -out : out;

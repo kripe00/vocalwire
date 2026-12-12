@@ -51,12 +51,25 @@ export class HallReverb {
   private apIdxR0 = 0;
   private apIdxR1 = 0;
 
+  private readonly hpCoeff: number;
+  private hpL = 0;
+  private hpR = 0;
+
+  private readonly preL: Float32Array;
+  private readonly preR: Float32Array;
+  private readonly preDelayLen: number;
+  private preIdx = 0;
+
   public wetMix = 0.36;
   public decay = 0.855;
   public damping = 0.36;
 
   constructor(sampleRate: number) {
     const scale = sampleRate / 48000;
+    this.hpCoeff = Math.exp((-2 * Math.PI * 220) / sampleRate);
+    this.preDelayLen = Math.max(16, Math.round(0.028 * sampleRate));
+    this.preL = new Float32Array(this.preDelayLen);
+    this.preR = new Float32Array(this.preDelayLen);
     this.len0 = Math.max(64, Math.round(BASE_DELAYS_48K[0] * scale));
     this.len1 = Math.max(64, Math.round(BASE_DELAYS_48K[1] * scale));
     this.len2 = Math.max(64, Math.round(BASE_DELAYS_48K[2] * scale));
@@ -114,6 +127,11 @@ export class HallReverb {
     this.apIdxL1 = 0;
     this.apIdxR0 = 0;
     this.apIdxR1 = 0;
+    this.hpL = 0;
+    this.hpR = 0;
+    this.preL.fill(0);
+    this.preR.fill(0);
+    this.preIdx = 0;
   }
 
   public processBlock(
@@ -144,14 +162,34 @@ export class HallReverb {
     const l5 = this.line5;
     const l6 = this.line6;
     const l7 = this.line7;
+    const hpCoeff = this.hpCoeff;
+    const preL = this.preL;
+    const preR = this.preR;
+    const preDelayLen = this.preDelayLen;
 
     for (let n = 0; n < numSamples; n++) {
       const inL = inOutL[n];
       const inR = inOutR[n];
 
+      // 220 Hz 1-pole high-pass on wet send prevents bass muddiness from masking diction
+      this.hpL = hpCoeff * this.hpL + (1 - hpCoeff) * inL;
+      let hpInL = inL - this.hpL;
+      if (hpInL > -1e-20 && hpInL < 1e-20) hpInL = 0;
+
+      this.hpR = hpCoeff * this.hpR + (1 - hpCoeff) * inR;
+      let hpInR = inR - this.hpR;
+      if (hpInR > -1e-20 && hpInR < 1e-20) hpInR = 0;
+
+      // 28 ms stereo pre-delay lets dry syllable attacks hit cleanly before hall bloom
+      const delL = preL[this.preIdx];
+      const delR = preR[this.preIdx];
+      preL[this.preIdx] = hpInL;
+      preR[this.preIdx] = hpInR;
+      if (++this.preIdx >= preDelayLen) this.preIdx = 0;
+
       // 2-stage stereo input allpass diffusion (inlined, zero allocation)
       let d = apL0[this.apIdxL0];
-      let v = inL + d * 0.52;
+      let v = delL + d * 0.52;
       if (v > -1e-20 && v < 1e-20) v = 0;
       apL0[this.apIdxL0] = v;
       let diffL = d - v * 0.52;
@@ -165,7 +203,7 @@ export class HallReverb {
       if (++this.apIdxL1 >= apL1Len) this.apIdxL1 = 0;
 
       d = apR0[this.apIdxR0];
-      v = inR + d * 0.52;
+      v = delR + d * 0.52;
       if (v > -1e-20 && v < 1e-20) v = 0;
       apR0[this.apIdxR0] = v;
       let diffR = d - v * 0.52;

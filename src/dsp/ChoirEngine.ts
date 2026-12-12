@@ -21,6 +21,7 @@ export interface VoiceControlUpdate {
   pan?: number;
   baseTenseness?: number;
   gain?: number;
+  pitchShiftSemitones?: number;
 }
 
 const DEFAULT_VOICE_CONFIG: VoiceConfig = {
@@ -34,6 +35,7 @@ const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   gain: 1.0,
   muted: false,
   solo: false,
+  pitchShiftSemitones: 0,
 };
 
 export class ChoirEngine {
@@ -46,6 +48,8 @@ export class ChoirEngine {
   private readonly spanCursors = new Int32Array(MAX_VOICES);
   private readonly gainL = new Float32Array(MAX_VOICES);
   private readonly gainR = new Float32Array(MAX_VOICES);
+  private dryConsL = new Float32Array(2048);
+  private dryConsR = new Float32Array(2048);
 
   public isPlaying = false;
   public samplePosition = 0;
@@ -55,6 +59,8 @@ export class ChoirEngine {
     genderShift: 0.0,
     reverbMix: 0.36,
     masterGain: 0.85,
+    dictionClarity: 0.75,
+    globalPitchSemitones: 0,
   };
 
   // Singer's formant subtle presence peaking biquad (~2800 Hz, +2.5 dB, Q=1.4)
@@ -86,9 +92,9 @@ export class ChoirEngine {
   }
 
   private initSingersFormantFilter(): void {
-    const fc = 2800;
-    const Q = 1.45;
-    const gainDb = 2.4;
+    const fc = 2650;
+    const Q = 1.1;
+    const gainDb = 3.2;
     const A = Math.pow(10, gainDb / 40);
     const w0 = (2 * Math.PI * fc) / this.sampleRate;
     const alpha = Math.sin(w0) / (2 * Q);
@@ -110,9 +116,16 @@ export class ChoirEngine {
     for (let i = 0; i < this.activeVoiceCount; i++) {
       const cfg = score.tracks[i].config;
       this.voices[i].configure(cfg);
+      this.voices[i].isLeadVoice = i === this.activeVoiceCount - 1 || cfg.role === 'LEAD';
+      this.voices[i].dictionClarity = this.params.dictionClarity;
+      this.voices[i].setGlobalPitchShift(this.params.globalPitchSemitones ?? 0);
       this.updateVoiceEffectiveScale(i);
       if (!preservePlaybackState) {
         this.voices[i].reset();
+        const firstSpan = score.tracks[i].spans[0];
+        if (firstSpan) {
+          this.voices[i].articulators.snapTo({ ...firstSpan.target, voicing: 0 });
+        }
       }
     }
 
@@ -212,7 +225,15 @@ export class ChoirEngine {
     if (partial.masterGain !== undefined) {
       this.params.masterGain = clamp(partial.masterGain, 0, 1.5);
     }
+    if (partial.dictionClarity !== undefined) {
+      this.params.dictionClarity = clamp(partial.dictionClarity, 0, 1);
+    }
+    if (partial.globalPitchSemitones !== undefined) {
+      this.params.globalPitchSemitones = clamp(Math.round(partial.globalPitchSemitones), -12, 12);
+    }
     for (let i = 0; i < this.activeVoiceCount; i++) {
+      this.voices[i].dictionClarity = this.params.dictionClarity;
+      this.voices[i].setGlobalPitchShift(this.params.globalPitchSemitones ?? 0);
       this.updateVoiceEffectiveScale(i);
     }
   }
@@ -231,6 +252,9 @@ export class ChoirEngine {
       voice.config.baseTenseness = clamp(update.baseTenseness, 0.1, 0.96);
     }
     if (update.gain !== undefined) voice.config.gain = clamp(update.gain, 0, 1.5);
+    if (update.pitchShiftSemitones !== undefined) {
+      voice.setPitchShift(update.pitchShiftSemitones);
+    }
     this.updateVoiceEffectiveScale(v);
   }
 
@@ -251,7 +275,8 @@ export class ChoirEngine {
 
   private updateVoiceEffectiveScale(index: number): void {
     const base = this.voices[index].config.tractLengthScale;
-    const spreadScale = 1.0 + (base - 1.0) * this.params.formantSpread + this.params.genderShift;
+    const unify = 1.0 - this.params.dictionClarity * 0.20;
+    const spreadScale = 1.0 + (base - 1.0) * this.params.formantSpread * unify + this.params.genderShift;
     this.voices[index].effectiveTractScale = clamp(spreadScale, 0.72, 1.35);
   }
 
@@ -277,6 +302,13 @@ export class ChoirEngine {
     const dt = 1.0 / this.sampleRate;
     const voiceCount = this.activeVoiceCount;
     if (voiceCount === 0) return;
+
+    if (numSamples > this.dryConsL.length) {
+      this.dryConsL = new Float32Array(numSamples);
+      this.dryConsR = new Float32Array(numSamples);
+    }
+    const dryL = this.dryConsL;
+    const dryR = this.dryConsR;
 
     // Determine whether any voice is soloed
     let anySolo = false;
@@ -308,6 +340,8 @@ export class ChoirEngine {
       const pos = this.samplePosition;
       let mixL = 0;
       let mixR = 0;
+      let mixDryL = 0;
+      let mixDryR = 0;
 
       for (let v = 0; v < voiceCount; v++) {
         const voice = this.voices[v];
@@ -331,11 +365,18 @@ export class ChoirEngine {
         if (gL !== 0 || gR !== 0) {
           mixL += sig * gL;
           mixR += sig * gR;
+          const dSig = voice.lastDryConsonant;
+          if (dSig !== 0) {
+            mixDryL += dSig * gL;
+            mixDryR += dSig * gR;
+          }
         }
       }
 
       outL[n] = mixL;
       outR[n] = mixR;
+      dryL[n] = mixDryL;
+      dryR[n] = mixDryR;
 
       if (this.isPlaying) {
         this.samplePosition++;
@@ -345,10 +386,10 @@ export class ChoirEngine {
       }
     }
 
-    // Hall reverb in DSP
+    // Hall reverb in DSP (voiced/waveguide bus only; dry consonant bus bypasses reverb)
     this.reverb.processBlock(outL, outR, numSamples);
 
-    // Master singer's formant presence filter + soft tanh limiter + NaN/Inf guard
+    // Mix dry close-miked consonant bus + master singer's formant filter + soft tanh limiter
     const master = this.params.masterGain;
     const b0 = this.sfB0;
     const b1 = this.sfB1;
@@ -357,7 +398,7 @@ export class ChoirEngine {
     const a2 = this.sfA2;
 
     for (let n = 0; n < numSamples; n++) {
-      const xL = outL[n];
+      const xL = outL[n] + dryL[n];
       let yL = b0 * xL + b1 * this.sfX1L + b2 * this.sfX2L - a1 * this.sfY1L - a2 * this.sfY2L;
       if (yL > -1e-20 && yL < 1e-20) yL = 0;
       this.sfX2L = this.sfX1L;
@@ -365,7 +406,7 @@ export class ChoirEngine {
       this.sfY2L = this.sfY1L;
       this.sfY1L = yL;
 
-      const xR = outR[n];
+      const xR = outR[n] + dryR[n];
       let yR = b0 * xR + b1 * this.sfX1R + b2 * this.sfX2R - a1 * this.sfY1R - a2 * this.sfY2R;
       if (yR > -1e-20 && yR < 1e-20) yR = 0;
       this.sfX2R = this.sfX1R;

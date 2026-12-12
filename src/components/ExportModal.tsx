@@ -1,6 +1,12 @@
 import React from 'react';
-import { CheckCircle2, Download, Film, X } from 'lucide-react';
-import { ExportProgress, ExportResult, triggerBlobDownload } from '../export/Mp4Exporter';
+import { CheckCircle2, Download, Film, Share2, X } from 'lucide-react';
+import {
+  ExportProgress,
+  ExportResult,
+  canShareVideoFile,
+  shareVideoFile,
+  triggerBlobDownload,
+} from '../export/Mp4Exporter';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -28,7 +34,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       id="export-modal-overlay"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
     >
-      <div className="studio-surface w-full max-w-md rounded-2xl p-5 flex flex-col gap-4 border border-[#00f0ff]/35">
+      <div className="studio-surface w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl p-5 flex flex-col gap-4 border border-[#00f0ff]/35">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Film className="w-5 h-5 text-[#00f0ff]" />
@@ -74,7 +80,8 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
 
             <div className="text-[11px] font-mono text-[#7f8fa8]">
-              1920×1080 · 60 FPS · 800 samples/frame · {progress.codecLabel}
+              {progress.width ?? 1920}×{progress.height ?? 1080} · {progress.fps ?? 60} FPS ·{' '}
+              {progress.samplesPerFrame ?? 800} samples/frame · {progress.codecLabel}
             </div>
 
             <div className="flex justify-end">
@@ -103,12 +110,25 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <div>SIZE: {(result.blob.size / (1024 * 1024)).toFixed(2)} MB</div>
             </div>
 
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {canShareVideoFile(result.blob, result.filename, result.mimeType) && (
+                <button
+                  id="btn-share-export"
+                  type="button"
+                  onClick={() => {
+                    void shareVideoFile(result.blob, result.filename, result.mimeType).catch(() => {});
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold bg-[#00e5a0]/20 hover:bg-[#00e5a0]/30 text-[#00e5a0] border border-[#00e5a0]/45 cursor-pointer"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  Share / Save
+                </button>
+              )}
               <button
                 id="btn-download-export-again"
                 type="button"
                 onClick={() => triggerBlobDownload(result.blob, result.filename)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#00f0ff]/20 hover:bg-[#00f0ff]/30 text-[#00f0ff] border border-[#00f0ff]/45 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold bg-[#00f0ff]/20 hover:bg-[#00f0ff]/30 text-[#00f0ff] border border-[#00f0ff]/45 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download Video
@@ -117,7 +137,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 id="btn-done-export"
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#111824] text-[#d6e4f7] border border-white/10 cursor-pointer"
+                className="px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-medium bg-[#111824] text-[#d6e4f7] border border-white/10 cursor-pointer"
               >
                 Close
               </button>
