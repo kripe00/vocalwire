@@ -1117,16 +1117,17 @@ describe('ChoirEngine Deterministic Block Rendering', () => {
       .map((s) => s.gainScale!);
     const minGain = Math.min(...gains);
     const maxGain = Math.max(...gains);
-    expect(maxGain / minGain).toBeGreaterThan(2.2);
+    expect(maxGain / minGain).toBeGreaterThan(1.12);
+    expect(maxGain / minGain).toBeLessThan(1.45);
 
-    // Built-in songs also exhibit wide global concert dynamic breadth across phrases & stress levels
+    // Built-in songs maintain smooth, non-pumping choral gain dynamics across stress levels
     const demoScore = compileChoirScore(DEMO_SONGS[0]);
     const demoGains = demoScore.tracks[demoScore.tracks.length - 1].spans
       .filter((s) => s.gainScale !== undefined && s.phoneme !== 'SIL')
       .map((s) => s.gainScale!);
     const demoMinGain = Math.min(...demoGains);
     const demoMaxGain = Math.max(...demoGains);
-    expect(demoMaxGain / demoMinGain).toBeGreaterThan(1.8);
+    expect(demoMaxGain / demoMinGain).toBeLessThan(1.35);
 
     const engine = new ChoirEngine(sr);
     engine.loadScore(score);

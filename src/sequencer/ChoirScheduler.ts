@@ -375,69 +375,6 @@ export function compileChoirScore(
     ? alignLrcLinesToLeadNotes(timedLrc.lines, song.tracks[leadTrackIndex]?.notes ?? [], bpm)
     : [];
 
-  // Build Lead-driven macro phrase curve so all choir voices swell & hush together by section
-  interface MacroPhraseSpan {
-    startBeat: number;
-    endBeat: number;
-    sectionLift: number;
-  }
-  const macroPhrases: MacroPhraseSpan[] = [];
-  const leadTrackNotes = [...(song.tracks[leadTrackIndex]?.notes ?? [])].sort(
-    (a, b) => a.startBeat - b.startBeat,
-  );
-  if (leadTrackNotes.length > 0) {
-    let leadMinMidi = Infinity;
-    let leadMaxMidi = -Infinity;
-    for (const n of leadTrackNotes) {
-      if (n.midiNote < leadMinMidi) leadMinMidi = n.midiNote;
-      if (n.midiNote > leadMaxMidi) leadMaxMidi = n.midiNote;
-    }
-    const leadMidiSpan = leadMaxMidi - leadMinMidi;
-    const macroGapBeats = 0.35 * (bpm / 60.0);
-
-    let groupStart = 0;
-    for (let i = 1; i <= leadTrackNotes.length; i++) {
-      const prev = leadTrackNotes[i - 1];
-      const gapBeats =
-        i < leadTrackNotes.length
-          ? leadTrackNotes[i].startBeat - (prev.startBeat + Math.max(0.1, prev.durationBeats))
-          : Infinity;
-      if (gapBeats > macroGapBeats || i === leadTrackNotes.length) {
-        let midiSum = 0;
-        for (let k = groupStart; k < i; k++) {
-          midiSum += leadTrackNotes[k].midiNote;
-        }
-        const avgMidi = midiSum / (i - groupStart);
-        const norm =
-          leadMidiSpan >= 3 ? clamp((avgMidi - leadMinMidi) / leadMidiSpan, 0, 1) : 0.5;
-        const sectionLift = 0.74 + 0.48 * norm;
-        macroPhrases.push({
-          startBeat: leadTrackNotes[groupStart].startBeat,
-          endBeat: prev.startBeat + Math.max(0.1, prev.durationBeats),
-          sectionLift,
-        });
-        groupStart = i;
-      }
-    }
-  }
-
-  const getSectionLiftAtBeat = (startBeat: number): number => {
-    if (macroPhrases.length === 0) return 1.0;
-    let bestLift = macroPhrases[0].sectionLift;
-    let bestDist = Infinity;
-    for (const mp of macroPhrases) {
-      if (startBeat >= mp.startBeat - 0.05 && startBeat <= mp.endBeat + 0.05) {
-        return mp.sectionLift;
-      }
-      const dist = startBeat < mp.startBeat ? mp.startBeat - startBeat : startBeat - mp.endBeat;
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestLift = mp.sectionLift;
-      }
-    }
-    return bestLift;
-  };
-
   for (let tIdx = 0; tIdx < song.tracks.length; tIdx++) {
     const track = song.tracks[tIdx];
     const rand = deterministicRand(9001 + tIdx * 3571);
@@ -596,33 +533,6 @@ export function compileChoirScore(
       };
     });
 
-    const sortedMidis = noteBounds.map((nb) => nb.midiNote).sort((a, b) => a - b);
-    const medianMidi =
-      sortedMidis.length > 0 ? sortedMidis[Math.floor(sortedMidis.length / 2)] : 60;
-
-    // Assign phrase spans for expressive phrase arch dynamics
-    const phraseGroup = new Int32Array(noteBounds.length);
-    const phraseSplitThreshold = Math.round(0.35 * sampleRate);
-    let currentGroup = 0;
-    for (let i = 0; i < noteBounds.length; i++) {
-      if (i > 0) {
-        const gap = noteBounds[i].start - noteBounds[i - 1].end;
-        const phraseChanged = noteMeta[i].syll.phraseIndex !== noteMeta[i - 1].syll.phraseIndex;
-        if (gap > phraseSplitThreshold || phraseChanged) {
-          currentGroup++;
-        }
-      }
-      phraseGroup[i] = currentGroup;
-    }
-    const groupCounts = new Map<number, number>();
-    const groupPosIndex = new Int32Array(noteBounds.length);
-    for (let i = 0; i < noteBounds.length; i++) {
-      const g = phraseGroup[i];
-      const idxInGroup = groupCounts.get(g) ?? 0;
-      groupPosIndex[i] = idxInGroup;
-      groupCounts.set(g, idxInGroup + 1);
-    }
-
     for (let nIdx = 0; nIdx < noteBounds.length; nIdx++) {
       const nb = noteBounds[nIdx];
       const meta = noteMeta[nIdx];
@@ -646,27 +556,11 @@ export function compileChoirScore(
           syll.nucleus === 'IH' ||
           syll.nucleus === 'ER' ||
           syll.nucleus === 'IY');
-      const groupLen = groupCounts.get(phraseGroup[nIdx]) ?? 1;
-      const phrasePos = groupLen > 1 ? groupPosIndex[nIdx] / (groupLen - 1) : 0.5;
       const baseStress =
-        UNSTRESSED_WORDS.has(syll.word.toLowerCase()) || isWeakSuffix ? 0.60 : 1.08;
-      const phraseArch = 0.68 + 0.44 * Math.sin(Math.PI * clamp(phrasePos * 0.90 + 0.05, 0, 1));
-      const climaxLift = 1.0 + clamp((nb.midiNote - medianMidi) / 10, -0.20, 0.26);
-      const noteLenSamples = nb.end - nb.start;
-      const durationFactor =
-        noteLenSamples >= Math.round(0.70 * sampleRate)
-          ? 1.14
-          : noteLenSamples < Math.round(0.28 * sampleRate)
-            ? 0.92
-            : 1.0;
-      const sectionLift = getSectionLiftAtBeat(notes[nIdx].startBeat);
+        UNSTRESSED_WORDS.has(syll.word.toLowerCase()) || isWeakSuffix ? 0.86 : 1.04;
       const velocityFactor =
-        nb.velocity !== undefined ? 0.60 + 0.65 * clamp(nb.velocity, 0.15, 1.0) : 1.0;
-      const syllGain = clamp(
-        baseStress * phraseArch * climaxLift * durationFactor * sectionLift * velocityFactor,
-        0.36,
-        1.56,
-      );
+        nb.velocity !== undefined ? 0.90 + 0.16 * clamp(nb.velocity, 0.15, 1.0) : 1.0;
+      const syllGain = clamp(baseStress * velocityFactor, 0.80, 1.12);
       const prevEnd = nIdx > 0 ? noteBounds[nIdx - 1].end : 0;
       const nextStart = nIdx + 1 < noteBounds.length ? noteBounds[nIdx + 1].start : nb.end + Math.round(0.4 * sampleRate);
       const nextOnsetStart = nIdx + 1 < noteBounds.length ? noteMeta[nIdx + 1].onsetStart : nb.end + Math.round(0.4 * sampleRate);

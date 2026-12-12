@@ -569,7 +569,7 @@ export function importMidiToChoirSong(
     const config = presetToConfig(preset, idx, count);
     if (isBandHarmonized && count === 4) {
       const bandParams = [
-        { pan: -0.78, gain: 1.18, tractLengthScale: 1.26 },
+        { pan: -0.78, gain: 1.08, tractLengthScale: 1.26 },
         { pan: -0.32, gain: 0.90, tractLengthScale: preset.tractLengthScale },
         { pan: 0.46, gain: 0.88, tractLengthScale: preset.tractLengthScale },
         { pan: 0.12, gain: 1.24, tractLengthScale: 0.94 },

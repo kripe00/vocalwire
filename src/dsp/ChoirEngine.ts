@@ -328,7 +328,8 @@ export class ChoirEngine {
       const voice = this.voices[v];
       const audible = !voice.config.muted && (!anySolo || voice.config.solo);
       if (audible) {
-        const panAngle = ((clamp(voice.config.pan, -1, 1) + 1) * Math.PI) * 0.25;
+        const widePan = clamp(voice.config.pan * 1.15, -0.92, 0.92);
+        const panAngle = ((widePan + 1) * Math.PI) * 0.25;
         gainL[v] = Math.cos(panAngle) * voiceNorm;
         gainR[v] = Math.sin(panAngle) * voiceNorm;
       } else {

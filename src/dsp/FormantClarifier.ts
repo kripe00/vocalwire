@@ -133,6 +133,7 @@ export class FormantClarifier {
   private currBw4 = 210;
   private currGain = 0;
   private currComp = 1.0;
+  private currD2Coeff = 0.72;
 
   private controlCounter = 0;
 
@@ -166,6 +167,7 @@ export class FormantClarifier {
     this.currBw4 = 210;
     this.currGain = 0;
     this.currComp = 1.0;
+    this.currD2Coeff = 0.72;
     this.controlCounter = 0;
     this.updateCoefficients();
   }
@@ -305,14 +307,16 @@ export class FormantClarifier {
         : 0.0;
       const gainAlpha = isTapR ? 0.42 : 0.14;
       this.currGain += (targetGain - this.currGain) * gainAlpha;
+      const targetD2 = 0.72 - 0.30 * clamp((effectiveTractScale - 1.05) / 0.25, 0, 1);
+      this.currD2Coeff += (targetD2 - this.currD2Coeff) * 0.10;
       this.updateCoefficients();
     }
     this.controlCounter++;
 
-    // 2-stage lip radiation & higher-pole spectral pre-emphasis
+    // 2-stage lip radiation & higher-pole spectral pre-emphasis (relaxed slightly for deep Bass tracts)
     const d1 = glottal - 0.96 * this.prevGlot;
     this.prevGlot = glottal;
-    const d2 = d1 - 0.72 * this.prevD1;
+    const d2 = d1 - this.currD2Coeff * this.prevD1;
     this.prevD1 = d1;
 
     let y1 = this.b0_1 * d2 - this.a1_1 * this.y1_1 - this.a2_1 * this.y1_2;

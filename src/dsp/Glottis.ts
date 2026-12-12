@@ -199,9 +199,9 @@ export class Glottis {
     const vibratoMod = Math.sin(6.283185307179586 * this.vibratoPhase) * 0.0085 * this.vibratoOnset;
     const jitterMod = jitterNorm * 0.0028 + slowDriftNorm * 0.0023;
 
-    const fryAmount = safeF0 < 95 ? Math.min(0.75, (95 - safeF0) / 46) : 0;
-    const fryPeriodSkew = fryAmount * (this.cycleParity === 0 ? 0.07 : -0.07);
-    const fryAmpMod = 1.0 - fryAmount * (this.cycleParity === 1 ? 0.34 : 0.0);
+    const fryAmount = safeF0 < 95 ? Math.min(0.40, (95 - safeF0) / 70) : 0;
+    const fryPeriodSkew = fryAmount * (this.cycleParity === 0 ? 0.03 : -0.03);
+    const fryAmpMod = 1.0 - fryAmount * (this.cycleParity === 1 ? 0.20 : 0.0);
 
     const instF0 = safeF0 * (1.0 + vibratoMod + jitterMod + fryPeriodSkew);
     this.phase += instF0 * dt;
