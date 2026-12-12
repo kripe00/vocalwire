@@ -995,4 +995,152 @@ describe('ChoirEngine Deterministic Block Rendering', () => {
     expect(minRms).toBeGreaterThan(0.08);
     expect(maxRms / minRms).toBeLessThan(2.0);
   });
+
+  it('produces deep sub-160 Hz Oktavist Bass resonance (down to ~32 Hz) and expressive choral dynamic breadth', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+
+    const bass = new ChoirVoice(sr, 0, {
+      id: 'oktavist-bass',
+      name: 'Bass',
+      role: 'BASS',
+      tractLengthScale: 1.32,
+      pan: -0.78,
+      color: '#00f0ff',
+      baseTenseness: 0.72,
+      gain: 1.18,
+      muted: false,
+      solo: false,
+      pitchShiftSemitones: 0,
+    });
+    bass.dictionClarity = 0.75;
+
+    const tenor = new ChoirVoice(sr, 2, {
+      id: 'neutral-tenor',
+      name: 'Tenor',
+      role: 'TENOR',
+      tractLengthScale: 0.98,
+      pan: 0,
+      color: '#00e5a0',
+      baseTenseness: 0.62,
+      gain: 1.0,
+      muted: false,
+      solo: false,
+      pitchShiftSemitones: 0,
+    });
+    tenor.dictionClarity = 0.75;
+
+    const renderSub160Energy = (voice: ChoirVoice, f0: number, midi: number): { energy: number; maxAbs: number } => {
+      const span: PhonemeSpan = {
+        startSample: 0,
+        endSample: 24000,
+        phoneme: 'AA',
+        target: { ...PHONEME_TABLE.AA.target, pitchHz: f0 },
+        syllable: 'ah',
+        word: 'ah',
+        midiNote: midi,
+        isOnset: false,
+        isCoda: false,
+      };
+      for (let i = 0; i < 8000; i++) voice.stepFromSpan(span, i, dt);
+      const N = 4096;
+      const buf = new Float32Array(N);
+      let maxAbs = 0;
+      for (let i = 0; i < N; i++) {
+        const y = voice.stepFromSpan(span, 8000 + i, dt);
+        expect(Number.isFinite(y)).toBe(true);
+        maxAbs = Math.max(maxAbs, Math.abs(y));
+        buf[i] = y;
+      }
+      let subSq = 0;
+      for (let f = 35; f <= 160; f += 5) {
+        let re = 0;
+        let im = 0;
+        const w = (2 * Math.PI * f) / sr;
+        for (let n = 0; n < N; n++) {
+          re += buf[n] * Math.cos(w * n);
+          im -= buf[n] * Math.sin(w * n);
+        }
+        subSq += (re * re + im * im) / (N * N);
+      }
+      return { energy: Math.sqrt(subSq), maxAbs };
+    };
+
+    const g1Bass = renderSub160Energy(bass, 49.0, 31);
+    const d3Tenor = renderSub160Energy(tenor, 146.83, 50);
+    expect(g1Bass.maxAbs).toBeLessThan(1.5);
+    expect(g1Bass.energy).toBeGreaterThan(d3Tenor.energy * 1.4);
+
+    // Also verify -12st Oktavist shift down to C1 (~32.7 Hz) remains stable and bounded
+    bass.reset();
+    bass.setPitchShift(-12);
+    const c1Bass = renderSub160Energy(bass, 65.41, 36);
+    expect(c1Bass.maxAbs).toBeGreaterThan(0.05);
+    expect(c1Bass.maxAbs).toBeLessThan(1.5);
+
+    // Verify dynamic phrasing breadth across soft unstressed vs high sustained climactic notes
+    const dynamicSong = {
+      id: 'dyn-test',
+      title: 'Dynamic Test',
+      subtitle: '1V · 60 BPM',
+      bpm: 60,
+      reverbMix: 0.25,
+      lyrics: 'the glow of day shines',
+      tracks: [
+        {
+          config: {
+            id: 'lead',
+            name: 'Lead',
+            role: 'LEAD',
+            tractLengthScale: 0.94,
+            pan: 0,
+            color: '#ff2e93',
+            baseTenseness: 0.68,
+            gain: 1.2,
+            muted: false,
+            solo: false,
+          },
+          notes: [
+            { startBeat: 0.0, durationBeats: 0.45, midiNote: 55, velocity: 0.25 },
+            { startBeat: 0.5, durationBeats: 0.45, midiNote: 57, velocity: 0.50 },
+            { startBeat: 1.0, durationBeats: 0.45, midiNote: 55, velocity: 0.30 },
+            { startBeat: 1.5, durationBeats: 0.55, midiNote: 62, velocity: 0.80 },
+            { startBeat: 2.1, durationBeats: 1.40, midiNote: 69, velocity: 1.00 },
+          ],
+        },
+      ],
+    };
+
+    const score = compileChoirScore(dynamicSong, 60, dynamicSong.lyrics, sr, 'en');
+    const gains = score.tracks[0].spans
+      .filter((s) => s.gainScale !== undefined && s.phoneme !== 'SIL')
+      .map((s) => s.gainScale!);
+    const minGain = Math.min(...gains);
+    const maxGain = Math.max(...gains);
+    expect(maxGain / minGain).toBeGreaterThan(2.2);
+
+    // Built-in songs also exhibit wide global concert dynamic breadth across phrases & stress levels
+    const demoScore = compileChoirScore(DEMO_SONGS[0]);
+    const demoGains = demoScore.tracks[demoScore.tracks.length - 1].spans
+      .filter((s) => s.gainScale !== undefined && s.phoneme !== 'SIL')
+      .map((s) => s.gainScale!);
+    const demoMinGain = Math.min(...demoGains);
+    const demoMaxGain = Math.max(...demoGains);
+    expect(demoMaxGain / demoMinGain).toBeGreaterThan(1.8);
+
+    const engine = new ChoirEngine(sr);
+    engine.loadScore(score);
+    engine.play();
+    const blockL = new Float32Array(800);
+    const blockR = new Float32Array(800);
+    let peak = 0;
+    while (engine.isPlaying) {
+      engine.processBlock(blockL, blockR, 800);
+      for (let i = 0; i < 800; i++) {
+        peak = Math.max(peak, Math.abs(blockL[i]), Math.abs(blockR[i]));
+      }
+    }
+    expect(peak).toBeGreaterThan(0.05);
+    expect(peak).toBeLessThanOrEqual(1.0);
+  });
 });

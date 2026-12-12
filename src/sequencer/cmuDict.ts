@@ -9983,6 +9983,43 @@ rolling:R OW L IH NG
 gently:JH EH N T L IY
 winds:W IH N D Z
 memry:M EH M R IY
+musha:M AH SH AH
+duma:D AH M AH
+doo:D UW
+da:D AA
+o:OW
+kerry:K EH R IY
+farrell:F AE R AH L
+deceiver:D IH S IY V ER
+jenny:JH EH N IY
+jewels:JH UW AH L Z
+charges:CH AA R JH IH Z
+greensleeves:G R IY N S L IY V Z
+discourteously:D IH S K ER CH AH S L IY
+delighting:D IH L AY T IH NG
+wagered:W EY JH ER D
+dreamt:D R EH M T
+whatever:W AH T EH V ER
+alas:AH L AE S
+virginia:V ER JH IH N Y AH
+older:OW L D ER
+younger:Y AH NG G ER
+stranger:S T R EY N JH ER
+mountains:M AW N T AH N Z
+trees:T R IY Z
+roads:R OW D Z
+blowing:B L OW IH NG
+memories:M EH M ER IY Z
+memries:M EH M R IY Z
+miners:M AY N ER Z
+painted:P EY N T AH D
+moonshine:M UW N SH AY N
+teardrop:T IY R D R AA P
+calls:K AO L Z
+reminds:R IH M AY N D Z
+driving:D R AY V IH NG
+feeling:F IY L IH NG
+doh:D OW
 `;
 
 let parsedMap: Map<string, PhonemeCode[]> | null = null;

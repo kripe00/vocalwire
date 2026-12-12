@@ -904,7 +904,7 @@ export function renderKaraokeBar(
     state.durationSamples > 0 ? clamp(state.samplePosition / state.durationSamples, 0, 1) : 0;
   ctx.fillStyle = 'rgba(148, 179, 214, 0.14)';
   ctx.fillRect(0, barY, width, 2);
-  ctx.fillStyle = '#e2e8f0';
+  ctx.fillStyle = '#6ea8d9';
   ctx.fillRect(0, barY, width * progress, 2);
 
   // Find active lyric event
@@ -963,7 +963,7 @@ export function renderKaraokeBar(
 
     if (isActive) {
       ctx.save();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#9ac7ee';
       ctx.shadowBlur = 0;
       ctx.textAlign = 'left';
       ctx.fillText(word, cursorX, textY);
@@ -1181,7 +1181,7 @@ export function renderStage3DHudOverlay(
       ctx.fillText(shortRole, pillX + padIn, row1Y, badgeW * 0.52);
 
       ctx.font = `500 ${fontSecondary}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = v.voicing > 0.08 ? '#e5c07b' : 'rgba(127, 143, 168, 0.7)';
+      ctx.fillStyle = v.voicing > 0.08 ? '#ddb272' : 'rgba(127, 143, 168, 0.7)';
       ctx.textAlign = 'right';
       ctx.fillText(noteStr, pillX + badgeW - padIn, row1Y, badgeW * 0.42);
 
@@ -1210,7 +1210,7 @@ export function renderStage3DHudOverlay(
 
       // Top-right: Note & Hz
       ctx.font = `500 ${fontSecondary}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = v.voicing > 0.08 ? '#e5c07b' : 'rgba(127, 143, 168, 0.7)';
+      ctx.fillStyle = v.voicing > 0.08 ? '#ddb272' : 'rgba(127, 143, 168, 0.7)';
       ctx.textAlign = 'right';
       ctx.fillText(`${noteStr}·${hzStr}`, pillX + badgeW - 9, row1Y);
 
@@ -1234,7 +1234,7 @@ export function renderStage3DHudOverlay(
   if (state.manualIndicator && state.manualIndicator.voiceIndex >= 0) {
     const ind = state.manualIndicator;
     ctx.save();
-    ctx.strokeStyle = '#e2e8f0';
+    ctx.strokeStyle = '#ddb272';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(ind.canvasX, ind.canvasY, 10, 0, Math.PI * 2);
@@ -1245,7 +1245,7 @@ export function renderStage3DHudOverlay(
     ctx.stroke();
 
     ctx.font = '600 10px "JetBrains Mono", monospace';
-    ctx.fillStyle = '#e2e8f0';
+    ctx.fillStyle = '#ddb272';
     ctx.textAlign = 'left';
     ctx.fillText(
       `IDX ${ind.tongueIndex.toFixed(1)} · D ${ind.tongueDiameter.toFixed(2)}cm · ${ind.pitchHz.toFixed(0)}Hz`,

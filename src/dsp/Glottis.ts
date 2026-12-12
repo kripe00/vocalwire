@@ -164,7 +164,7 @@ export class Glottis {
 
   public step(f0: number, tenseness: number, voicing: number, dt: number): number {
     let safeF0 = Number.isFinite(f0) ? f0 : 146.83;
-    if (safeF0 < 45.0) safeF0 = 45.0;
+    if (safeF0 < 32.0) safeF0 = 32.0;
     else if (safeF0 > 1200.0) safeF0 = 1200.0;
 
     let safeTen = Number.isFinite(tenseness) ? tenseness : 0.6;
@@ -199,9 +199,9 @@ export class Glottis {
     const vibratoMod = Math.sin(6.283185307179586 * this.vibratoPhase) * 0.0085 * this.vibratoOnset;
     const jitterMod = jitterNorm * 0.0028 + slowDriftNorm * 0.0023;
 
-    const fryAmount = safeF0 < 95 ? (95 - safeF0 > 38 ? 1 : (95 - safeF0) / 38) : 0;
+    const fryAmount = safeF0 < 95 ? Math.min(0.75, (95 - safeF0) / 46) : 0;
     const fryPeriodSkew = fryAmount * (this.cycleParity === 0 ? 0.07 : -0.07);
-    const fryAmpMod = 1.0 - fryAmount * (this.cycleParity === 1 ? 0.44 : 0.0);
+    const fryAmpMod = 1.0 - fryAmount * (this.cycleParity === 1 ? 0.34 : 0.0);
 
     const instF0 = safeF0 * (1.0 + vibratoMod + jitterMod + fryPeriodSkew);
     this.phase += instF0 * dt;

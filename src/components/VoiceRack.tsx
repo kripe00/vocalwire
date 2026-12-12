@@ -72,7 +72,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   onClick={() => onToggleSolo(idx)}
                   className={`min-w-[32px] min-h-[30px] sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
                     v.solo
-                      ? 'bg-amber-300/20 text-amber-200 border-amber-300/40'
+                      ? 'bg-[#c9964c]/22 text-[#e4bf82] border-[#c9964c]/45'
                       : 'bg-[#111824] text-[#7f8fa8] border-white/10 hover:text-[#eef5ff]'
                   }`}
                 >
@@ -84,7 +84,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   onClick={() => onToggleMute(idx)}
                   className={`min-w-[32px] min-h-[30px] sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
                     v.muted
-                      ? 'bg-rose-400/20 text-rose-200 border-rose-400/40'
+                      ? 'bg-[#c4687a]/22 text-[#e6a0ae] border-[#c4687a]/45'
                       : 'bg-[#111824] text-[#7f8fa8] border-white/10 hover:text-[#eef5ff]'
                   }`}
                 >
@@ -104,7 +104,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   aria-label={`${v.name} Tract Length`}
                   type="range"
                   min={0.80}
-                  max={1.22}
+                  max={1.45}
                   step={0.01}
                   value={v.tractLengthScale}
                   onChange={(e) => onChangeTractScale(idx, Number(e.target.value))}
@@ -125,12 +125,12 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   id={`slider-voice-pitch-${idx}`}
                   aria-label={`${v.name} Pitch Shift`}
                   type="range"
-                  min={-12}
+                  min={-24}
                   max={12}
                   step={1}
                   value={v.pitchShiftSemitones ?? 0}
                   onChange={(e) => onChangePitchShift(idx, Number(e.target.value))}
-                  className="studio-slider w-full"
+                  className="studio-slider slider-sage w-full"
                 />
               </div>
 
@@ -148,7 +148,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   step={0.05}
                   value={v.pan}
                   onChange={(e) => onChangePan(idx, Number(e.target.value))}
-                  className="studio-slider w-full"
+                  className="studio-slider slider-ochre w-full"
                 />
               </div>
 
@@ -166,7 +166,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   step={0.01}
                   value={v.baseTenseness}
                   onChange={(e) => onChangeTenseness(idx, Number(e.target.value))}
-                  className="studio-slider w-full"
+                  className="studio-slider slider-rose w-full"
                 />
               </div>
             </div>

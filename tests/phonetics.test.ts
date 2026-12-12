@@ -2,10 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { Midi } from '@tonejs/midi';
 import { VALID_PHONEMES, isVowelPhoneme } from '../src/sequencer/PhonemeTable';
 import { getCmuDictionary, getDictionarySize } from '../src/sequencer/cmuDict';
-import { parseLyricsToSyllables, ruleBasedG2P, syllabifyWord, wordToPhonemes } from '../src/sequencer/g2p';
+import {
+  parseLyricsToSyllables,
+  parseTimedLrcLyrics,
+  ruleBasedG2P,
+  syllabifyWord,
+  wordToPhonemes,
+} from '../src/sequencer/g2p';
 import { compileChoirScore } from '../src/sequencer/ChoirScheduler';
 import { DEMO_SONGS } from '../src/sequencer/demoSongs';
-import { importMidiToChoirSong } from '../src/sequencer/midiImporter';
+import { importMidiToChoirSong, parseImportedLyricsText } from '../src/sequencer/midiImporter';
+import { autoFormatLyricsForSong, hyphenateWord } from '../src/sequencer/lyricsFormatter';
 
 describe('Embedded ARPABET Dictionary & G2P', () => {
   it('contains at least 2,000 English words with 100% valid ARPABET codes', () => {
@@ -159,7 +166,7 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(wordToPhonemes('braes', 'en').phonemes).toEqual(['B', 'R', 'EY', 'Z']);
     expect(DEMO_SONGS.some((s) => s.id === 'loch-lomond')).toBe(true);
     expect(DEMO_SONGS.some((s) => s.id === 'wild-rover')).toBe(true);
-    expect(DEMO_SONGS).toHaveLength(13);
+    expect(DEMO_SONGS).toHaveLength(15);
     expect(DEMO_SONGS.some((s) => s.id === 'midnight-barbershop')).toBe(false);
     expect(DEMO_SONGS.some((s) => s.id === 'solaris-awakening')).toBe(false);
     expect(wordToPhonemes('nay', 'en').phonemes).toEqual(['N', 'EY']);
@@ -191,6 +198,16 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(shenandoah).toBeDefined();
     expect(shenandoah!.tracks).toHaveLength(5);
     expect(shenandoah!.defaultLanguage).toBeUndefined();
+
+    const whiskeyJar = DEMO_SONGS.find((s) => s.id === 'whiskey-in-the-jar');
+    expect(whiskeyJar).toBeDefined();
+    expect(whiskeyJar!.tracks).toHaveLength(4);
+    expect(whiskeyJar!.defaultLanguage).toBeUndefined();
+
+    const greensleeves = DEMO_SONGS.find((s) => s.id === 'greensleeves');
+    expect(greensleeves).toBeDefined();
+    expect(greensleeves!.tracks).toHaveLength(5);
+    expect(greensleeves!.defaultLanguage).toBeUndefined();
 
     for (const id of ['vem-kan-segla', 'mellom-bakkar-og-berg', 'krakevisa', 'per-spelmann']) {
       const song = DEMO_SONGS.find((s) => s.id === id);
@@ -349,6 +366,38 @@ describe('ChoirScheduler & Demo Songs', () => {
     ]);
   });
 
+  it('preserves authentic archival Lead melodies for Whiskey in the Jar and Greensleeves', () => {
+    const whiskeyJar = DEMO_SONGS.find((s) => s.id === 'whiskey-in-the-jar')!;
+    const whiskeyLead = whiskeyJar.tracks[3].notes;
+    expect(whiskeyLead.length).toBe(255);
+    expect(whiskeyLead.filter((n) => !n.melisma).length).toBe(255);
+    expect(whiskeyLead.slice(0, 29).map((n) => n.midiNote)).toEqual([
+      57, 57, 57, 57, 59, 57, 54, 57, 59, 59, 59, 61, 59, 54,
+      57, 59, 59, 59, 61, 62, 62, 61, 59, 57, 57, 62, 61, 59, 57,
+    ]);
+    expect(whiskeyLead.slice(58, 85).map((n) => n.midiNote)).toEqual([
+      54, 57, 52, 52, 52, 52, 52, 52, 52,
+      54, 54, 52, 54, 55, 57,
+      59, 59, 57, 59, 61, 62,
+      59, 57, 54, 52, 54, 50,
+    ]);
+
+    const greensleeves = DEMO_SONGS.find((s) => s.id === 'greensleeves')!;
+    const greenLead = greensleeves.tracks[4].notes;
+    expect(greenLead.length).toBe(140);
+    expect(greenLead.filter((n) => !n.melisma).length).toBe(122);
+    expect(greenLead.slice(0, 70).map((n) => n.midiNote)).toEqual([
+      55, 58, 60, 62, 63, 62, 60, 57, 53, 55,
+      57, 58, 55, 55, 54, 55, 57, 54, 50,
+      55, 58, 60, 62, 63, 62, 60, 57, 53, 55,
+      57, 58, 57, 55, 54, 52, 54, 55,
+      65, 65, 64, 62, 60, 57, 53, 55,
+      57, 58, 55, 55, 54, 55, 57, 54, 50,
+      65, 65, 64, 62, 60, 57, 53, 55,
+      57, 58, 57, 55, 54, 52, 54, 55,
+    ]);
+  });
+
   it('preserves authentic Wikimedia Commons melodies for Mellom bakkar og berg and Kråkevisa', () => {
     const bakkar = DEMO_SONGS.find((s) => s.id === 'mellom-bakkar-og-berg')!;
     const bakkarLead = bakkar.tracks[4].notes;
@@ -398,5 +447,470 @@ describe('MIDI Importer', () => {
     expect(imported.tracks[3].notes.length).toBe(2);
     expect(imported.tracks[0].notes[0].midiNote).toBe(43);
     expect(imported.tracks[3].notes[0].midiNote).toBe(67);
+  });
+
+  it('extracts embedded MIDI/KAR lyrics and overrides fallback lyrics', () => {
+    const midi = new Midi();
+    const track = midi.addTrack();
+    track.addNote({ midi: 60, time: 0, duration: 0.5 });
+    track.addNote({ midi: 62, time: 0.5, duration: 0.5 });
+    midi.header.meta.push(
+      { type: 'lyrics', text: 'Al-most ', ticks: 0 },
+      { type: 'lyrics', text: 'heav-en, ', ticks: 240 },
+      { type: 'lyrics', text: '/West ', ticks: 480 },
+      { type: 'lyrics', text: 'Vir-gin-ia', ticks: 720 },
+    );
+
+    const bytes = midi.toArray();
+    const buf = new Uint8Array(bytes).buffer;
+    const imported = importMidiToChoirSong(buf, 'country_roads.kar', 'Fallback text');
+
+    expect(imported.title).toBe('country roads');
+    expect(imported.lyrics).toContain('Al-most heav-en,');
+    expect(imported.lyrics).toContain('West Vir-gin-ia');
+    expect(imported.lyrics).not.toBe('Fallback text');
+  });
+
+  it('selects up to 6 voices while preserving named vocal Lead track and folding pitches into choir range', () => {
+    const midi = new Midi();
+    const trackSpecs = [
+      { name: 'Contrabass', midi: 24 },
+      { name: 'Bass Guitar', midi: 36 },
+      { name: 'Rhythm Guitar', midi: 48 },
+      { name: 'Piano', midi: 55 },
+      { name: 'Strings', midi: 64 },
+      { name: 'Synth High', midi: 88 },
+      { name: 'Lead Vocal', midi: 62 },
+      { name: 'Flute', midi: 92 },
+    ];
+    for (const spec of trackSpecs) {
+      const t = midi.addTrack();
+      t.name = spec.name;
+      t.addNote({ midi: spec.midi, time: 3.0, duration: 0.5 });
+    }
+
+    const bytes = midi.toArray();
+    const buf = new Uint8Array(bytes).buffer;
+    const imported = importMidiToChoirSong(buf, 'multi_band.mid', 'Fallback');
+
+    expect(imported.tracks.length).toBe(6);
+    const leadTrack = imported.tracks[imported.tracks.length - 1];
+    expect(leadTrack.config.role).toBe('DESC');
+    expect(leadTrack.notes[0].midiNote).toBe(62);
+    // Leading silence > 4 beats (time 3.0s @ 120 BPM = 6 beats) shifted back to beat 0
+    expect(leadTrack.notes[0].startBeat).toBe(0);
+
+    for (const tr of imported.tracks) {
+      for (const n of tr.notes) {
+        expect(n.midiNote).toBeGreaterThanOrEqual(33);
+        expect(n.midiNote).toBeLessThanOrEqual(76);
+      }
+    }
+  });
+
+  it('cleans LRC metadata headers and timestamps in parseImportedLyricsText', () => {
+    const rawLrc = `[ti:Country Roads]
+[ar:John Denver]
+[00:12.34]Al-most heav-en,
+[00:15.50]<00:16.10>West Vir-gin-ia
+
+[00:19.00]Blue Ridge Moun-tains`;
+
+    const cleaned = parseImportedLyricsText(rawLrc);
+    expect(cleaned).toBe('Al-most heav-en,\nWest Vir-gin-ia\n\nBlue Ridge Moun-tains');
+  });
+
+  it('strips LRC timestamps in parseLyricsToSyllables and parses timed LRC lines for ChoirScheduler sync', () => {
+    const lrcLyrics = `[ti:Test Song]
+[00:06.00] Sing the bright song
+[00:12.00] Down the green vale
+[00:18.00] `;
+
+    const parsed = parseLyricsToSyllables(lrcLyrics, 'en');
+    expect(parsed.phrases).toEqual([
+      ['Sing', 'the', 'bright', 'song'],
+      ['Down', 'the', 'green', 'vale'],
+    ]);
+    expect(parsed.syllables.every((s) => !/\d/.test(s.word))).toBe(true);
+
+    const timed = parseTimedLrcLyrics(lrcLyrics, 'en');
+    expect(timed).not.toBeNull();
+    expect(timed!.lines).toHaveLength(3);
+    expect(timed!.lines[0].startSec).toBe(6);
+    expect(timed!.lines[1].startSec).toBe(12);
+    expect(timed!.lines[2].startSec).toBe(18);
+    expect(timed!.lines[2].syllables).toEqual([]);
+
+    // At 60 BPM (1 beat = 1 sec):
+    // Beats 0, 2 -> intro (before 6s) => hums UW ('oo')
+    // Beats 6, 7, 8, 9, 10 -> line 1 (with 1 extra accompaniment note at beat 10)
+    // Beats 12, 13 -> line 2 re-syncs cleanly at 12s!
+    const testSong = {
+      id: 'midi-lrc-test',
+      title: 'LRC Test',
+      subtitle: '1V · 60 BPM',
+      bpm: 60,
+      reverbMix: 0.3,
+      lyrics: lrcLyrics,
+      tracks: [
+        {
+          config: {
+            id: 'lead',
+            name: 'Lead',
+            role: 'LEAD',
+            tractLengthScale: 1.0,
+            pan: 0,
+            color: '#ff2e93',
+            baseTenseness: 0.65,
+            gain: 1.0,
+            muted: false,
+            solo: false,
+          },
+          notes: [
+            { startBeat: 0, durationBeats: 1, midiNote: 60 },
+            { startBeat: 2, durationBeats: 1, midiNote: 62 },
+            { startBeat: 6, durationBeats: 0.8, midiNote: 64 },
+            { startBeat: 7, durationBeats: 0.8, midiNote: 65 },
+            { startBeat: 8, durationBeats: 0.8, midiNote: 67 },
+            { startBeat: 9, durationBeats: 0.8, midiNote: 67 },
+            { startBeat: 10, durationBeats: 0.8, midiNote: 65 },
+            { startBeat: 12, durationBeats: 0.8, midiNote: 64 },
+            { startBeat: 13, durationBeats: 0.8, midiNote: 62 },
+            { startBeat: 18, durationBeats: 1.0, midiNote: 60 },
+          ],
+        },
+      ],
+    };
+
+    const score = compileChoirScore(testSong, 60, lrcLyrics, 48000, 'en');
+    const vowelSpans = score.tracks[0].spans.filter(
+      (s) => !s.isOnset && !s.isCoda && s.phoneme !== 'SIL',
+    );
+    // Intro notes hum UW
+    expect(vowelSpans[0].phoneme).toBe('UW');
+    expect(vowelSpans[1].phoneme).toBe('UW');
+    // Line 1 words appear starting at 6s
+    expect(score.lyricEvents[0].word).toBe('Sing');
+    expect(score.lyricEvents[0].startSample).toBe(6 * 48000);
+    // Line 2 re-syncs at 12s even though Line 1 had an extra accompaniment note at 10s
+    const downEvent = score.lyricEvents.find((e) => e.word === 'Down');
+    expect(downEvent).toBeDefined();
+    expect(downEvent!.startSample).toBe(12 * 48000);
+    expect(downEvent!.phraseIndex).toBe(1);
+    // Outro note at 18s hums UW and is excluded from lyricEvents
+    expect(vowelSpans[vowelSpans.length - 1].phoneme).toBe('UW');
+    expect(score.lyricEvents[score.lyricEvents.length - 1].word).toBe('the');
+  });
+
+  it('harmonizes multi-track Band MIDI with Bass + polyphonic Guitar + named Melody into 4 aligned SATB voices', () => {
+    const midi = new Midi();
+    midi.header.setTempo(100);
+    const ppq = midi.header.ppq;
+
+    // Bass track: D2, B1, A1, G1 spanning beats 8..20 (each lasting 3 beats, repeated so >= 8 notes)
+    const bassTrack = midi.addTrack();
+    bassTrack.name = 'Bass';
+    bassTrack.channel = 2;
+    const roots = [38, 35, 33, 31];
+    for (let bar = 0; bar < 4; bar++) {
+      for (let rep = 0; rep < 2; rep++) {
+        bassTrack.addNote({
+          midi: roots[bar],
+          ticks: Math.round((8 + bar * 3 + rep * 1.5) * ppq),
+          durationTicks: Math.round(1.4 * ppq),
+          velocity: 0.85,
+        });
+      }
+    }
+
+    // Polyphonic Guitar track (polyCount >= 6): D, Bm, A, G triads starting at beat 8
+    const guitarTrack = midi.addTrack();
+    guitarTrack.name = 'Acoustic Guitar';
+    guitarTrack.channel = 4;
+    const chords = [
+      [50, 54, 57],
+      [47, 50, 54],
+      [45, 49, 52],
+      [43, 47, 50],
+    ];
+    for (let bar = 0; bar < 4; bar++) {
+      for (const pitch of chords[bar]) {
+        guitarTrack.addNote({
+          midi: pitch,
+          ticks: Math.round((8 + bar * 3) * ppq),
+          durationTicks: Math.round(2.8 * ppq),
+          velocity: 0.7,
+        });
+      }
+    }
+
+    // Named Melody track (12 notes starting at beat 8 -> triggers leading silence trim)
+    const melodyTrack = midi.addTrack();
+    melodyTrack.name = 'Melody';
+    melodyTrack.channel = 7;
+    const melodyPitches = [66, 66, 69, 62, 62, 66, 64, 69, 64, 62, 67, 71];
+    for (let i = 0; i < melodyPitches.length; i++) {
+      melodyTrack.addNote({
+        midi: melodyPitches[i],
+        ticks: Math.round((8 + i) * ppq),
+        durationTicks: Math.round(0.9 * ppq),
+        velocity: 0.9,
+      });
+    }
+
+    const raw = midi.toArray();
+    const buf = new ArrayBuffer(raw.byteLength);
+    new Uint8Array(buf).set(raw);
+    const song = importMidiToChoirSong(buf, 'Band_Arrangement_Test.mid', 'Sing bright high sky');
+
+    expect(song.subtitle).toContain('Harmonized Choir');
+    expect(song.tracks).toHaveLength(4);
+    expect(song.tracks.map((t) => t.config.name)).toEqual(['Bass', 'Baritone', 'Tenor', 'Lead']);
+
+    // Leading 8 beats of silence trimmed to beat 0 and all 4 voices share identical homophonic timing
+    const leadNotes = song.tracks[3].notes;
+    expect(leadNotes).toHaveLength(12);
+    expect(leadNotes[0].startBeat).toBe(0);
+
+    for (let i = 0; i < leadNotes.length; i++) {
+      const bass = song.tracks[0].notes[i];
+      const bari = song.tracks[1].notes[i];
+      const tenor = song.tracks[2].notes[i];
+      const lead = leadNotes[i];
+      expect(bass.startBeat).toBeCloseTo(lead.startBeat, 5);
+      expect(bari.startBeat).toBeCloseTo(lead.startBeat, 5);
+      expect(tenor.startBeat).toBeCloseTo(lead.startBeat, 5);
+      expect(bass.durationBeats).toBeCloseTo(lead.durationBeats, 5);
+      expect(bass.midiNote).toBeGreaterThanOrEqual(31);
+      expect(bass.midiNote).toBeLessThanOrEqual(43);
+      expect(bass.midiNote).toBeLessThanOrEqual(bari.midiNote);
+      expect(bari.midiNote).toBeLessThanOrEqual(tenor.midiNote);
+      expect(tenor.midiNote).toBeLessThanOrEqual(lead.midiNote);
+    }
+
+    // Bass pitch classes match D, B, A, G root progression per 3-note group
+    expect(song.tracks[0].notes[0].midiNote % 12).toBe(2); // D
+    expect(song.tracks[0].notes[3].midiNote % 12).toBe(11); // B
+    expect(song.tracks[0].notes[6].midiNote % 12).toBe(9); // A
+    expect(song.tracks[0].notes[9].midiNote % 12).toBe(7); // G
+  });
+
+  it('linearly time-warps LRC timestamps to absorb intro trim and tempo drift on full-length songs', () => {
+    // 5-line LRC starting at +6s with 3% slower spacing (6.18s per line vs 6.00s per line in MIDI)
+    const warpedLrc = `[00:06.00] Bright morn-ing shines
+[00:12.18] Clear riv-ers flow
+[00:18.36] Green val-leys gleam
+[00:24.54] Warm breez-es blow
+[00:30.72] Home waits for all`;
+
+    const notes = [];
+    for (let sec = 0; sec < 30; sec++) {
+      notes.push({ startBeat: sec, durationBeats: 0.9, midiNote: 64 + (sec % 4) });
+    }
+
+    const song = {
+      id: 'midi-warp-test',
+      title: 'Time Warp Test',
+      subtitle: '1V · 60 BPM',
+      bpm: 60,
+      reverbMix: 0.3,
+      lyrics: warpedLrc,
+      tracks: [
+        {
+          config: {
+            id: 'lead',
+            name: 'Lead',
+            role: 'LEAD',
+            tractLengthScale: 0.94,
+            pan: 0,
+            color: '#ff2e93',
+            baseTenseness: 0.65,
+            gain: 1.0,
+            muted: false,
+            solo: false,
+          },
+          notes,
+        },
+      ],
+    };
+
+    const score = compileChoirScore(song, 60, warpedLrc, 48000, 'en');
+    // Line 1 anchors onto Lead start (0s) instead of waiting until 6s
+    expect(score.lyricEvents[0].word).toBe('Bright');
+    expect(score.lyricEvents[0].startSample).toBe(0);
+
+    // Line 5 ([00:30.72]) warps from >30s back to ~24s in the 30s MIDI!
+    const homeEvent = score.lyricEvents.find((e) => e.word === 'Home');
+    expect(homeEvent).toBeDefined();
+    expect(homeEvent!.startSample / 48000).toBeCloseTo(24.0, 0);
+  });
+
+  it('resolves added English diction entries, contractions, and standalone _ melisma hold tokens', () => {
+    expect(wordToPhonemes('virginia', 'en').phonemes).toEqual(['V', 'ER', 'JH', 'IH', 'N', 'Y', 'AH']);
+    expect(wordToPhonemes('older', 'en').phonemes).toEqual(['OW', 'L', 'D', 'ER']);
+    expect(wordToPhonemes('younger', 'en').phonemes).toEqual(['Y', 'AH', 'NG', 'G', 'ER']);
+    expect(wordToPhonemes('stranger', 'en').phonemes).toEqual(['S', 'T', 'R', 'EY', 'N', 'JH', 'ER']);
+    expect(wordToPhonemes("should've", 'en').phonemes).toEqual(['SH', 'UH', 'D', 'V']);
+    expect(syllabifyWord('vir-gin-ia', 0, 0, 'en')).toHaveLength(3);
+    expect(syllabifyWord("should've", 0, 0, 'en')).toHaveLength(1);
+
+    const parsed = parseLyricsToSyllables('Moun-tains _ glow', 'en');
+    expect(parsed.phrases).toEqual([['Mountains', 'glow']]);
+    expect(parsed.syllables).toHaveLength(4);
+    expect(parsed.syllables[1].coda).toEqual([]);
+    expect(parsed.syllables[2].isMelismaHold).toBe(true);
+    expect(parsed.syllables[2].onset).toEqual([]);
+    expect(parsed.syllables[2].coda).toEqual(['N', 'Z']);
+
+    const melismaSong = {
+      id: 'melisma-hold-test',
+      title: 'Melisma Hold Test',
+      subtitle: '1V · 60 BPM',
+      bpm: 60,
+      reverbMix: 0.25,
+      lyrics: 'Moun-tains _ glow',
+      tracks: [
+        {
+          config: {
+            id: 'lead',
+            name: 'Lead',
+            role: 'LEAD',
+            tractLengthScale: 1.0,
+            pan: 0,
+            color: '#ff2e93',
+            baseTenseness: 0.65,
+            gain: 1.0,
+            muted: false,
+            solo: false,
+          },
+          notes: [
+            { startBeat: 0, durationBeats: 1.0, midiNote: 64 },
+            { startBeat: 1, durationBeats: 1.0, midiNote: 66 },
+            { startBeat: 2, durationBeats: 1.0, midiNote: 64 },
+            { startBeat: 3, durationBeats: 1.0, midiNote: 62 },
+          ],
+        },
+      ],
+    };
+
+    const score = compileChoirScore(melismaSong, 60, 'Moun-tains _ glow', 48000, 'en');
+    expect(score.lyricEvents.map((e) => e.word)).toEqual(['Mountains', 'glow']);
+    expect(score.lyricEvents[0].startSample).toBe(0);
+    expect(score.lyricEvents[0].endSample).toBe(3 * 48000);
+
+    // Held note at beat 2..3 (96000..144000) sustains vowel across boundary without re-articulating an onset, then closes N/Z coda
+    const atBeat2 = score.tracks[0].spans.find(
+      (s) => s.startSample <= 2 * 48000 && s.endSample > 2 * 48000,
+    );
+    expect(atBeat2).toBeDefined();
+    expect(atBeat2!.isOnset).toBe(false);
+    expect(score.tracks[0].spans.some((s) => s.isOnset && s.syllable === '_')).toBe(false);
+    const beat2Spans = score.tracks[0].spans.filter(
+      (s) => s.startSample >= 2 * 48000 && s.endSample <= 3 * 48000 + 2000,
+    );
+    expect(beat2Spans.some((s) => s.isCoda && s.phoneme === 'Z')).toBe(true);
+  });
+
+  it('hyphenateWord inserts readable hyphens idempotently without altering syllable counts', () => {
+    expect(hyphenateWord('Virginia', 'en')).toBe('Vir-gin-ia');
+    expect(hyphenateWord('almost', 'en')).toBe('al-most');
+    expect(hyphenateWord('mountains,', 'en')).toBe('moun-tains,');
+    expect(hyphenateWord('radio', 'en')).toBe('ra-di-o');
+
+    for (const [word, lang] of [
+      ['blowing', 'en'],
+      ['yesterday', 'en'],
+      ["miner's", 'en'],
+      ['Virginia', 'en'],
+      ['stjernelys', 'no'],
+      ['kjærlighet', 'no'],
+    ] as const) {
+      const hyphenated = hyphenateWord(word, lang);
+      expect(syllabifyWord(hyphenated, 0, 0, lang).length).toBe(
+        syllabifyWord(word, 0, 0, lang).length,
+      );
+      expect(hyphenateWord(hyphenated, lang)).toBe(hyphenated);
+    }
+  });
+
+  it('autoFormatLyricsForSong cleans metadata, contracts extra syllables, adds _ melismas, and reports mismatches idempotently', () => {
+    const rawLrc = `[ti:Synth Choir]
+[ar:Ensemble]
+[00:00.00] Bright mountains shine today
+[00:06.00] Clear rivers flow far
+[00:12.00] That I should have waited long
+[00:18.00] Dark valleys bloom bright`;
+
+    const leadNotes = [
+      // Line 1 (0..5s): 6 notes
+      { startBeat: 0.0, durationBeats: 0.8, midiNote: 64 },
+      { startBeat: 1.0, durationBeats: 0.8, midiNote: 66 },
+      { startBeat: 2.0, durationBeats: 0.8, midiNote: 64 },
+      { startBeat: 3.0, durationBeats: 0.8, midiNote: 62 },
+      { startBeat: 4.0, durationBeats: 0.8, midiNote: 64 },
+      { startBeat: 5.0, durationBeats: 0.8, midiNote: 66 },
+      // Line 2 (6..11s): 6 notes, note 2 long + note 3 short pickup (<0.20 beat)
+      { startBeat: 6.0, durationBeats: 0.8, midiNote: 64 },
+      { startBeat: 7.0, durationBeats: 0.8, midiNote: 66 },
+      { startBeat: 8.0, durationBeats: 0.9, midiNote: 64 },
+      { startBeat: 9.0, durationBeats: 0.14, midiNote: 59 },
+      { startBeat: 9.5, durationBeats: 0.8, midiNote: 59 },
+      { startBeat: 10.5, durationBeats: 1.2, midiNote: 62 },
+      // Line 3 (12..17s): 6 notes for "That I should've wait-ed long"
+      { startBeat: 12.0, durationBeats: 0.8, midiNote: 62 },
+      { startBeat: 13.0, durationBeats: 0.8, midiNote: 64 },
+      { startBeat: 14.0, durationBeats: 0.8, midiNote: 66 },
+      { startBeat: 15.0, durationBeats: 0.8, midiNote: 64 },
+      { startBeat: 16.0, durationBeats: 0.8, midiNote: 62 },
+      { startBeat: 17.0, durationBeats: 0.8, midiNote: 64 },
+      // Line 4 (18..24s): only 4 notes (note 21 lasts 3 beats so leadEndSec = 24s matches LRC spacing) for 5 syllables -> intentional mismatch
+      { startBeat: 18.0, durationBeats: 0.8, midiNote: 62 },
+      { startBeat: 19.0, durationBeats: 0.8, midiNote: 64 },
+      { startBeat: 20.0, durationBeats: 0.8, midiNote: 62 },
+      { startBeat: 21.0, durationBeats: 3.0, midiNote: 60 },
+    ];
+
+    const song = {
+      id: 'autofit-test',
+      title: 'Autofit Test',
+      subtitle: '1V · 60 BPM',
+      bpm: 60,
+      reverbMix: 0.3,
+      lyrics: rawLrc,
+      tracks: [
+        {
+          config: {
+            id: 'lead',
+            name: 'Lead',
+            role: 'LEAD',
+            tractLengthScale: 1.0,
+            pan: 0,
+            color: '#ff2e93',
+            baseTenseness: 0.65,
+            gain: 1.0,
+            muted: false,
+            solo: false,
+          },
+          notes: leadNotes,
+        },
+      ],
+    };
+
+    const res = autoFormatLyricsForSong(rawLrc, song, 60, 'en');
+    expect(res.changed).toBe(true);
+    expect(res.formatted).not.toContain('[ti:');
+    expect(res.formatted).toContain('Bright moun-tains shine to-day');
+    expect(res.formatted).toContain('Clear ri-vers _ flow far');
+    expect(res.formatted).toContain("That I should've wai-ted long");
+
+    expect(res.report.isTimedLrc).toBe(true);
+    expect(res.report.totalLines).toBe(4);
+    expect(res.report.matchedLines).toBe(3);
+    expect(res.report.mismatches).toEqual([{ lineNumber: 4, syllables: 5, notes: 4 }]);
+
+    // Idempotent on second pass
+    const second = autoFormatLyricsForSong(res.formatted, song, 60, 'en');
+    expect(second.changed).toBe(false);
+    expect(second.formatted).toBe(res.formatted);
   });
 });

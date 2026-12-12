@@ -7,6 +7,7 @@ import {
   Clock,
   FileAudio,
   Music2,
+  Trash2,
 } from 'lucide-react';
 import { LanguageCode } from '../dsp/types';
 import { ChoirSong } from '../sequencer/ChoirScheduler';
@@ -18,6 +19,7 @@ interface SongSelectorProps {
   isPlaying: boolean;
   onSelectSong: (songId: string) => void;
   onTriggerImportMidi: () => void;
+  onDeleteImportedSong?: (songId: string) => void;
 }
 
 export function computeSongDurationSeconds(song: ChoirSong): number {
@@ -62,6 +64,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
   isPlaying,
   onSelectSong,
   onTriggerImportMidi,
+  onDeleteImportedSong,
 }) => {
   const [open, setOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
@@ -202,7 +205,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
     >
       <div
         className={`w-full sm:w-auto flex items-stretch studio-inset rounded-lg transition ${
-          open ? 'border-white/30' : 'hover:border-white/25'
+          open ? 'border-[#5b9bd5]/45' : 'hover:border-white/25'
         }`}
       >
         <button
@@ -220,12 +223,12 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
             {isActiveMidi ? (
               <FileAudio className="w-3.5 h-3.5 text-[#d4a359]" />
             ) : (
-              <Music2 className="w-3.5 h-3.5 text-[#cbd5e1]" />
+              <Music2 className="w-3.5 h-3.5 text-[#8ec0ea]" />
             )}
             {isPlaying && (
               <span
                 aria-hidden="true"
-                className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#e2e8f0] animate-pulse"
+                className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#6ea8d9] animate-pulse"
               />
             )}
           </span>
@@ -243,7 +246,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
 
           <ChevronDown
             className={`w-3.5 h-3.5 text-[#7f8fa8] shrink-0 transition-transform duration-150 ${
-              open ? 'rotate-180 text-[#eef5ff]' : ''
+              open ? 'rotate-180 text-[#8ec0ea]' : ''
             }`}
           />
         </button>
@@ -256,7 +259,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
             onClick={() => handleStepSong(-1)}
             title="Previous song"
             aria-label="Previous song"
-            className="p-2.5 sm:p-1.5 rounded-md text-[#8fa1bc] hover:text-[#eef5ff] hover:bg-white/[0.05] disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
+            className="p-2.5 sm:p-1.5 rounded-md text-[#8fa1bc] hover:text-[#8ec0ea] hover:bg-white/[0.05] disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
@@ -267,7 +270,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
             onClick={() => handleStepSong(1)}
             title="Next song"
             aria-label="Next song"
-            className="p-2.5 sm:p-1.5 rounded-md text-[#8fa1bc] hover:text-[#eef5ff] hover:bg-white/[0.05] disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
+            className="p-2.5 sm:p-1.5 rounded-md text-[#8fa1bc] hover:text-[#8ec0ea] hover:bg-white/[0.05] disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
           >
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
@@ -276,7 +279,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
 
       {open && (
         <div
-          className="absolute left-0 right-0 sm:right-auto top-full mt-2 z-40 sm:w-[420px] studio-surface song-menu-popover rounded-xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.78)] backdrop-blur-md overflow-hidden"
+          className="absolute left-0 right-0 sm:right-auto top-full mt-2 z-40 sm:w-[420px] studio-surface song-menu-popover rounded-xl border border-[#5b9bd5]/30 shadow-[0_20px_50px_rgba(0,0,0,0.78)] backdrop-blur-md overflow-hidden"
         >
           {/* Header strip */}
           <div className="flex items-center justify-between px-3.5 py-2 border-b border-white/10 bg-[#05070a]/65">
@@ -284,11 +287,17 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
               <span className="font-mono text-[10px] tracking-wider uppercase text-[#7f8fa8]">
                 CHOIR ARRANGEMENTS
               </span>
-              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-[#cbd5e1] border border-white/15">
+              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#5b9bd5]/14 text-[#9ac7ee] border border-[#5b9bd5]/30">
                 {songs.length} SONGS
               </span>
             </div>
-            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border bg-white/[0.07] text-[#cbd5e1] border-white/15">
+            <span
+              className={`font-mono text-[10px] px-1.5 py-0.5 rounded border ${
+                language === 'no'
+                  ? 'bg-[#5ea88a]/15 text-[#88cfb2] border-[#5ea88a]/35'
+                  : 'bg-[#5b9bd5]/14 text-[#9ac7ee] border-[#5b9bd5]/30'
+              }`}
+            >
               {language.toUpperCase()}
             </span>
           </div>
@@ -308,113 +317,132 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
               const preview = getLyricPreview(song, language);
 
               return (
-                <button
+                <div
                   key={song.id}
-                  ref={(el) => {
-                    optionRefs.current[idx] = el;
-                  }}
-                  type="button"
-                  role="option"
-                  aria-selected={isActive}
-                  onMouseEnter={() => setHighlightedIndex(idx)}
-                  onClick={() => commitSelection(song.id)}
-                  className={`w-full text-left rounded-lg px-3 py-2.5 border transition cursor-pointer flex flex-col gap-1 ${
+                  className={`w-full rounded-lg border transition flex items-stretch ${
                     isActive
-                      ? 'bg-white/[0.10] border-white/25'
+                      ? 'bg-[#5b9bd5]/12 border-[#5b9bd5]/40'
                       : isHighlighted
                         ? 'bg-white/[0.06] border-white/20'
                         : 'bg-[#0b1018]/60 border-white/[0.06] hover:bg-white/[0.04] hover:border-white/15'
                   }`}
                 >
-                  {/* Top row: status + title + BPM/duration */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-5 h-5 rounded flex items-center justify-center shrink-0">
-                        {isActive && isPlaying ? (
-                          <span
-                            aria-hidden="true"
-                            className="inline-flex items-end gap-[2px] h-3"
-                          >
+                  <button
+                    ref={(el) => {
+                      optionRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    role="option"
+                    aria-selected={isActive}
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                    onClick={() => commitSelection(song.id)}
+                    className="flex-1 min-w-0 text-left px-3 py-2.5 cursor-pointer flex flex-col gap-1 focus:outline-none"
+                  >
+                    {/* Top row: status + title + BPM/duration */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-5 h-5 rounded flex items-center justify-center shrink-0">
+                          {isActive && isPlaying ? (
                             <span
-                              className="w-[2.5px] h-full rounded-full bg-[#e2e8f0] song-eq-bar"
-                              style={{ animationDelay: '0ms' }}
-                            />
-                            <span
-                              className="w-[2.5px] h-full rounded-full bg-[#e2e8f0] song-eq-bar"
-                              style={{ animationDelay: '180ms' }}
-                            />
-                            <span
-                              className="w-[2.5px] h-full rounded-full bg-[#e2e8f0] song-eq-bar"
-                              style={{ animationDelay: '340ms' }}
-                            />
-                          </span>
-                        ) : isActive ? (
-                          <Check className="w-3.5 h-3.5 text-[#eef5ff]" />
-                        ) : (
-                          <span className="font-mono text-[10px] text-[#5e708b]">
-                            {String(idx + 1).padStart(2, '0')}
+                              aria-hidden="true"
+                              className="inline-flex items-end gap-[2px] h-3"
+                            >
+                              <span
+                                className="w-[2.5px] h-full rounded-full bg-[#6ea8d9] song-eq-bar"
+                                style={{ animationDelay: '0ms' }}
+                              />
+                              <span
+                                className="w-[2.5px] h-full rounded-full bg-[#6ea8d9] song-eq-bar"
+                                style={{ animationDelay: '180ms' }}
+                              />
+                              <span
+                                className="w-[2.5px] h-full rounded-full bg-[#6ea8d9] song-eq-bar"
+                                style={{ animationDelay: '340ms' }}
+                              />
+                            </span>
+                          ) : isActive ? (
+                            <Check className="w-3.5 h-3.5 text-[#8ec0ea]" />
+                          ) : (
+                            <span className="font-mono text-[10px] text-[#5e708b]">
+                              {String(idx + 1).padStart(2, '0')}
+                            </span>
+                          )}
+                        </span>
+
+                        <span
+                          className={`text-xs sm:text-sm font-semibold truncate ${
+                            isActive ? 'text-[#eef5ff]' : 'text-[#d6e4f7]'
+                          }`}
+                        >
+                          {song.title}
+                        </span>
+
+                        {isMidi && (
+                          <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#c9964c]/18 text-[#e4bf82] border border-[#c9964c]/35 shrink-0">
+                            MIDI
                           </span>
                         )}
-                      </span>
+                      </div>
 
-                      <span
-                        className={`text-xs sm:text-sm font-semibold truncate ${
-                          isActive ? 'text-[#eef5ff]' : 'text-[#d6e4f7]'
-                        }`}
-                      >
-                        {song.title}
-                      </span>
-
-                      {isMidi && (
-                        <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-amber-300/12 text-amber-200 border border-amber-300/25 shrink-0">
-                          MIDI
+                      <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] text-[#8fa1bc]">
+                        <span className="px-1.5 py-0.5 rounded bg-[#05070a]/70 border border-white/10 text-[#b7c7de]">
+                          {song.bpm} BPM
                         </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0 font-mono text-[10px] text-[#8fa1bc]">
-                      <span className="px-1.5 py-0.5 rounded bg-[#05070a]/70 border border-white/10 text-[#b7c7de]">
-                        {song.bpm} BPM
-                      </span>
-                      <span className="inline-flex items-center gap-1 tabular-nums">
-                        <Clock className="w-3 h-3 text-[#6d7f9b]" />
-                        {duration}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Second row: subtitle */}
-                  <div className="pl-7 text-[11px] text-[#9fb1ca] truncate">
-                    {song.subtitle}
-                  </div>
-
-                  {/* Third row: lyric preview + voice dots & language badge */}
-                  <div className="pl-7 flex items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[11px] italic text-[#6f829e] truncate">
-                      {preview ? `“${preview}”` : ''}
-                    </span>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="inline-flex items-center gap-0.5" aria-hidden="true">
-                        {song.tracks.map((tr, tIdx) => (
-                          <span
-                            key={`${song.id}-v-${tr.config.id}-${tIdx}`}
-                            className="w-1.5 h-1.5 rounded-full"
-                            style={{ backgroundColor: tr.config.color }}
-                          />
-                        ))}
-                      </span>
-                      <span className="font-mono text-[10px] text-[#7f8fa8]">
-                        {song.tracks.length}V
-                      </span>
-                      {song.norwegianLyrics && (
-                        <span className="font-mono text-[9px] px-1 py-0.5 rounded bg-white/[0.07] text-[#cbd5e1] border border-white/15">
-                          EN/NO
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                          <Clock className="w-3 h-3 text-[#6d7f9b]" />
+                          {duration}
                         </span>
-                      )}
+                      </div>
                     </div>
-                  </div>
-                </button>
+
+                    {/* Second row: subtitle */}
+                    <div className="pl-7 text-[11px] text-[#9fb1ca] truncate">
+                      {song.subtitle}
+                    </div>
+
+                    {/* Third row: lyric preview + voice dots & language badge */}
+                    <div className="pl-7 flex items-center justify-between gap-2 pt-0.5">
+                      <span className="text-[11px] italic text-[#6f829e] truncate">
+                        {preview ? `“${preview}”` : ''}
+                      </span>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                          {song.tracks.map((tr, tIdx) => (
+                            <span
+                              key={`${song.id}-v-${tr.config.id}-${tIdx}`}
+                              className="w-1.5 h-1.5 rounded-full"
+                              style={{ backgroundColor: tr.config.color }}
+                            />
+                          ))}
+                        </span>
+                        <span className="font-mono text-[10px] text-[#7f8fa8]">
+                          {song.tracks.length}V
+                        </span>
+                        {song.norwegianLyrics && (
+                          <span className="font-mono text-[9px] px-1 py-0.5 rounded bg-[#5ea88a]/15 text-[#88cfb2] border border-[#5ea88a]/30">
+                            EN/NO
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+
+                  {isMidi && onDeleteImportedSong && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${song.title}`}
+                      title={`Remove ${song.title}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteImportedSong(song.id);
+                      }}
+                      className="px-2.5 flex items-center justify-center border-l border-white/10 text-[#7f8fa8] hover:text-[#e6a0ae] hover:bg-[#c4687a]/12 rounded-r-lg transition cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -428,10 +456,10 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
                 setOpen(false);
                 onTriggerImportMidi();
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-[#d6e4f7] hover:text-[#eef5ff] bg-[#111824] hover:bg-[#182233] border border-white/10 hover:border-white/25 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-[#d6e4f7] hover:text-[#e4bf82] bg-[#111824] hover:bg-[#182233] border border-white/10 hover:border-[#c9964c]/40 transition cursor-pointer"
             >
-              <FileAudio className="w-3.5 h-3.5 text-[#94a3b8]" />
-              Import MIDI (.mid)...
+              <FileAudio className="w-3.5 h-3.5 text-[#d4a359]" />
+              Import MIDI (.mid / .kar)...
             </button>
 
             <span className="hidden sm:inline font-mono text-[10px] text-[#60718b]">

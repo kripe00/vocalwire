@@ -245,7 +245,7 @@ export class ChoirEngine {
     if (update.muted !== undefined) voice.config.muted = update.muted;
     if (update.solo !== undefined) voice.config.solo = update.solo;
     if (update.tractLengthScale !== undefined) {
-      voice.config.tractLengthScale = clamp(update.tractLengthScale, 0.74, 1.32);
+      voice.config.tractLengthScale = clamp(update.tractLengthScale, 0.74, 1.48);
     }
     if (update.pan !== undefined) voice.config.pan = clamp(update.pan, -1, 1);
     if (update.baseTenseness !== undefined) {
@@ -275,9 +275,10 @@ export class ChoirEngine {
 
   private updateVoiceEffectiveScale(index: number): void {
     const base = this.voices[index].config.tractLengthScale;
-    const unify = 1.0 - this.params.dictionClarity * 0.20;
+    const isBass = this.voices[index].config.role === 'BASS' || this.voices[index].config.role === 'SUB';
+    const unify = 1.0 - this.params.dictionClarity * (isBass ? 0.08 : 0.20);
     const spreadScale = 1.0 + (base - 1.0) * this.params.formantSpread * unify + this.params.genderShift;
-    this.voices[index].effectiveTractScale = clamp(spreadScale, 0.72, 1.35);
+    this.voices[index].effectiveTractScale = clamp(spreadScale, 0.72, 1.50);
   }
 
   private findSpanAt(spans: PhonemeSpan[], cursor: number, samplePos: number): PhonemeSpan | null {
@@ -414,8 +415,19 @@ export class ChoirEngine {
       this.sfY2R = this.sfY1R;
       this.sfY1R = yR;
 
-      const limL = Math.tanh(yL * master * 1.15);
-      const limR = Math.tanh(yR * master * 1.15);
+      const driveL = yL * master * 1.06;
+      const absL = driveL < 0 ? -driveL : driveL;
+      const limL =
+        absL <= 0.78
+          ? driveL
+          : (driveL < 0 ? -1 : 1) * (0.78 + 0.20 * Math.tanh((absL - 0.78) / 0.20));
+
+      const driveR = yR * master * 1.06;
+      const absR = driveR < 0 ? -driveR : driveR;
+      const limR =
+        absR <= 0.78
+          ? driveR
+          : (driveR < 0 ? -1 : 1) * (0.78 + 0.20 * Math.tanh((absR - 0.78) / 0.20));
 
       outL[n] = Number.isFinite(limL) ? limL : 0;
       outR[n] = Number.isFinite(limR) ? limR : 0;

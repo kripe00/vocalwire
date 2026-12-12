@@ -19,6 +19,41 @@ import { DEMO_SONGS } from './sequencer/demoSongs';
 import { importMidiToChoirSong } from './sequencer/midiImporter';
 import { StageViewMode } from './visualizer/HeadCanvasRenderer';
 
+const IMPORTED_SONGS_STORAGE_KEY = 'vocalwire:imported-songs:v1';
+
+function loadStoredImportedSongs(): ChoirSong[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(IMPORTED_SONGS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is ChoirSong =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof item.id === 'string' &&
+        item.id.startsWith('midi-') &&
+        typeof item.title === 'string' &&
+        typeof item.bpm === 'number' &&
+        typeof item.lyrics === 'string' &&
+        Array.isArray(item.tracks) &&
+        item.tracks.length > 0,
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredImportedSongs(songs: ChoirSong[]): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(IMPORTED_SONGS_STORAGE_KEY, JSON.stringify(songs));
+  } catch {
+    // Ignore storage quota / private-mode errors
+  }
+}
+
 export const App: React.FC = () => {
   const controllerRef = useRef<AudioEngineController | null>(null);
   if (!controllerRef.current) {
@@ -26,7 +61,7 @@ export const App: React.FC = () => {
   }
   const controller = controllerRef.current;
 
-  const [importedSongs, setImportedSongs] = useState<ChoirSong[]>([]);
+  const [importedSongs, setImportedSongs] = useState<ChoirSong[]>(() => loadStoredImportedSongs());
   const songs = useMemo(() => [...DEMO_SONGS, ...importedSongs], [importedSongs]);
   const [activeSongId, setActiveSongId] = useState<string>(
     DEMO_SONGS.find((s) => s.id === 'loch-lomond')?.id ?? DEMO_SONGS[0].id,
@@ -83,6 +118,7 @@ export const App: React.FC = () => {
     const prevSong = prevActiveSongRef.current;
     if (prevSong === activeSong) return;
     prevActiveSongRef.current = activeSong;
+    if (activeSong.id.startsWith('midi-')) return;
 
     if (prevSong.id === activeSong.id) {
       setBpm(activeSong.bpm);
@@ -104,12 +140,41 @@ export const App: React.FC = () => {
     }
   }, [activeSong, lyrics, language]);
 
+  // Persist user edits to lyrics, BPM, and language on imported MIDI songs
+  useEffect(() => {
+    if (!activeSongId.startsWith('midi-')) return;
+    setImportedSongs((prev) => {
+      let changed = false;
+      const next = prev.map((song) => {
+        if (song.id !== activeSongId) return song;
+        if (
+          song.lyrics === lyrics &&
+          song.bpm === bpm &&
+          (song.defaultLanguage ?? 'en') === language
+        ) {
+          return song;
+        }
+        changed = true;
+        return {
+          ...song,
+          lyrics,
+          bpm,
+          defaultLanguage: language,
+        };
+      });
+      if (!changed) return prev;
+      saveStoredImportedSongs(next);
+      return next;
+    });
+  }, [activeSongId, lyrics, bpm, language]);
+
   // Sync score into audio controller whenever arrangement, BPM, or lyrics change
   const prevSongIdRef = useRef<string>(activeSong.id);
   const prevSongObjRef = useRef<ChoirSong>(activeSong);
   useEffect(() => {
     const isSameSong =
-      prevSongIdRef.current === activeSong.id && prevSongObjRef.current === activeSong;
+      prevSongIdRef.current === activeSong.id &&
+      (activeSong.id.startsWith('midi-') || prevSongObjRef.current === activeSong);
     prevSongIdRef.current = activeSong.id;
     prevSongObjRef.current = activeSong;
     controller.loadScore(compiledScore, isSameSong);
@@ -218,20 +283,79 @@ export const App: React.FC = () => {
       try {
         setMidiError(null);
         const buf = await file.arrayBuffer();
-        const imported = importMidiToChoirSong(buf, file.name, lyrics);
+        const cleanTargetTitle = (
+          file.name.replace(/\.(mid|midi|kar)$/i, '').replace(/[_-]+/g, ' ').trim() ||
+          'Imported Choir MIDI'
+        ).toLowerCase();
+        const existing = importedSongs.find(
+          (s) => s.title.trim().toLowerCase() === cleanTargetTitle,
+        );
+        const fallbackLyrics = existing
+          ? activeSongId === existing.id
+            ? lyrics
+            : existing.lyrics
+          : lyrics;
+        const imported = importMidiToChoirSong(buf, file.name, fallbackLyrics);
+        const usedExtractedLyrics = imported.lyrics !== fallbackLyrics;
+        const nextLang: LanguageCode = usedExtractedLyrics
+          ? 'en'
+          : existing?.defaultLanguage ?? language;
+        const storedSong: ChoirSong = {
+          ...imported,
+          id: existing ? existing.id : imported.id,
+          defaultLanguage: nextLang,
+        };
+
         controller.stop();
-        setImportedSongs((prev) => [...prev.filter((s) => !s.id.startsWith('midi-')), imported]);
-        setActiveSongId(imported.id);
-        setBpm(imported.bpm);
-        setReverbMix(imported.reverbMix);
-        setVoiceConfigs(imported.tracks.map((t) => ({ ...t.config })));
+        setImportedSongs((prev) => {
+          const matchIdx = prev.findIndex(
+            (s) => s.title.trim().toLowerCase() === cleanTargetTitle,
+          );
+          const next =
+            matchIdx >= 0
+              ? prev.map((s, idx) => (idx === matchIdx ? storedSong : s))
+              : [...prev, storedSong];
+          saveStoredImportedSongs(next);
+          return next;
+        });
+        setActiveSongId(storedSong.id);
+        setBpm(storedSong.bpm);
+        setLanguage(nextLang);
+        setLyrics(storedSong.lyrics);
+        setReverbMix(storedSong.reverbMix);
+        setVoiceConfigs(storedSong.tracks.map((t) => ({ ...t.config })));
         setIsPlaying(false);
         setSamplePosition(0);
       } catch (err) {
         setMidiError(err instanceof Error ? err.message : 'Failed to parse MIDI file.');
       }
     },
-    [controller, lyrics],
+    [activeSongId, controller, importedSongs, lyrics, language],
+  );
+
+  const handleDeleteImportedSong = useCallback(
+    (songId: string) => {
+      setImportedSongs((prev) => {
+        const next = prev.filter((s) => s.id !== songId);
+        saveStoredImportedSongs(next);
+        return next;
+      });
+      if (songId === activeSongId) {
+        const fallback = DEMO_SONGS.find((s) => s.id === 'loch-lomond') ?? DEMO_SONGS[0];
+        const nextLang: LanguageCode = fallback.defaultLanguage ?? 'en';
+        controller.stop();
+        setMidiError(null);
+        setActiveSongId(fallback.id);
+        setBpm(fallback.bpm);
+        setLanguage(nextLang);
+        setLyrics(nextLang === 'no' && fallback.norwegianLyrics ? fallback.norwegianLyrics : fallback.lyrics);
+        setReverbMix(fallback.reverbMix);
+        setVoiceConfigs(fallback.tracks.map((t) => ({ ...t.config })));
+        setIsPlaying(false);
+        setSamplePosition(0);
+      }
+    },
+    [activeSongId, controller],
   );
 
   const handleTogglePlay = useCallback(() => {
@@ -462,6 +586,7 @@ export const App: React.FC = () => {
           isPlaying={isPlaying}
           onSelectSong={handleSelectSong}
           onImportMidi={handleImportMidi}
+          onDeleteImportedSong={handleDeleteImportedSong}
           onStartExport={handleStartExport}
           isExporting={isExporting}
           audioMode={audioMode}
@@ -520,7 +645,7 @@ export const App: React.FC = () => {
               onClick={() => setMobileTab('lyrics')}
               className={`py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 mobileTab === 'lyrics'
-                  ? 'bg-white/14 text-[#f8fafc] border border-white/25'
+                  ? 'bg-[#5b9bd5]/18 text-[#9ac7ee] border border-[#5b9bd5]/40'
                   : 'text-[#8fa1bc] hover:text-[#eef5ff] border border-transparent'
               }`}
             >
@@ -534,7 +659,7 @@ export const App: React.FC = () => {
               onClick={() => setMobileTab('voices')}
               className={`py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 mobileTab === 'voices'
-                  ? 'bg-white/14 text-[#f8fafc] border border-white/25'
+                  ? 'bg-[#5b9bd5]/18 text-[#9ac7ee] border border-[#5b9bd5]/40'
                   : 'text-[#8fa1bc] hover:text-[#eef5ff] border border-transparent'
               }`}
             >
@@ -545,6 +670,8 @@ export const App: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
             <div className={`lg:col-span-5 ${mobileTab === 'lyrics' ? 'block' : 'hidden sm:block'}`}>
               <LyricsPanel
+                song={activeSong}
+                bpm={bpm}
                 lyrics={lyrics}
                 language={language}
                 onChangeLanguage={handleChangeLanguage}

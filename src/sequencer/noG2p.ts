@@ -743,6 +743,46 @@ henne:HH EH N SCH
 sted:S T EE
 tidlig:T IY D LL IY
 lønn:LL OE N
+musha:M AA SH AA
+duma:D UU M AA
+doo:D UU
+da:D AA
+kerry:K AE RR IY
+farrell:F AA RR EH LL
+jenny:Y EH N IY
+greensleeves:G RR IY N S LL IY V S
+kaptein:K AA P T EI N
+pistolen:P IH S T OO LL SCH N
+sverd:S V AE RR
+ropte:RR OO P T SCH
+talte:T AA LL T SCH
+vandret:V AA N D RR SCH T
+sukket:S UU K SCH T
+lovte:LL AO V T SCH
+svike:S V IY K SCH
+stole:S T OO LL SCH
+svik:S V IY K
+rommet:RR AO M SCH
+blund:B LL UU N
+drømte:D RR OE M T SCH
+rart:RR AA RR T
+tømte:T OE M T SCH
+krutt:K RR UU T
+fylte:F YY LL T SCH
+gevær:G EE V AE RR
+sendte:S EH N T SCH
+bud:B UU
+natta:N AA T AA
+vondt:V OO N T
+sende:S EH N SCH
+stod:S T OO
+rede:RR EE D SCH
+bad:B AA
+våget:V OA G SCH T
+troskap:T RR OO S K AA P
+fat:F AA T
+lommen:LL AO M SCH N
+både:B OA D SCH
 `;
 
 let cachedNoDict: Map<string, PhonemeCode[]> | null = null;

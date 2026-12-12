@@ -173,7 +173,7 @@ export class FormantClarifier {
   private updateCoefficients(): void {
     const maxFreq = this.sampleRate * 0.42;
 
-    const f1 = clamp(this.currF1, 180, maxFreq);
+    const f1 = clamp(this.currF1, 145, maxFreq);
     const r1 = Math.exp(this.minusPiOverSr * clamp(this.currBw1, 35, 350));
     this.a1_1 = -2 * r1 * Math.cos(this.twoPiOverSr * f1);
     this.a2_1 = r1 * r1;
@@ -227,10 +227,11 @@ export class FormantClarifier {
       const src = base ?? NEUTRAL_FORMANTS;
       const end = hasPhoneme && diphthongBlend > 0 ? DIPHTHONG_END_FORMANTS[code] : undefined;
 
+      const clarityPull = effectiveTractScale > 1.04 ? 0.32 : 0.68;
       const unifiedScale = clamp(
-        1.0 + (effectiveTractScale - 1.0) * (1.0 - clamp(dictionClarity, 0, 1) * 0.68),
+        1.0 + (effectiveTractScale - 1.0) * (1.0 - clamp(dictionClarity, 0, 1) * clarityPull),
         0.78,
-        1.25,
+        1.42,
       );
       const invScale = 1.0 / unifiedScale;
 

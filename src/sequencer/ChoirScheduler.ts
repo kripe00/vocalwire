@@ -12,7 +12,20 @@ import {
   createDefaultTarget,
 } from '../dsp/types';
 import { PHONEME_TABLE, buildTargetForPhoneme } from './PhonemeTable';
-import { Syllable, parseLyricsToSyllables } from './g2p';
+import { Syllable, LrcTimedLine, parseLyricsToSyllables, parseTimedLrcLyrics } from './g2p';
+
+const PAD_SYLLABLE: Syllable = {
+  text: 'oo',
+  word: '',
+  onset: [],
+  nucleus: 'UW',
+  coda: [],
+  isWordStart: true,
+  isWordEnd: true,
+  phraseIndex: -1,
+  wordIndexInPhrase: -1,
+  source: 'dict',
+};
 
 const UNSTRESSED_WORDS = new Set([
   'the', 'a', 'an', 'of', 'in', 'to', 'for', 'and', 'or', 'at', 'by', 'on',
@@ -24,6 +37,7 @@ export interface NoteEvent {
   durationBeats: number;
   midiNote: number;
   melisma?: boolean;
+  velocity?: number;
 }
 
 export interface VoiceTrackDefinition {
@@ -283,6 +297,57 @@ function pushSpanSafe(spans: PhonemeSpan[], span: PhonemeSpan): void {
   spans.push(span);
 }
 
+export const LRC_LOOKAHEAD_SEC = 0.38;
+
+/**
+ * Linearly maps timed LRC line timestamps onto the Lead vocal track's active note span
+ * so intro silence trims and studio tempo drift do not desynchronize lyrics over full songs.
+ */
+export function alignLrcLinesToLeadNotes(
+  lines: LrcTimedLine[],
+  leadNotes: NoteEvent[],
+  bpm: number,
+): LrcTimedLine[] {
+  if (lines.length === 0 || leadNotes.length === 0) return lines;
+  const nonEmptyLines = lines.filter((l) => l.syllables.length > 0);
+  if (nonEmptyLines.length < 4) return lines;
+
+  const clampedBpm = clamp(bpm, 40, 220);
+  const secPerBeat = 60.0 / clampedBpm;
+
+  const sortedLead = [...leadNotes].sort((a, b) => a.startBeat - b.startBeat);
+  const leadFirstSec = sortedLead[0].startBeat * secPerBeat;
+  const lastLeadNote = sortedLead[sortedLead.length - 1];
+  const leadEndSec =
+    (lastLeadNote.startBeat + Math.max(0.1, lastLeadNote.durationBeats)) * secPerBeat;
+
+  const lrcFirst = nonEmptyLines[0].startSec;
+  const lrcLastStart = nonEmptyLines[nonEmptyLines.length - 1].startSec;
+  const lrcSpan = lrcLastStart - lrcFirst;
+
+  if (lrcSpan < 15.0 || leadEndSec <= leadFirstSec + 15.0) {
+    return lines;
+  }
+
+  const lineGaps: number[] = [];
+  for (let i = 1; i < nonEmptyLines.length; i++) {
+    const g = nonEmptyLines[i].startSec - nonEmptyLines[i - 1].startSec;
+    if (g > 0.5) lineGaps.push(g);
+  }
+  lineGaps.sort((a, b) => a - b);
+  const rawMedian =
+    lineGaps.length > 0 ? lineGaps[Math.floor(lineGaps.length / 2)] : 4.5;
+  const medianLineDur = clamp(rawMedian, 2.0, 10.0);
+  const lrcEstEnd = lrcLastStart + medianLineDur;
+  const rawScale = (leadEndSec - leadFirstSec) / Math.max(lrcEstEnd - lrcFirst, 1.0);
+  const scale = clamp(rawScale, 0.75, 1.35);
+
+  return lines.map((line) => ({
+    ...line,
+    startSec: Math.max(0, leadFirstSec + (line.startSec - lrcFirst) * scale),
+  }));
+}
+
 export function compileChoirScore(
   song: ChoirSong,
   bpmOverride?: number,
@@ -293,7 +358,10 @@ export function compileChoirScore(
   const bpm = clamp(bpmOverride ?? song.bpm, 40, 220);
   const samplesPerBeat = (60.0 / bpm) * sampleRate;
   const lyricsText = lyricsOverride !== undefined ? lyricsOverride : song.lyrics;
-  const { syllables, phrases } = parseLyricsToSyllables(lyricsText, language);
+  const timedLrc = parseTimedLrcLyrics(lyricsText, language);
+  const parsedPlain = timedLrc ? null : parseLyricsToSyllables(lyricsText, language);
+  const syllables = parsedPlain ? parsedPlain.syllables : [];
+  const phrases = timedLrc ? timedLrc.phrases : parsedPlain!.phrases;
 
   const restSilenceThresholdSamples = Math.round(0.18 * sampleRate);
 
@@ -301,6 +369,74 @@ export function compileChoirScore(
   const compiledTracks: CompiledVoiceTrack[] = [];
   const leadTrackIndex = Math.max(0, song.tracks.length - 1);
   const lyricEvents: LyricWordEvent[] = [];
+
+  // Linearly align timed LRC timestamps to the Lead track span to absorb intro trims and BPM drift
+  const effectiveLrcLines = timedLrc
+    ? alignLrcLinesToLeadNotes(timedLrc.lines, song.tracks[leadTrackIndex]?.notes ?? [], bpm)
+    : [];
+
+  // Build Lead-driven macro phrase curve so all choir voices swell & hush together by section
+  interface MacroPhraseSpan {
+    startBeat: number;
+    endBeat: number;
+    sectionLift: number;
+  }
+  const macroPhrases: MacroPhraseSpan[] = [];
+  const leadTrackNotes = [...(song.tracks[leadTrackIndex]?.notes ?? [])].sort(
+    (a, b) => a.startBeat - b.startBeat,
+  );
+  if (leadTrackNotes.length > 0) {
+    let leadMinMidi = Infinity;
+    let leadMaxMidi = -Infinity;
+    for (const n of leadTrackNotes) {
+      if (n.midiNote < leadMinMidi) leadMinMidi = n.midiNote;
+      if (n.midiNote > leadMaxMidi) leadMaxMidi = n.midiNote;
+    }
+    const leadMidiSpan = leadMaxMidi - leadMinMidi;
+    const macroGapBeats = 0.35 * (bpm / 60.0);
+
+    let groupStart = 0;
+    for (let i = 1; i <= leadTrackNotes.length; i++) {
+      const prev = leadTrackNotes[i - 1];
+      const gapBeats =
+        i < leadTrackNotes.length
+          ? leadTrackNotes[i].startBeat - (prev.startBeat + Math.max(0.1, prev.durationBeats))
+          : Infinity;
+      if (gapBeats > macroGapBeats || i === leadTrackNotes.length) {
+        let midiSum = 0;
+        for (let k = groupStart; k < i; k++) {
+          midiSum += leadTrackNotes[k].midiNote;
+        }
+        const avgMidi = midiSum / (i - groupStart);
+        const norm =
+          leadMidiSpan >= 3 ? clamp((avgMidi - leadMinMidi) / leadMidiSpan, 0, 1) : 0.5;
+        const sectionLift = 0.74 + 0.48 * norm;
+        macroPhrases.push({
+          startBeat: leadTrackNotes[groupStart].startBeat,
+          endBeat: prev.startBeat + Math.max(0.1, prev.durationBeats),
+          sectionLift,
+        });
+        groupStart = i;
+      }
+    }
+  }
+
+  const getSectionLiftAtBeat = (startBeat: number): number => {
+    if (macroPhrases.length === 0) return 1.0;
+    let bestLift = macroPhrases[0].sectionLift;
+    let bestDist = Infinity;
+    for (const mp of macroPhrases) {
+      if (startBeat >= mp.startBeat - 0.05 && startBeat <= mp.endBeat + 0.05) {
+        return mp.sectionLift;
+      }
+      const dist = startBeat < mp.startBeat ? mp.startBeat - startBeat : startBeat - mp.endBeat;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestLift = mp.sectionLift;
+      }
+    }
+    return bestLift;
+  };
 
   for (let tIdx = 0; tIdx < song.tracks.length; tIdx++) {
     const track = song.tracks[tIdx];
@@ -320,6 +456,7 @@ export function compileChoirScore(
         midiNote: note.midiNote,
         pitchHz,
         melisma: Boolean(note.melisma),
+        velocity: note.velocity,
       };
     });
 
@@ -334,15 +471,76 @@ export function compileChoirScore(
     }
 
     let syllCursor = -1;
+    let activeLrcLineIdx = -1;
+    let syllInLrcLine = -1;
     const noteMeta = noteBounds.map((nb, nIdx) => {
-      const isMelisma = nb.melisma && syllCursor >= 0;
-      if (!isMelisma) {
-        syllCursor++;
+      let isMelisma = nb.melisma && syllCursor >= 0;
+      let syll: Syllable;
+      let prevSyll: Syllable | null = null;
+
+      if (timedLrc) {
+        const noteSec = nb.start / sampleRate;
+        let lineIdx = -1;
+        for (let i = 0; i < effectiveLrcLines.length; i++) {
+          if (effectiveLrcLines[i].startSec <= noteSec + LRC_LOOKAHEAD_SEC) {
+            lineIdx = i;
+          } else {
+            break;
+          }
+        }
+
+        if (lineIdx < 0 || effectiveLrcLines[lineIdx].syllables.length === 0) {
+          if (lineIdx !== activeLrcLineIdx) {
+            activeLrcLineIdx = lineIdx;
+            syllInLrcLine = -1;
+          }
+          syll = PAD_SYLLABLE;
+          isMelisma = false;
+        } else {
+          const lineSylls = effectiveLrcLines[lineIdx].syllables;
+          if (lineIdx !== activeLrcLineIdx) {
+            activeLrcLineIdx = lineIdx;
+            syllInLrcLine = 0;
+            isMelisma = false;
+          } else if (!nb.melisma) {
+            syllInLrcLine++;
+          }
+
+          if (syllInLrcLine < lineSylls.length) {
+            syll = lineSylls[syllInLrcLine];
+            isMelisma = Boolean(syll.isMelismaHold) || (nb.melisma && syllInLrcLine > 0);
+            prevSyll = !isMelisma && syllInLrcLine > 0 ? lineSylls[syllInLrcLine - 1] : null;
+          } else {
+            syll = lineSylls[lineSylls.length - 1];
+            isMelisma = true;
+            prevSyll = null;
+          }
+        }
+      } else {
+        if (!isMelisma) {
+          syllCursor++;
+        }
+        syll = syllables[syllCursor % syllables.length];
+        if (syll.isMelismaHold) {
+          isMelisma = true;
+          prevSyll = null;
+        } else {
+          prevSyll =
+            !isMelisma && syllCursor > 0 ? syllables[(syllCursor - 1) % syllables.length] : null;
+        }
       }
-      const nextIsMelisma = nIdx + 1 < noteBounds.length && noteBounds[nIdx + 1].melisma;
-      const syll: Syllable = syllables[syllCursor % syllables.length];
-      const prevSyll: Syllable | null =
-        !isMelisma && syllCursor > 0 ? syllables[(syllCursor - 1) % syllables.length] : null;
+
+      const nextSyllIsHold = timedLrc
+        ? Boolean(
+            activeLrcLineIdx >= 0 &&
+              activeLrcLineIdx < effectiveLrcLines.length &&
+              syllInLrcLine + 1 >= 0 &&
+              syllInLrcLine + 1 < effectiveLrcLines[activeLrcLineIdx].syllables.length &&
+              effectiveLrcLines[activeLrcLineIdx].syllables[syllInLrcLine + 1].isMelismaHold,
+          )
+        : Boolean(syllables[(syllCursor + 1) % syllables.length]?.isMelismaHold);
+      const nextIsMelisma =
+        (nIdx + 1 < noteBounds.length && noteBounds[nIdx + 1].melisma) || nextSyllIsHold;
       const prevEnd = nIdx > 0 ? noteBounds[nIdx - 1].end : 0;
       const gapBefore = nb.start - prevEnd;
 
@@ -398,6 +596,33 @@ export function compileChoirScore(
       };
     });
 
+    const sortedMidis = noteBounds.map((nb) => nb.midiNote).sort((a, b) => a - b);
+    const medianMidi =
+      sortedMidis.length > 0 ? sortedMidis[Math.floor(sortedMidis.length / 2)] : 60;
+
+    // Assign phrase spans for expressive phrase arch dynamics
+    const phraseGroup = new Int32Array(noteBounds.length);
+    const phraseSplitThreshold = Math.round(0.35 * sampleRate);
+    let currentGroup = 0;
+    for (let i = 0; i < noteBounds.length; i++) {
+      if (i > 0) {
+        const gap = noteBounds[i].start - noteBounds[i - 1].end;
+        const phraseChanged = noteMeta[i].syll.phraseIndex !== noteMeta[i - 1].syll.phraseIndex;
+        if (gap > phraseSplitThreshold || phraseChanged) {
+          currentGroup++;
+        }
+      }
+      phraseGroup[i] = currentGroup;
+    }
+    const groupCounts = new Map<number, number>();
+    const groupPosIndex = new Int32Array(noteBounds.length);
+    for (let i = 0; i < noteBounds.length; i++) {
+      const g = phraseGroup[i];
+      const idxInGroup = groupCounts.get(g) ?? 0;
+      groupPosIndex[i] = idxInGroup;
+      groupCounts.set(g, idxInGroup + 1);
+    }
+
     for (let nIdx = 0; nIdx < noteBounds.length; nIdx++) {
       const nb = noteBounds[nIdx];
       const meta = noteMeta[nIdx];
@@ -421,8 +646,27 @@ export function compileChoirScore(
           syll.nucleus === 'IH' ||
           syll.nucleus === 'ER' ||
           syll.nucleus === 'IY');
-      const syllGain =
-        UNSTRESSED_WORDS.has(syll.word.toLowerCase()) || isWeakSuffix ? 0.85 : 1.04;
+      const groupLen = groupCounts.get(phraseGroup[nIdx]) ?? 1;
+      const phrasePos = groupLen > 1 ? groupPosIndex[nIdx] / (groupLen - 1) : 0.5;
+      const baseStress =
+        UNSTRESSED_WORDS.has(syll.word.toLowerCase()) || isWeakSuffix ? 0.60 : 1.08;
+      const phraseArch = 0.68 + 0.44 * Math.sin(Math.PI * clamp(phrasePos * 0.90 + 0.05, 0, 1));
+      const climaxLift = 1.0 + clamp((nb.midiNote - medianMidi) / 10, -0.20, 0.26);
+      const noteLenSamples = nb.end - nb.start;
+      const durationFactor =
+        noteLenSamples >= Math.round(0.70 * sampleRate)
+          ? 1.14
+          : noteLenSamples < Math.round(0.28 * sampleRate)
+            ? 0.92
+            : 1.0;
+      const sectionLift = getSectionLiftAtBeat(notes[nIdx].startBeat);
+      const velocityFactor =
+        nb.velocity !== undefined ? 0.60 + 0.65 * clamp(nb.velocity, 0.15, 1.0) : 1.0;
+      const syllGain = clamp(
+        baseStress * phraseArch * climaxLift * durationFactor * sectionLift * velocityFactor,
+        0.36,
+        1.56,
+      );
       const prevEnd = nIdx > 0 ? noteBounds[nIdx - 1].end : 0;
       const nextStart = nIdx + 1 < noteBounds.length ? noteBounds[nIdx + 1].start : nb.end + Math.round(0.4 * sampleRate);
       const nextOnsetStart = nIdx + 1 < noteBounds.length ? noteMeta[nIdx + 1].onsetStart : nb.end + Math.round(0.4 * sampleRate);
@@ -608,7 +852,7 @@ export function compileChoirScore(
         cursor = nb.end;
       }
 
-      if (tIdx === leadTrackIndex) {
+      if (tIdx === leadTrackIndex && syll.phraseIndex >= 0) {
         // Track word boundaries for Master Karaoke Lyric Bar
         if ((!isMelisma && syll.isWordStart) || lyricEvents.length === 0) {
           lyricEvents.push({

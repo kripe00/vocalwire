@@ -1145,7 +1145,303 @@ const SHENANDOAH_CHORDS: Array<[number, number, number, number, number, number, 
 ];
 
 /**
- * Demo 10: "Hvem kan seile foruten vind" (Vem kan segla förutan vind)
+ * Demo 10: "Whiskey in the Jar"
+ * 4-voice Irish traditional pub choir in D Major (4/4 time, 146.5 beats = 84.5s @ 104 BPM).
+ * Authentic traditional melody from Henrik Norbeck archive (hn-song-50 — The Dubliners / The High Kings).
+ * 3 Verses + 3 Choruses = 255 syllable-matched chord events.
+ */
+const WHISKEY_IN_THE_JAR_LYRICS = `As I was go-ing o-ver the far famed Ker-ry moun-tains
+I met with Cap-tain Far-rell and his mon-ey he was count-ing
+I first pro-duced my pis-tol and then pro-duced my ra-pier
+Say-ing stand and de-li-ver for I am your bold de-cei-ver
+Mush-a ring dum-a doo dum-a da
+Whack for my dad-dy o
+Whack for my dad-dy o
+There's whis-key in the jar
+
+I count-ed out his mon-ey it made a pret-ty pen-ny
+I put it in my poc-ket and I took it home to Jen-ny
+She sighed and swore she ne-ver would ev-er more de-ceive me
+But the de-vil take the wo-men for they ne-ver are ea-sy
+Mush-a ring dum-a doo dum-a da
+Whack for my dad-dy o
+Whack for my dad-dy o
+There's whis-key in the jar
+
+I went up to my cham-ber all for to take a slum-ber
+I dreamt of gold and je-wels and for sure it was no won-der
+For Jen-ny drew my char-ges and filled them up with wa-ter
+And sent for Cap-tain Far-rell to be rea-dy for the slaugh-ter
+Mush-a ring dum-a doo dum-a da
+Whack for my dad-dy o
+Whack for my dad-dy o
+There's whis-key in the jar`;
+
+const WHISKEY_IN_THE_JAR_NO_LYRICS = `Da jeg vand-ret o-ver det sto-re Ker-ry fjel-let nå
+Så møt-te jeg kap-tein Far-rell der han sat og tal-te gull
+Først så trakk jeg pis-to-len og så trakk jeg ut mitt sverd
+Jeg rop-te stå helt stil-le nå for jeg tar gul-let i kveld
+Mush-a ring dum-a doo dum-a da
+Hei for min far i dag
+Hei for min far i dag
+Vi har whis-key på fat
+
+Jeg tal-te opp hans pen-ger og det ble en vak-ker skatt
+Jeg la dem ned i lom-men min og gikk så hjem til Jen-ny
+Hun suk-ket og hun lov-te hun vil ald-ri svi-ke meg
+Men in-gen må vel sto-le på et hjer-te fullt av svik nå
+Mush-a ring dum-a doo dum-a da
+Hei for min far i dag
+Hei for min far i dag
+Vi har whis-key på fat
+
+Jeg gikk meg opp på rom-met mitt for der å ta en blund
+Jeg drøm-te om bå-de gull og sølv og det var ik-ke rart
+Men Jen-ny tøm-te krutt og fyl-te vann i mitt ge-vær
+Og send-te bud på kap-tein Far-rell midt i mør-ke nat-ta
+Mush-a ring dum-a doo dum-a da
+Hei for min far i dag
+Hei for min far i dag
+Vi har whis-key på fat`;
+
+const WHISKEY_IN_THE_JAR_SECTION_CHORDS: Array<[number, number, number, number, number]> = [
+  // Line 1 (14 syl): As I was go-ing o-ver the far famed Ker-ry moun-tains
+  [0.5, 38, 45, 50, 57],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 38, 45, 50, 57],
+  [1.0, 38, 45, 50, 54],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 47, 50, 54, 59],
+  [0.5, 47, 50, 54, 59],
+  [0.5, 47, 50, 54, 59],
+  [0.5, 45, 49, 52, 61],
+  [0.5, 47, 50, 54, 59],
+  [1.0, 47, 50, 54, 54],
+
+  // Line 2 (15 syl): I met with Cap-tain Far-rell and his mon-ey he was count-ing
+  [0.5, 45, 49, 52, 57],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 45, 49, 52, 61],
+  [0.5, 43, 50, 55, 62],
+  [0.5, 43, 50, 55, 62],
+  [0.5, 45, 52, 57, 61],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 38, 50, 54, 62],
+  [0.5, 45, 52, 57, 61],
+  [0.5, 43, 47, 50, 59],
+  [1.0, 45, 49, 52, 57],
+
+  // Line 3 (14 syl): I first pro-duced my pis-tol and then pro-duced my ra-pier
+  [0.5, 38, 45, 50, 54],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 38, 45, 50, 57],
+  [1.0, 38, 45, 50, 54],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 47, 50, 54, 59],
+  [0.5, 47, 50, 54, 59],
+  [0.5, 47, 50, 54, 59],
+  [0.5, 45, 49, 52, 61],
+  [0.5, 47, 50, 54, 59],
+  [1.0, 47, 50, 54, 54],
+
+  // Line 4 (15 syl): Say-ing stand and de-li-ver for I am your bold de-cei-ver
+  [0.5, 45, 49, 52, 57],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 45, 49, 52, 61],
+  [0.5, 43, 50, 55, 62],
+  [0.5, 43, 50, 55, 62],
+  [0.5, 45, 52, 57, 61],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 38, 50, 54, 62],
+  [0.5, 45, 52, 57, 61],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 45, 49, 52, 57],
+
+  // Chorus L1 (9 syl): Mush-a ring dum-a doo dum-a da
+  [0.5, 38, 45, 50, 54],
+  [0.5, 45, 49, 52, 57],
+  [0.5, 45, 49, 52, 52],
+  [0.25, 45, 49, 52, 52],
+  [0.25, 45, 49, 52, 52],
+  [0.5, 45, 49, 52, 52],
+  [0.25, 45, 49, 52, 52],
+  [0.25, 45, 49, 52, 52],
+  [2.0, 45, 49, 52, 52],
+
+  // Chorus L2 (6 syl): Whack for my dad-dy o
+  [0.5, 0, 0, 0, 0],
+  [0.5, 38, 45, 50, 54],
+  [0.75, 38, 45, 50, 54],
+  [0.25, 45, 49, 52, 52],
+  [0.5, 38, 45, 50, 54],
+  [0.5, 43, 47, 50, 55],
+  [1.0, 38, 45, 50, 57],
+
+  // Chorus L3 (6 syl): Whack for my dad-dy o
+  [0.5, 0, 0, 0, 0],
+  [0.5, 43, 47, 50, 59],
+  [0.75, 43, 47, 50, 59],
+  [0.25, 45, 49, 52, 57],
+  [0.5, 43, 47, 50, 59],
+  [0.5, 45, 49, 52, 61],
+  [0.5, 43, 50, 55, 62],
+
+  // Chorus L4 (6 syl): There's whis-key in the jar (+ rest)
+  [0.5, 43, 47, 50, 59],
+  [0.5, 38, 45, 50, 57],
+  [0.5, 38, 45, 50, 54],
+  [0.5, 45, 49, 52, 52],
+  [0.5, 45, 49, 52, 54],
+  [1.5, 38, 45, 50, 50],
+  [0.5, 0, 0, 0, 0],
+];
+
+const WHISKEY_IN_THE_JAR_CHORDS: Array<[number, number, number, number, number]> = [
+  ...WHISKEY_IN_THE_JAR_SECTION_CHORDS,
+  ...WHISKEY_IN_THE_JAR_SECTION_CHORDS,
+  ...WHISKEY_IN_THE_JAR_SECTION_CHORDS.slice(0, -2),
+  [3.0, 38, 45, 50, 50],
+];
+
+/**
+ * Demo 11: "Greensleeves"
+ * 5-voice English minor folk choir (with Sub-Bass) in G Minor (6/8 time, 96.5 beats = 74.2s @ 78 BPM).
+ * Authentic traditional melody from The Session (#1598 Setting 1, transposed to G Minor).
+ * Verse 1 + Chorus 1 + Verse 2 + Chorus 2 = 122 syllable-matched chord events (140 pitched notes).
+ */
+const GREENSLEEVES_LYRICS = `A-las my love you do me wrong
+To cast me off dis-cour-teous-ly
+And I have loved you oh so long
+De-light-ing in your com-pa-ny
+Green-sleeves was all my joy
+And Green-sleeves was my own de-light
+Green-sleeves was my heart of gold
+And who but my la-dy Green-sleeves
+
+I have been rea-dy at your hand
+To grant what-ev-er you would crave
+I have both wa-gered life and land
+Your love and good will for to have
+Green-sleeves was all my joy
+And Green-sleeves was my own de-light
+Green-sleeves was my heart of gold
+And who but my la-dy Green-sleeves`;
+
+const GREENSLEEVES_NO_LYRICS = `Å kjæ-re du gjør meg så vondt
+Når du vil sen-de meg så bort
+Jeg els-ket deg i man-ge år
+Og fant all gle-de ved din hånd
+Green-sleeves var all min fryd
+Og Green-sleeves var min e-gen lyst
+Green-sleeves var mitt hjer-te gull
+Og hvem enn min kjæ-re Green-sleeves
+
+Jeg stod så re-de ved din hånd
+Å gi deg alt du bad meg om
+Jeg vå-get bå-de liv og land
+For kjær-lig-het og tro-skap din
+Green-sleeves var all min fryd
+Og Green-sleeves var min e-gen lyst
+Green-sleeves var mitt hjer-te gull
+Og hvem enn min kjæ-re Green-sleeves`;
+
+// 5-voice chord format: [durationBeats, subBass, bass, baritone, tenor, lead, melisma?]
+const GREENSLEEVES_V_L1_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // 8 syl, 10 notes (2 melismas): A-las my love [mel] you do me wrong [mel]
+  [0.5, 38, 43, 50, 55, 55],
+  [1.0, 38, 43, 50, 55, 58],
+  [0.5, 36, 48, 51, 55, 60],
+  [0.75, 34, 46, 53, 58, 62],
+  [0.25, 36, 48, 51, 58, 63, true],
+  [0.5, 34, 46, 53, 58, 62],
+  [1.0, 41, 48, 53, 57, 60],
+  [0.5, 41, 48, 53, 57, 57],
+  [0.75, 41, 45, 48, 53, 53],
+  [0.25, 38, 45, 50, 53, 55, true],
+];
+
+const GREENSLEEVES_V_L2_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // 8 syl, 9 notes (1 melisma): To cast me off [mel] dis-cour-teous-ly
+  [0.5, 41, 45, 48, 53, 57],
+  [1.0, 38, 43, 50, 55, 58],
+  [0.5, 38, 43, 50, 55, 55],
+  [0.75, 38, 43, 50, 55, 55],
+  [0.25, 38, 45, 50, 54, 54, true],
+  [0.5, 38, 43, 50, 55, 55],
+  [1.0, 38, 45, 50, 54, 57],
+  [0.5, 38, 45, 50, 54, 54],
+  [1.0, 38, 42, 45, 50, 50],
+];
+
+const GREENSLEEVES_L4_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // 8 syl, 8 notes + rest: De-light-ing in your com-pa-ny / And who but my la-dy Green-sleeves
+  [0.5, 41, 45, 48, 53, 57],
+  [0.75, 38, 43, 50, 55, 58],
+  [0.25, 38, 45, 50, 54, 57],
+  [0.5, 38, 43, 50, 55, 55],
+  [0.75, 38, 45, 50, 54, 54],
+  [0.25, 38, 45, 50, 52, 52],
+  [0.5, 38, 45, 50, 54, 54],
+  [2.5, 38, 43, 50, 55, 55],
+  [0.5, 0, 0, 0, 0, 0],
+];
+
+const GREENSLEEVES_SECTION_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...GREENSLEEVES_V_L1_CHORDS,
+  ...GREENSLEEVES_V_L2_CHORDS,
+  ...GREENSLEEVES_V_L1_CHORDS,
+  ...GREENSLEEVES_L4_CHORDS,
+
+  // Chorus L1 (6 syl, 8 notes w/ 2 melismas): Green-sleeves [mel] was all my joy [mel]
+  [1.5, 34, 46, 53, 58, 65],
+  [0.75, 34, 46, 53, 58, 65],
+  [0.25, 36, 48, 55, 60, 64, true],
+  [0.5, 34, 46, 53, 58, 62],
+  [1.0, 41, 48, 53, 57, 60],
+  [0.5, 41, 48, 53, 57, 57],
+  [0.75, 41, 45, 48, 53, 53],
+  [0.25, 38, 45, 50, 53, 55, true],
+
+  // Chorus L2 (8 syl, 9 notes w/ 1 melisma): And Green-sleeves was [mel] my own de-light
+  ...GREENSLEEVES_V_L2_CHORDS.slice(0, -1),
+  [1.5, 38, 42, 45, 50, 50],
+
+  // Chorus L3 (7 syl, 8 notes w/ 1 melisma): Green-sleeves was my heart of gold [mel]
+  [1.5, 34, 46, 53, 58, 65],
+  [0.75, 34, 46, 53, 58, 65],
+  [0.25, 36, 48, 55, 60, 64],
+  [0.5, 34, 46, 53, 58, 62],
+  [1.0, 41, 48, 53, 57, 60],
+  [0.5, 41, 48, 53, 57, 57],
+  [0.75, 41, 45, 48, 53, 53],
+  [0.25, 38, 45, 50, 53, 55, true],
+
+  // Chorus L4 (8 syl, 8 notes + rest): And who but my la-dy Green-sleeves
+  ...GREENSLEEVES_L4_CHORDS,
+];
+
+const GREENSLEEVES_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...GREENSLEEVES_SECTION_CHORDS,
+  ...GREENSLEEVES_SECTION_CHORDS.slice(0, -2),
+  [3.5, 38, 43, 50, 55, 55],
+];
+
+/**
+ * Demo 12: "Hvem kan seile foruten vind" (Vem kan segla förutan vind)
  * 5-voice deep Nordic minor choir (with Sub-Bass) in G Minor (3/4 time, 144 beats = 77.1s @ 112 BPM).
  * Verse 1 + Verse 2 + Verse 1 Reprise = 90 syllable-matched chord events.
  */
@@ -1227,7 +1523,7 @@ const VEM_KAN_SEGLA_CHORDS: Array<[number, number, number, number, number, numbe
 ];
 
 /**
- * Demo 11: "Mellom bakkar og berg" (Nordmannen — Ivar Aasen / L. M. Lindeman)
+ * Demo 13: "Mellom bakkar og berg" (Nordmannen — Ivar Aasen / L. M. Lindeman)
  * 5-voice monumental Norwegian male choir (with Sub-Bass) in A Minor (4/4 time, 96 beats = 62.6s @ 92 BPM).
  * Authentic 3 verses = 114 syllable-matched chord events (+ 3 melismas = 117 pitched notes).
  */
@@ -1322,7 +1618,7 @@ const MELLOM_BAKKAR_CHORDS: Array<[number, number, number, number, number, numbe
 ];
 
 /**
- * Demo 12: "Kråkevisa" (Og mannen han gjekk seg i vedaskog — trad. Norway)
+ * Demo 14: "Kråkevisa" (Og mannen han gjekk seg i vedaskog — trad. Norway)
  * 4-voice spirited Norwegian folk choir in D Minor (6/8 time, 109.5 beats = 65.7s @ 100 BPM).
  * 4 full verses = 152 syllable-matched chord events (+ 4 melismas = 156 pitched notes).
  */
@@ -1424,7 +1720,7 @@ const KRAKEVISA_CHORDS: Array<[number, number, number, number, number, boolean?]
 ];
 
 /**
- * Demo 13: "Per Spelmann" (Trad. Norway)
+ * Demo 15: "Per Spelmann" (Trad. Norway)
  * 4-voice lively Norwegian folk waltz in F Major (3/4 time, 198 beats = 76.2s @ 156 BPM).
  * 3 verses = 180 syllable-matched chord events.
  */
@@ -1557,7 +1853,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.15,
+          tractLengthScale: 1.24,
           pan: -0.65,
           color: '#00f0ff',
           baseTenseness: 0.68,
@@ -1628,7 +1924,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.15,
+          tractLengthScale: 1.24,
           pan: -0.65,
           color: '#00f0ff',
           baseTenseness: 0.68,
@@ -1699,7 +1995,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.65,
           color: '#00f0ff',
           baseTenseness: 0.70,
@@ -1771,7 +2067,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.65,
           color: '#00f0ff',
           baseTenseness: 0.70,
@@ -1842,7 +2138,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.65,
           color: '#00f0ff',
           baseTenseness: 0.70,
@@ -1913,7 +2209,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.65,
           color: '#00f0ff',
           baseTenseness: 0.70,
@@ -1984,7 +2280,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'sub-bass',
           name: 'Sub-Bass',
           role: 'SUB',
-          tractLengthScale: 1.25,
+          tractLengthScale: 1.32,
           pan: -0.78,
           color: '#6366f1',
           baseTenseness: 0.72,
@@ -1999,7 +2295,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.45,
           color: '#00f0ff',
           baseTenseness: 0.70,
@@ -2070,7 +2366,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.65,
           color: '#00f0ff',
           baseTenseness: 0.70,
@@ -2141,7 +2437,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'sub-bass',
           name: 'Sub-Bass',
           role: 'SUB',
-          tractLengthScale: 1.25,
+          tractLengthScale: 1.32,
           pan: -0.78,
           color: '#6366f1',
           baseTenseness: 0.72,
@@ -2156,7 +2452,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.45,
           color: '#00f0ff',
           baseTenseness: 0.70,
@@ -2214,6 +2510,163 @@ export const DEMO_SONGS: ChoirSong[] = [
     ],
   },
   {
+    id: 'whiskey-in-the-jar',
+    title: 'Whiskey in the Jar',
+    subtitle: '4-Voice Irish Traditional · D Major (4/4)',
+    bpm: 104,
+    reverbMix: 0.38,
+    lyrics: WHISKEY_IN_THE_JAR_LYRICS,
+    norwegianLyrics: WHISKEY_IN_THE_JAR_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.65,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 1.08,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(WHISKEY_IN_THE_JAR_CHORDS.map(([d, b]) => [d, b])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.28,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(WHISKEY_IN_THE_JAR_CHORDS.map(([d, , r]) => [d, r])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(WHISKEY_IN_THE_JAR_CHORDS.map(([d, , , t]) => [d, t])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.02,
+          pan: 0.10,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.14,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(WHISKEY_IN_THE_JAR_CHORDS.map(([d, , , , l]) => [d, l])),
+      },
+    ],
+  },
+  {
+    id: 'greensleeves',
+    title: 'Greensleeves',
+    subtitle: '5-Voice English Minor Choir · G Minor (6/8)',
+    bpm: 78,
+    reverbMix: 0.48,
+    lyrics: GREENSLEEVES_LYRICS,
+    norwegianLyrics: GREENSLEEVES_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(GREENSLEEVES_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(GREENSLEEVES_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.92,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(GREENSLEEVES_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(GREENSLEEVES_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.01,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(GREENSLEEVES_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
     id: 'vem-kan-segla',
     title: 'Hvem kan seile foruten vind',
     subtitle: '5-Voice Deep Nordic Minor Choir · G Minor (3/4)',
@@ -2228,7 +2681,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'sub-bass',
           name: 'Sub-Bass',
           role: 'SUB',
-          tractLengthScale: 1.25,
+          tractLengthScale: 1.32,
           pan: -0.78,
           color: '#6366f1',
           baseTenseness: 0.72,
@@ -2243,7 +2696,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.45,
           color: '#00f0ff',
           baseTenseness: 0.70,
@@ -2315,7 +2768,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'sub-bass',
           name: 'Sub-Bass',
           role: 'SUB',
-          tractLengthScale: 1.25,
+          tractLengthScale: 1.32,
           pan: -0.78,
           color: '#6366f1',
           baseTenseness: 0.72,
@@ -2330,7 +2783,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.45,
           color: '#00f0ff',
           baseTenseness: 0.70,
@@ -2402,7 +2855,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.65,
           color: '#00f0ff',
           baseTenseness: 0.70,
@@ -2474,7 +2927,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.18,
+          tractLengthScale: 1.24,
           pan: -0.65,
           color: '#00f0ff',
           baseTenseness: 0.70,

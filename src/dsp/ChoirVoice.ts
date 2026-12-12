@@ -50,6 +50,28 @@ export class ChoirVoice {
   private presY1 = 0;
   private presY2 = 0;
 
+  // Bass Chest Low-Shelf biquad (~185 Hz, S=0.85, +5.5 dB)
+  private shelfB0 = 1;
+  private shelfB1 = 0;
+  private shelfB2 = 0;
+  private shelfA1 = 0;
+  private shelfA2 = 0;
+  private shelfX1 = 0;
+  private shelfX2 = 0;
+  private shelfY1 = 0;
+  private shelfY2 = 0;
+
+  // Sub-Fundamental Chest Warmth 2-pole LPF (~145 Hz, Q=0.85)
+  private chestB0 = 1;
+  private chestB1 = 0;
+  private chestB2 = 0;
+  private chestA1 = 0;
+  private chestA2 = 0;
+  private chestX1 = 0;
+  private chestX2 = 0;
+  private chestY1 = 0;
+  private chestY2 = 0;
+
   constructor(sampleRate: number, voiceIndex: number, config: VoiceConfig) {
     this.sampleRate = sampleRate;
     this.seed = 1009 + voiceIndex * 7919;
@@ -63,6 +85,42 @@ export class ChoirVoice {
     this.effectiveTractScale = config.tractLengthScale;
     this.setPitchShift(config.pitchShiftSemitones ?? 0);
     this.initLeadPresenceFilter();
+    this.initBassChestFilters();
+  }
+
+  private initBassChestFilters(): void {
+    // 1. Bass Chest Low-Shelf (~180 Hz, S=0.85, +6.5 dB)
+    {
+      const fc = 180;
+      const S = 0.85;
+      const gainDb = 6.5;
+      const A = Math.pow(10, gainDb / 40);
+      const w0 = (2 * Math.PI * fc) / this.sampleRate;
+      const cosW0 = Math.cos(w0);
+      const sinW0 = Math.sin(w0);
+      const alpha = (sinW0 / 2) * Math.sqrt((A + 1 / A) * (1 / S - 1) + 2);
+      const twoSqrtAAlpha = 2 * Math.sqrt(A) * alpha;
+      const a0 = A + 1 + (A - 1) * cosW0 + twoSqrtAAlpha;
+      this.shelfB0 = (A * (A + 1 - (A - 1) * cosW0 + twoSqrtAAlpha)) / a0;
+      this.shelfB1 = (2 * A * (A - 1 - (A + 1) * cosW0)) / a0;
+      this.shelfB2 = (A * (A + 1 - (A - 1) * cosW0 - twoSqrtAAlpha)) / a0;
+      this.shelfA1 = (-2 * (A - 1 + (A + 1) * cosW0)) / a0;
+      this.shelfA2 = (A + 1 + (A - 1) * cosW0 - twoSqrtAAlpha) / a0;
+    }
+    // 2. Sub-Fundamental Chest Warmth 2-pole LPF (~145 Hz, Q=0.85)
+    {
+      const fc = 145;
+      const Q = 0.85;
+      const w0 = (2 * Math.PI * fc) / this.sampleRate;
+      const cosW0 = Math.cos(w0);
+      const alpha = Math.sin(w0) / (2 * Q);
+      const a0 = 1 + alpha;
+      this.chestB0 = ((1 - cosW0) * 0.5) / a0;
+      this.chestB1 = (1 - cosW0) / a0;
+      this.chestB2 = ((1 - cosW0) * 0.5) / a0;
+      this.chestA1 = (-2 * cosW0) / a0;
+      this.chestA2 = (1 - alpha) / a0;
+    }
   }
 
   private initLeadPresenceFilter(): void {
@@ -101,7 +159,7 @@ export class ChoirVoice {
   }
 
   public setPitchShift(semitones: number): void {
-    const clamped = clamp(Math.round(semitones), -12, 12);
+    const clamped = clamp(Math.round(semitones), -24, 12);
     this.config.pitchShiftSemitones = clamped;
     this.updatePitchMultiplier();
   }
@@ -121,6 +179,14 @@ export class ChoirVoice {
     this.presX2 = 0;
     this.presY1 = 0;
     this.presY2 = 0;
+    this.shelfX1 = 0;
+    this.shelfX2 = 0;
+    this.shelfY1 = 0;
+    this.shelfY2 = 0;
+    this.chestX1 = 0;
+    this.chestX2 = 0;
+    this.chestY1 = 0;
+    this.chestY2 = 0;
     this.articulators.snapTo(createDefaultTarget(146.83));
     this.activePhoneme = 'SIL';
     this.activeSyllable = '';
@@ -152,7 +218,7 @@ export class ChoirVoice {
       this.manualTarget.tenseness = clamp(tenseness, 0.1, 0.95);
       this.manualTarget.frication = 0;
       this.manualTarget.plosiveBurst = 0;
-      this.manualTarget.pitchHz = clamp(pitchHz, 55, 880);
+      this.manualTarget.pitchHz = clamp(pitchHz, 32, 880);
       this.activePhoneme = 'LIVE';
       this.activeSyllable = 'MANUAL';
       this.activeWord = 'LIVE TRACT';
@@ -204,10 +270,11 @@ export class ChoirVoice {
       this.activeSyllable = span.syllable;
       this.activeWord = span.word;
       const shift = (this.config.pitchShiftSemitones ?? 0) + this.globalPitchSemitones;
-      this.activeMidiNote = span.midiNote > 0 ? clamp(span.midiNote + shift, 24, 108) : 0;
+      this.activeMidiNote = span.midiNote > 0 ? clamp(span.midiNote + shift, 21, 108) : 0;
 
       const base = span.target;
       const t = this.interpTarget;
+      const dynTenOffset = clamp(((span.gainScale ?? 1.0) - 1.0) * 0.22, -0.15, 0.16);
       if (span.endTarget && span.endSample > span.startSample) {
         // Hold primary vowel and perform a crisp choral diphthong off-glide over the final <= 220ms
         const spanLen = span.endSample - span.startSample;
@@ -231,12 +298,16 @@ export class ChoirVoice {
         t.constrictionDiameter =
           base.constrictionDiameter + (end.constrictionDiameter - base.constrictionDiameter) * blend;
         t.voicing = base.voicing + (end.voicing - base.voicing) * blend;
-        t.tenseness =
+        t.tenseness = clamp(
           (base.tenseness + (end.tenseness - base.tenseness) * blend) * 0.7 +
-          this.config.baseTenseness * 0.3;
+            this.config.baseTenseness * 0.3 +
+            dynTenOffset,
+          0.05,
+          0.96,
+        );
         t.frication = base.frication + (end.frication - base.frication) * blend;
         t.plosiveBurst = base.plosiveBurst + (end.plosiveBurst - base.plosiveBurst) * blend;
-        t.pitchHz = clamp(base.pitchHz * this.pitchMultiplier, 45, 1100);
+        t.pitchHz = clamp(base.pitchHz * this.pitchMultiplier, 32, 1100);
       } else {
         // Blend voice's baseTenseness into phoneme tenseness gently
         t.tongueIndex = base.tongueIndex;
@@ -248,10 +319,14 @@ export class ChoirVoice {
         t.constrictionIndex = base.constrictionIndex;
         t.constrictionDiameter = base.constrictionDiameter;
         t.voicing = base.voicing;
-        t.tenseness = clamp(base.tenseness * 0.75 + this.config.baseTenseness * 0.25, 0.05, 0.96);
+        t.tenseness = clamp(
+          base.tenseness * 0.75 + this.config.baseTenseness * 0.25 + dynTenOffset,
+          0.05,
+          0.96,
+        );
         t.frication = base.frication;
         t.plosiveBurst = base.plosiveBurst;
-        t.pitchHz = clamp(base.pitchHz * this.pitchMultiplier, 45, 1100);
+        t.pitchHz = clamp(base.pitchHz * this.pitchMultiplier, 32, 1100);
       }
     }
 
@@ -290,6 +365,33 @@ export class ChoirVoice {
     const clarMix = clamp(clarity * (this.isLeadVoice ? 1.25 : 1.15), 0, 1.0);
     let sig = tractOut * (1.0 - clarMix) + clarOut * clarMix + dryCons * 0.22;
 
+    const isBassVoice =
+      this.config.role === 'BASS' ||
+      this.config.role === 'SUB' ||
+      this.effectiveTractScale >= 1.14;
+    const isVowelOrSonorantSpan =
+      Boolean(span) && !span!.isOnset && !span!.isCoda && span!.phoneme !== 'SIL';
+
+    // Run 2-pole chest warmth LPF on glottal excitation continuously to keep filter state smooth
+    const chestIn = glottal * state.voicing;
+    let chestY =
+      this.chestB0 * chestIn +
+      this.chestB1 * this.chestX1 +
+      this.chestB2 * this.chestX2 -
+      this.chestA1 * this.chestY1 -
+      this.chestA2 * this.chestY2;
+    if (chestY > -1e-20 && chestY < 1e-20) chestY = 0;
+    this.chestX2 = this.chestX1;
+    this.chestX1 = chestIn;
+    this.chestY2 = this.chestY1;
+    this.chestY1 = chestY;
+
+    if (isVowelOrSonorantSpan && (isBassVoice || state.pitchHz < 130)) {
+      const lowPitchFactor = clamp((155 - state.pitchHz) / 85, 0, 1);
+      const chestMix = isBassVoice ? 0.34 + 0.26 * lowPitchFactor : 0.24 * lowPitchFactor;
+      sig += chestY * chestMix;
+    }
+
     if (span) {
       if (!span.isOnset && !span.isCoda && span.phoneme !== 'SIL') {
         const attackSamples = Math.max(1, Math.round(0.022 * this.sampleRate));
@@ -305,11 +407,33 @@ export class ChoirVoice {
             ? 0.92 + 0.08 * (remInSpan / releaseSamples)
             : 1.0;
         const minEnv = att < rel ? att : rel;
-        const env = 1.0 - clarity * (1.0 - minEnv);
+        let env = 1.0 - clarity * (1.0 - minEnv);
+        const spanLen = span.endSample - span.startSample;
+        if (spanLen > 0.50 * this.sampleRate) {
+          const swellBlend = clamp((spanLen / this.sampleRate - 0.50) / 0.45, 0, 1);
+          const u = clamp(posInSpan / spanLen, 0, 1);
+          const arch = 0.76 + 0.36 * Math.sin(Math.PI * u);
+          env *= 1.0 + swellBlend * (arch - 1.0);
+        }
         sig *= env * (span.gainScale ?? 1.0);
       } else if (span.gainScale !== undefined) {
         sig *= span.gainScale;
       }
+    }
+
+    if (isBassVoice) {
+      let shelfY =
+        this.shelfB0 * sig +
+        this.shelfB1 * this.shelfX1 +
+        this.shelfB2 * this.shelfX2 -
+        this.shelfA1 * this.shelfY1 -
+        this.shelfA2 * this.shelfY2;
+      if (shelfY > -1e-20 && shelfY < 1e-20) shelfY = 0;
+      this.shelfX2 = this.shelfX1;
+      this.shelfX1 = sig;
+      this.shelfY2 = this.shelfY1;
+      this.shelfY1 = shelfY;
+      sig = shelfY;
     }
 
     if (this.isLeadVoice && clarity > 0) {

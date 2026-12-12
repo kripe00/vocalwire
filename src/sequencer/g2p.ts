@@ -14,12 +14,30 @@ export interface Syllable {
   phraseIndex: number;
   wordIndexInPhrase: number;
   source: 'dict' | 'rules';
+  isMelismaHold?: boolean;
 }
 
 export interface ParsedLyrics {
   syllables: Syllable[];
   phrases: string[][];
 }
+
+export interface LrcTimedLine {
+  startSec: number;
+  phraseIndex: number;
+  syllables: Syllable[];
+  words: string[];
+}
+
+export interface ParsedTimedLrc {
+  lines: LrcTimedLine[];
+  phrases: string[][];
+}
+
+const LRC_METADATA_LINE_RE = /^\[(ti|ar|al|by|offset|re|ve|length|au):.*\]$/i;
+const LRC_TIMESTAMP_RE = /\[(?:\d{1,3}:)?\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]|\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]|<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>/g;
+const LRC_LEADING_TIMESTAMPS_RE = /^((?:\[\d{1,3}:\d{2}(?:\.\d{1,3})?\]\s*)+)(.*)$/;
+const LRC_SINGLE_TAG_RE = /\[(\d{1,3}):(\d{2}(?:\.\d{1,3})?)\]/g;
 
 // Common valid English & Norwegian 2- and 3-phoneme onset clusters for Maximal Onset Principle
 const VALID_ONSETS_2 = new Set([
@@ -69,6 +87,7 @@ const CONTRACTIONS: Record<string, PhonemeCode[]> = {
   "they've": ['DH', 'EY', 'V'],
   "'twas": ['T', 'W', 'AA', 'Z'],
   "what's": ['W', 'AH', 'T', 'S'],
+  "should've": ['SH', 'UH', 'D', 'V'],
 };
 
 /**
@@ -557,6 +576,52 @@ export function syllabifyWord(
   );
 }
 
+function tokenizeLyricLine(
+  line: string,
+  phraseIndex: number,
+  language: LanguageCode,
+): { words: string[]; syllables: Syllable[] } {
+  const rawTokens = line.split(/\s+/).filter((t) => t.length > 0);
+  const words: string[] = [];
+  const syllables: Syllable[] = [];
+
+  for (const token of rawTokens) {
+    if (/^_+$/.test(token)) {
+      if (syllables.length > 0) {
+        const prev = syllables[syllables.length - 1];
+        const heldCoda = prev.coda;
+        prev.coda = [];
+        prev.isWordEnd = false;
+        syllables.push({
+          text: '_',
+          word: prev.word,
+          onset: [],
+          nucleus: prev.nucleus,
+          coda: heldCoda,
+          isWordStart: false,
+          isWordEnd: true,
+          phraseIndex,
+          wordIndexInPhrase: prev.wordIndexInPhrase,
+          source: prev.source,
+          isMelismaHold: true,
+        });
+      }
+      continue;
+    }
+
+    const cleanWord = token.replace(/-/g, '').replace(/^[^a-zA-Z0-9'æøåÆØÅ]+|[^a-zA-Z0-9'æøåÆØÅ]+$/g, '');
+    if (!cleanWord) continue;
+    const wordIdx = words.length;
+    words.push(cleanWord);
+    const wordSylls = syllabifyWord(token, phraseIndex, wordIdx, language);
+    for (const s of wordSylls) {
+      syllables.push(s);
+    }
+  }
+
+  return { words, syllables };
+}
+
 /**
  * Parse multiline lyrics into phrase arrays and ordered singing syllables.
  */
@@ -567,28 +632,19 @@ export function parseLyricsToSyllables(
   const rawLines = lyrics
     .split(/\n+|\s*\/\s*/)
     .map((l) => l.trim())
+    .filter((l) => l.length > 0 && !LRC_METADATA_LINE_RE.test(l))
+    .map((l) => l.replace(LRC_TIMESTAMP_RE, '').replace(/[ \t]+/g, ' ').trim())
     .filter((l) => l.length > 0);
 
   const phrases: string[][] = [];
   const syllables: Syllable[] = [];
 
-  rawLines.forEach((line, phraseIndex) => {
-    const rawTokens = line.split(/\s+/).filter((t) => t.length > 0);
-    const phraseWords: string[] = [];
-
-    rawTokens.forEach((token) => {
-      const cleanWord = token.replace(/-/g, '').replace(/^[^a-zA-Z0-9'æøåÆØÅ]+|[^a-zA-Z0-9'æøåÆØÅ]+$/g, '');
-      if (!cleanWord) return;
-      const wordIdx = phraseWords.length;
-      phraseWords.push(cleanWord);
-      const wordSylls = syllabifyWord(token, phraseIndex, wordIdx, language);
-      for (const s of wordSylls) {
-        syllables.push(s);
-      }
-    });
-
-    if (phraseWords.length > 0) {
-      phrases.push(phraseWords);
+  rawLines.forEach((line) => {
+    const phraseIndex = phrases.length;
+    const { words, syllables: lineSylls } = tokenizeLyricLine(line, phraseIndex, language);
+    if (words.length > 0) {
+      phrases.push(words);
+      syllables.push(...lineSylls);
     }
   });
 
@@ -609,4 +665,85 @@ export function parseLyricsToSyllables(
   }
 
   return { syllables, phrases };
+}
+
+/**
+ * Parse timestamped `.lrc` lyrics (`[mm:ss.xx] ...`) into sorted timed lines.
+ * Returns null if fewer than 2 timestamped lines are present.
+ */
+export function parseTimedLrcLyrics(
+  lyrics: string,
+  language: LanguageCode = 'en',
+): ParsedTimedLrc | null {
+  const rawLines = lyrics.split(/\r?\n/);
+  const entries: Array<{ startSec: number; text: string }> = [];
+  let timedLineCount = 0;
+
+  for (const rawLine of rawLines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || LRC_METADATA_LINE_RE.test(trimmed)) continue;
+
+    const match = trimmed.match(LRC_LEADING_TIMESTAMPS_RE);
+    if (!match) continue;
+
+    timedLineCount++;
+    const tagBlock = match[1];
+    const cleanText = match[2].replace(LRC_TIMESTAMP_RE, '').replace(/[ \t]+/g, ' ').trim();
+
+    LRC_SINGLE_TAG_RE.lastIndex = 0;
+    let tagMatch: RegExpExecArray | null;
+    while ((tagMatch = LRC_SINGLE_TAG_RE.exec(tagBlock)) !== null) {
+      const startSec = Number(tagMatch[1]) * 60 + Number(tagMatch[2]);
+      if (Number.isFinite(startSec)) {
+        entries.push({ startSec, text: cleanText });
+      }
+    }
+  }
+
+  if (timedLineCount < 2 || entries.length < 2) {
+    return null;
+  }
+
+  entries.sort((a, b) => a.startSec - b.startSec);
+
+  const phrases: string[][] = [];
+  const lines: LrcTimedLine[] = [];
+
+  for (const entry of entries) {
+    if (!entry.text) {
+      lines.push({
+        startSec: entry.startSec,
+        phraseIndex: -1,
+        syllables: [],
+        words: [],
+      });
+      continue;
+    }
+
+    const phraseIndex = phrases.length;
+    const { words, syllables } = tokenizeLyricLine(entry.text, phraseIndex, language);
+    if (words.length === 0 || syllables.length === 0) {
+      lines.push({
+        startSec: entry.startSec,
+        phraseIndex: -1,
+        syllables: [],
+        words: [],
+      });
+      continue;
+    }
+
+    phrases.push(words);
+    lines.push({
+      startSec: entry.startSec,
+      phraseIndex,
+      syllables,
+      words,
+    });
+  }
+
+  if (phrases.length === 0) {
+    return null;
+  }
+
+  return { lines, phrases };
 }
