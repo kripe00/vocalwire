@@ -1078,6 +1078,53 @@ describe('ChoirEngine Deterministic Block Rendering', () => {
     expect(c1Bass.maxAbs).toBeGreaterThan(0.05);
     expect(c1Bass.maxAbs).toBeLessThan(1.5);
 
+    // Verify pitch-levelness across Bass (MIDI 31..48) and Lead (MIDI 57..74)
+    const measurePitchSweepRms = (role: 'BASS' | 'LEAD', tract: number, midis: number[]): number[] => {
+      const rmsList: number[] = [];
+      for (const m of midis) {
+        const v = new ChoirVoice(sr, 0, {
+          id: `sweep-${role}`,
+          name: role,
+          role,
+          tractLengthScale: tract,
+          pan: 0,
+          color: '#ffffff',
+          baseTenseness: 0.68,
+          gain: 1.0,
+          muted: false,
+          solo: false,
+        });
+        v.isLeadVoice = role === 'LEAD';
+        v.dictionClarity = 0.75;
+        const f0 = 440 * Math.pow(2, (m - 69) / 12);
+        const span: PhonemeSpan = {
+          startSample: 0,
+          endSample: 24000,
+          phoneme: 'AA',
+          target: { ...PHONEME_TABLE.AA.target, pitchHz: f0 },
+          syllable: 'ah',
+          word: 'ah',
+          midiNote: m,
+          isOnset: false,
+          isCoda: false,
+        };
+        for (let i = 0; i < 8000; i++) v.stepFromSpan(span, i, dt);
+        let sq = 0;
+        for (let i = 0; i < 8000; i++) {
+          const y = v.stepFromSpan(span, 8000 + i, dt);
+          sq += y * y;
+        }
+        rmsList.push(Math.sqrt(sq / 8000));
+      }
+      return rmsList;
+    };
+
+    const bassSweep = measurePitchSweepRms('BASS', 1.24, [31, 33, 35, 38, 40, 43, 45, 48]);
+    expect(Math.max(...bassSweep) / Math.min(...bassSweep)).toBeLessThan(1.55);
+
+    const leadSweep = measurePitchSweepRms('LEAD', 0.94, [57, 60, 62, 64, 66, 69, 71, 74]);
+    expect(Math.max(...leadSweep) / Math.min(...leadSweep)).toBeLessThan(1.75);
+
     // Verify dynamic phrasing breadth across soft unstressed vs high sustained climactic notes
     const dynamicSong = {
       id: 'dyn-test',

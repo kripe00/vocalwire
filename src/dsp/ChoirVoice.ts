@@ -63,8 +63,18 @@ export class ChoirVoice {
   private dcX1 = 0;
   private dcY1 = 0;
 
+  // Per-voice smooth vowel RMS leveler (tames harmonic-on-F1 spikes & pitch tilt across registers)
+  private voiceRmsSq = 0.025;
+  private levelGain = 1.0;
+  private readonly rmsAlpha: number;
+  private readonly levelAttackAlpha: number;
+  private readonly levelReleaseAlpha: number;
+
   constructor(sampleRate: number, voiceIndex: number, config: VoiceConfig) {
     this.sampleRate = sampleRate;
+    this.rmsAlpha = 1 - Math.exp(-1 / (0.035 * sampleRate));
+    this.levelAttackAlpha = 1 - Math.exp(-1 / (0.025 * sampleRate));
+    this.levelReleaseAlpha = 1 - Math.exp(-1 / (0.065 * sampleRate));
     this.seed = 1009 + voiceIndex * 7919;
     const vibratoOffset = ((voiceIndex % 5) - 2) * 0.19;
     this.glottis = new Glottis(sampleRate, this.seed, vibratoOffset);
@@ -160,6 +170,8 @@ export class ChoirVoice {
     this.shelfY2 = 0;
     this.dcX1 = 0;
     this.dcY1 = 0;
+    this.voiceRmsSq = 0.025;
+    this.levelGain = 1.0;
     this.articulators.snapTo(createDefaultTarget(146.83));
     this.activePhoneme = 'SIL';
     this.activeSyllable = '';
@@ -341,26 +353,23 @@ export class ChoirVoice {
       this.config.role === 'SUB' ||
       this.effectiveTractScale >= 1.14;
 
-    if (span) {
-      if (!span.isOnset && !span.isCoda && span.phoneme !== 'SIL') {
-        const attackSamples = Math.max(1, Math.round(0.022 * this.sampleRate));
-        const releaseSamples = Math.max(1, Math.round(0.020 * this.sampleRate));
-        const posInSpan = Math.max(0, samplePos - span.startSample);
-        const remInSpan = Math.max(0, span.endSample - samplePos);
-        const att =
-          span.isWordStart !== false && posInSpan < attackSamples
-            ? 0.90 + 0.10 * (posInSpan / attackSamples)
-            : 1.0;
-        const rel =
-          span.isWordEnd !== false && remInSpan < releaseSamples
-            ? 0.92 + 0.08 * (remInSpan / releaseSamples)
-            : 1.0;
-        const minEnv = att < rel ? att : rel;
-        const env = 1.0 - clarity * (1.0 - minEnv);
-        sig *= env * (span.gainScale ?? 1.0);
-      } else if (span.gainScale !== undefined) {
-        sig *= span.gainScale;
-      }
+    const spanGainScale = span?.gainScale ?? 1.0;
+    if (span && !span.isOnset && !span.isCoda && span.phoneme !== 'SIL') {
+      const attackSamples = Math.max(1, Math.round(0.022 * this.sampleRate));
+      const releaseSamples = Math.max(1, Math.round(0.020 * this.sampleRate));
+      const posInSpan = Math.max(0, samplePos - span.startSample);
+      const remInSpan = Math.max(0, span.endSample - samplePos);
+      const att =
+        span.isWordStart !== false && posInSpan < attackSamples
+          ? 0.90 + 0.10 * (posInSpan / attackSamples)
+          : 1.0;
+      const rel =
+        span.isWordEnd !== false && remInSpan < releaseSamples
+          ? 0.92 + 0.08 * (remInSpan / releaseSamples)
+          : 1.0;
+      const minEnv = att < rel ? att : rel;
+      const env = 1.0 - clarity * (1.0 - minEnv);
+      sig *= env;
     }
 
     if (isBassVoice) {
@@ -382,6 +391,20 @@ export class ChoirVoice {
       this.dcY1 = dcY;
       sig = dcY;
     }
+
+    const isVoicedVowel =
+      Boolean(span) && !span!.isOnset && !span!.isCoda && span!.phoneme !== 'SIL' && state.voicing > 0.35;
+    if (isVoicedVowel) {
+      this.voiceRmsSq += (sig * sig - this.voiceRmsSq) * this.rmsAlpha;
+      const rms = Math.sqrt(Math.max(this.voiceRmsSq, 1e-8));
+      const targetLevelGain = rms > 0.035 ? clamp(Math.pow(0.16 / rms, 0.58), 0.50, 1.55) : 1.0;
+      const smoothAlpha =
+        targetLevelGain < this.levelGain ? this.levelAttackAlpha : this.levelReleaseAlpha;
+      this.levelGain += (targetLevelGain - this.levelGain) * smoothAlpha;
+    } else {
+      this.levelGain += (1.0 - this.levelGain) * this.levelReleaseAlpha;
+    }
+    sig *= this.levelGain * spanGainScale;
 
     if (this.isLeadVoice && clarity > 0) {
       let presY =

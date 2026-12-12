@@ -287,13 +287,15 @@ export class FormantClarifier {
       this.currF4 += (tf4 * invScale - this.currF4) * alpha;
       this.currBw4 += (tbw4 - this.currBw4) * alpha;
 
+      const pitchComp = clamp(Math.pow(150 / Math.max(40, pitchHz), 0.48), 0.62, 1.85);
       const targetComp =
         !isLocus && !isTapClosure
           ? clamp(
               Math.pow(500 / Math.max(200, tunedF1), 0.78) *
-                Math.pow(Math.max(350, scaledF2 - tunedF1) / 850, 0.30),
-              0.50,
-              2.80,
+                Math.pow(Math.max(350, scaledF2 - tunedF1) / 850, 0.30) *
+                pitchComp,
+              0.45,
+              3.60,
             )
           : 1.0;
       this.currComp += (targetComp - this.currComp) * alpha;
