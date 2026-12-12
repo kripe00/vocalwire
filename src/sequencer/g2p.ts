@@ -1,0 +1,565 @@
+import { PhonemeCode } from '../dsp/types';
+import { getCmuDictionary } from './cmuDict';
+import { isVowelPhoneme } from './PhonemeTable';
+
+export interface Syllable {
+  text: string;
+  word: string;
+  onset: PhonemeCode[];
+  nucleus: PhonemeCode;
+  coda: PhonemeCode[];
+  isWordStart: boolean;
+  isWordEnd: boolean;
+  phraseIndex: number;
+  wordIndexInPhrase: number;
+  source: 'dict' | 'rules';
+}
+
+export interface ParsedLyrics {
+  syllables: Syllable[];
+  phrases: string[][];
+}
+
+// Common valid English 2- and 3-phoneme onset clusters for Maximal Onset Principle
+const VALID_ONSETS_2 = new Set([
+  'P L', 'P R', 'B L', 'B R', 'T R', 'T W', 'D R', 'D W',
+  'K L', 'K R', 'K W', 'G L', 'G R', 'G W',
+  'F L', 'F R', 'TH R', 'TH W', 'SH R',
+  'S P', 'S T', 'S K', 'S M', 'S N', 'S L', 'S W', 'S F',
+  'HH W', 'HH Y', 'M Y', 'N Y', 'F Y', 'V Y', 'K Y', 'P Y', 'B Y', 'T Y', 'D Y',
+]);
+
+const VALID_ONSETS_3 = new Set([
+  'S P L', 'S P R', 'S T R', 'S K R', 'S K W', 'S K Y', 'S P Y',
+]);
+
+function isValidOnsetCluster(cluster: PhonemeCode[]): boolean {
+  if (cluster.length <= 1) return cluster.length === 0 || cluster[0] !== 'NG';
+  if (cluster.length === 2) return VALID_ONSETS_2.has(`${cluster[0]} ${cluster[1]}`);
+  if (cluster.length === 3) return VALID_ONSETS_3.has(`${cluster[0]} ${cluster[1]} ${cluster[2]}`);
+  return false;
+}
+
+const CONTRACTIONS: Record<string, PhonemeCode[]> = {
+  "i'm": ['AY', 'M'],
+  "you're": ['Y', 'UH', 'R'],
+  "we're": ['W', 'IH', 'R'],
+  "they're": ['DH', 'EH', 'R'],
+  "he's": ['HH', 'IY', 'Z'],
+  "she's": ['SH', 'IY', 'Z'],
+  "it's": ['IH', 'T', 'S'],
+  "that's": ['DH', 'AE', 'T', 'S'],
+  "there's": ['DH', 'EH', 'R', 'Z'],
+  "don't": ['D', 'OW', 'N', 'T'],
+  "won't": ['W', 'OW', 'N', 'T'],
+  "can't": ['K', 'AE', 'N', 'T'],
+  "didn't": ['D', 'IH', 'D', 'AH', 'N', 'T'],
+  "isn't": ['IH', 'Z', 'AH', 'N', 'T'],
+  "wasn't": ['W', 'AA', 'Z', 'AH', 'N', 'T'],
+  "i'll": ['AY', 'L'],
+  "we'll": ['W', 'IY', 'L'],
+  "you'll": ['Y', 'UW', 'L'],
+  "i've": ['AY', 'V'],
+  "we've": ['W', 'IY', 'V'],
+  "they've": ['DH', 'EY', 'V'],
+};
+
+/**
+ * Rule-based English Grapheme-to-Phoneme fallback for arbitrary unseen words.
+ */
+export function ruleBasedG2P(rawWord: string): PhonemeCode[] {
+  const w = rawWord.toLowerCase().replace(/[^a-z]/g, '');
+  if (!w) return ['AH'];
+
+  const out: PhonemeCode[] = [];
+  const len = w.length;
+  const hasSilentE = len > 2 && w.endsWith('e') && !/[aeiouy]e$/.test(w) && !/[aeiou]/.test(w[len - 2]);
+  const isVowelChar = (ch: string): boolean => 'aeiouy'.includes(ch);
+  const isFrontVowel = (ch: string): boolean => ch === 'e' || ch === 'i' || ch === 'y';
+
+  let i = 0;
+  while (i < len) {
+    const ch = w[i];
+    const next = w[i + 1] ?? '';
+    const next2 = w[i + 2] ?? '';
+    const rem = w.slice(i);
+
+    // Silent trailing 'e'
+    if (hasSilentE && i === len - 1) {
+      i++;
+      continue;
+    }
+
+    // Trigraphs & special endings
+    if (rem.startsWith('tion')) {
+      out.push('SH', 'AH', 'N');
+      i += 4;
+      continue;
+    }
+    if (rem.startsWith('sion')) {
+      out.push('ZH', 'AH', 'N');
+      i += 4;
+      continue;
+    }
+    if (rem.startsWith('igh')) {
+      out.push('AY');
+      i += 3;
+      continue;
+    }
+    if (rem.startsWith('tch')) {
+      out.push('CH');
+      i += 3;
+      continue;
+    }
+    if (rem.startsWith('dge')) {
+      out.push('JH');
+      i += 3;
+      continue;
+    }
+    if (rem.startsWith('ing') && i === len - 3 && i > 1) {
+      out.push('IH', 'NG');
+      i += 3;
+      continue;
+    }
+    if (rem.startsWith('ous') && i === len - 3 && i > 1) {
+      out.push('AH', 'S');
+      i += 3;
+      continue;
+    }
+
+    // Consonant digraphs
+    if (ch === 'c' && next === 'h') {
+      out.push('CH');
+      i += 2;
+      continue;
+    }
+    if (ch === 's' && next === 'h') {
+      out.push('SH');
+      i += 2;
+      continue;
+    }
+    if (ch === 't' && next === 'h') {
+      out.push(i === 0 && (next2 === 'e' || next2 === 'i' || next2 === 'a') ? 'DH' : 'TH');
+      i += 2;
+      continue;
+    }
+    if (ch === 'p' && next === 'h') {
+      out.push('F');
+      i += 2;
+      continue;
+    }
+    if (ch === 'w' && next === 'h') {
+      out.push('W');
+      i += 2;
+      continue;
+    }
+    if (ch === 'n' && next === 'g') {
+      out.push('NG');
+      i += 2;
+      continue;
+    }
+    if (ch === 'c' && next === 'k') {
+      out.push('K');
+      i += 2;
+      continue;
+    }
+    if (ch === 'q' && next === 'u') {
+      out.push('K', 'W');
+      i += 2;
+      continue;
+    }
+    if (ch === 'k' && next === 'n' && i === 0) {
+      out.push('N');
+      i += 2;
+      continue;
+    }
+    if (ch === 'w' && next === 'r' && i === 0) {
+      out.push('R');
+      i += 2;
+      continue;
+    }
+    if (ch === 'g' && next === 'h') {
+      if (i === 0) out.push('G');
+      i += 2;
+      continue;
+    }
+
+    // Vowel pairs
+    if (ch === 'e' && next === 'e') {
+      out.push('IY');
+      i += 2;
+      continue;
+    }
+    if (ch === 'e' && next === 'a') {
+      out.push('IY');
+      i += 2;
+      continue;
+    }
+    if (ch === 'o' && next === 'o') {
+      out.push(next2 === 'k' || next2 === 'd' ? 'UH' : 'UW');
+      i += 2;
+      continue;
+    }
+    if ((ch === 'o' && next === 'i') || (ch === 'o' && next === 'y')) {
+      out.push('OY');
+      i += 2;
+      continue;
+    }
+    if ((ch === 'o' && next === 'u') || (ch === 'o' && next === 'w')) {
+      out.push(ch === 'o' && next === 'w' && i + 2 === len ? 'OW' : 'AW');
+      i += 2;
+      continue;
+    }
+    if ((ch === 'a' && next === 'i') || (ch === 'a' && next === 'y')) {
+      out.push('EY');
+      i += 2;
+      continue;
+    }
+    if ((ch === 'a' && next === 'u') || (ch === 'a' && next === 'w')) {
+      out.push('AO');
+      i += 2;
+      continue;
+    }
+    if (ch === 'o' && next === 'a') {
+      out.push('OW');
+      i += 2;
+      continue;
+    }
+    if ((ch === 'e' && next === 'i') || (ch === 'e' && next === 'y')) {
+      out.push('EY');
+      i += 2;
+      continue;
+    }
+    if ((ch === 'e' && next === 'w') || (ch === 'u' && next === 'e')) {
+      out.push('UW');
+      i += 2;
+      continue;
+    }
+    if (ch === 'i' && next === 'e') {
+      out.push(len <= 5 ? 'AY' : 'IY');
+      i += 2;
+      continue;
+    }
+
+    // R-colored vowels
+    if (isVowelChar(ch) && next === 'r' && (!next2 || !isVowelChar(next2))) {
+      if (ch === 'a') out.push('AA', 'R');
+      else if (ch === 'o') out.push('AO', 'R');
+      else out.push('ER');
+      i += 2;
+      continue;
+    }
+
+    // Double consonants -> single phoneme
+    if (!isVowelChar(ch) && ch === next) {
+      i++;
+      continue;
+    }
+
+    // Single vowels (check silent-e lengthening or open final vowel)
+    const isLongBySilentE =
+      hasSilentE && i === len - 3 && !isVowelChar(next);
+    if (ch === 'a') {
+      out.push(isLongBySilentE ? 'EY' : next === 'l' && next2 === 'l' ? 'AO' : 'AE');
+    } else if (ch === 'e') {
+      out.push(isLongBySilentE || (i === len - 1 && len <= 3) ? 'IY' : 'EH');
+    } else if (ch === 'i') {
+      out.push(isLongBySilentE || i === len - 1 ? 'AY' : 'IH');
+    } else if (ch === 'o') {
+      out.push(isLongBySilentE || i === len - 1 ? 'OW' : 'AA');
+    } else if (ch === 'u') {
+      out.push(isLongBySilentE ? 'UW' : 'AH');
+    } else if (ch === 'y') {
+      if (i === 0) out.push('Y');
+      else if (i === len - 1 && len > 3) out.push('IY');
+      else if (i === len - 1) out.push('AY');
+      else out.push('IH');
+    } else {
+      // Single consonants
+      switch (ch) {
+        case 'b': out.push('B'); break;
+        case 'c': out.push(isFrontVowel(next) ? 'S' : 'K'); break;
+        case 'd': out.push('D'); break;
+        case 'f': out.push('F'); break;
+        case 'g': out.push(isFrontVowel(next) && i > 0 ? 'JH' : 'G'); break;
+        case 'h': out.push('HH'); break;
+        case 'j': out.push('JH'); break;
+        case 'k': out.push('K'); break;
+        case 'l': out.push('L'); break;
+        case 'm': out.push('M'); break;
+        case 'n': out.push('N'); break;
+        case 'p': out.push('P'); break;
+        case 'q': out.push('K'); break;
+        case 'r': out.push('R'); break;
+        case 's':
+          out.push(i > 0 && i === len - 1 && isVowelChar(w[i - 1]) ? 'Z' : 'S');
+          break;
+        case 't': out.push('T'); break;
+        case 'v': out.push('V'); break;
+        case 'w': out.push('W'); break;
+        case 'x': out.push('K', 'S'); break;
+        case 'z': out.push('Z'); break;
+        default: break;
+      }
+    }
+    i++;
+  }
+
+  // Guarantee at least one vowel nucleus
+  if (!out.some((p) => isVowelPhoneme(p))) {
+    out.push('AH');
+  }
+  return out;
+}
+
+export function wordToPhonemes(rawWord: string): { phonemes: PhonemeCode[]; source: 'dict' | 'rules' } {
+  const cleaned = rawWord.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/g, '');
+  if (!cleaned) return { phonemes: ['AH'], source: 'rules' };
+
+  if (CONTRACTIONS[cleaned]) {
+    return { phonemes: [...CONTRACTIONS[cleaned]], source: 'dict' };
+  }
+
+  const dict = getCmuDictionary();
+  const alphaOnly = cleaned.replace(/'/g, '');
+  const direct = dict.get(cleaned) ?? dict.get(alphaOnly);
+  if (direct) {
+    return { phonemes: [...direct], source: 'dict' };
+  }
+
+  // Handle possessive 's
+  if (cleaned.endsWith("'s")) {
+    const stem = cleaned.slice(0, -2);
+    const stemPh = dict.get(stem);
+    if (stemPh) {
+      const last = stemPh[stemPh.length - 1];
+      const suffix: PhonemeCode =
+        last === 'S' || last === 'Z' || last === 'SH' || last === 'ZH' || last === 'CH' || last === 'JH'
+          ? 'Z'
+          : last === 'P' || last === 'T' || last === 'K' || last === 'F' || last === 'TH'
+            ? 'S'
+            : 'Z';
+      return { phonemes: [...stemPh, suffix], source: 'dict' };
+    }
+  }
+
+  // Simple productive English suffix checks against dictionary stems
+  if (alphaOnly.endsWith('ing') && alphaOnly.length > 4) {
+    const stem1 = alphaOnly.slice(0, -3);
+    const stem2 = `${stem1}e`;
+    const match = dict.get(stem1) ?? dict.get(stem2);
+    if (match) {
+      return { phonemes: [...match, 'IH', 'NG'], source: 'dict' };
+    }
+  }
+  if (alphaOnly.endsWith('ly') && alphaOnly.length > 3) {
+    const stem = alphaOnly.slice(0, -2);
+    const match = dict.get(stem);
+    if (match) {
+      return { phonemes: [...match, 'L', 'IY'], source: 'dict' };
+    }
+  }
+  if (alphaOnly.endsWith('ness') && alphaOnly.length > 5) {
+    const stem = alphaOnly.slice(0, -4);
+    const match = dict.get(stem);
+    if (match) {
+      return { phonemes: [...match, 'N', 'AH', 'S'], source: 'dict' };
+    }
+  }
+  if (alphaOnly.endsWith('ed') && alphaOnly.length > 3) {
+    const stem1 = alphaOnly.slice(0, -2);
+    const stem2 = alphaOnly.slice(0, -1);
+    const match = dict.get(stem1) ?? dict.get(stem2);
+    if (match) {
+      const last = match[match.length - 1];
+      if (last === 'T' || last === 'D') {
+        return { phonemes: [...match, 'AH', 'D'], source: 'dict' };
+      }
+      const voicedEnd = last !== 'P' && last !== 'K' && last !== 'F' && last !== 'S' && last !== 'SH' && last !== 'CH' && last !== 'TH';
+      return { phonemes: [...match, voicedEnd ? 'D' : 'T'], source: 'dict' };
+    }
+  }
+  if (alphaOnly.endsWith('ies') && alphaOnly.length > 3) {
+    const stem = `${alphaOnly.slice(0, -3)}y`;
+    const match = dict.get(stem);
+    if (match) {
+      return { phonemes: [...match, 'Z'], source: 'dict' };
+    }
+  }
+  if (alphaOnly.endsWith('s') && !alphaOnly.endsWith('ss') && alphaOnly.length > 2) {
+    const stem = alphaOnly.slice(0, -1);
+    const match = dict.get(stem);
+    if (match) {
+      const last = match[match.length - 1];
+      const voiceless = last === 'P' || last === 'T' || last === 'K' || last === 'F' || last === 'TH';
+      return { phonemes: [...match, voiceless ? 'S' : 'Z'], source: 'dict' };
+    }
+  }
+
+  return { phonemes: ruleBasedG2P(alphaOnly), source: 'rules' };
+}
+
+/**
+ * Split a phoneme sequence into [onset] -> [nucleus] -> [coda] syllables
+ * using the Maximal Onset Principle.
+ */
+export function syllabifyPhonemes(
+  phonemes: PhonemeCode[],
+  wordText: string,
+  source: 'dict' | 'rules',
+  phraseIndex = 0,
+  wordIndexInPhrase = 0,
+): Syllable[] {
+  const vowelIndices: number[] = [];
+  for (let i = 0; i < phonemes.length; i++) {
+    if (isVowelPhoneme(phonemes[i])) {
+      vowelIndices.push(i);
+    }
+  }
+
+  if (vowelIndices.length === 0) {
+    return [
+      {
+        text: wordText,
+        word: wordText,
+        onset: phonemes,
+        nucleus: 'AH',
+        coda: [],
+        isWordStart: true,
+        isWordEnd: true,
+        phraseIndex,
+        wordIndexInPhrase,
+        source,
+      },
+    ];
+  }
+
+  const syllCount = vowelIndices.length;
+  const onsets: PhonemeCode[][] = Array.from({ length: syllCount }, () => []);
+  const codas: PhonemeCode[][] = Array.from({ length: syllCount }, () => []);
+
+  // Leading consonants before first vowel go into first syllable's onset
+  onsets[0] = phonemes.slice(0, vowelIndices[0]);
+
+  // Intervocalic consonant clusters split by Maximal Onset Principle
+  for (let s = 0; s < syllCount - 1; s++) {
+    const cluster = phonemes.slice(vowelIndices[s] + 1, vowelIndices[s + 1]);
+    let split = cluster.length;
+    for (let k = 0; k <= cluster.length; k++) {
+      const candidateOnset = cluster.slice(k);
+      if (isValidOnsetCluster(candidateOnset)) {
+        split = k;
+        break;
+      }
+    }
+    codas[s] = cluster.slice(0, split);
+    onsets[s + 1] = cluster.slice(split);
+  }
+
+  // Trailing consonants after last vowel go into last syllable's coda
+  codas[syllCount - 1] = phonemes.slice(vowelIndices[syllCount - 1] + 1);
+
+  return vowelIndices.map((vIdx, s) => ({
+    text: syllCount === 1 ? wordText : s === 0 ? `${wordText}-` : s === syllCount - 1 ? `-${wordText}` : `-${wordText}-`,
+    word: wordText,
+    onset: onsets[s],
+    nucleus: phonemes[vIdx],
+    coda: codas[s],
+    isWordStart: s === 0,
+    isWordEnd: s === syllCount - 1,
+    phraseIndex,
+    wordIndexInPhrase,
+    source,
+  }));
+}
+
+/**
+ * Syllabify a single word, respecting explicit hyphens (e.g. "hal-le-lu-jah") if present.
+ */
+export function syllabifyWord(
+  rawWord: string,
+  phraseIndex = 0,
+  wordIndexInPhrase = 0,
+): Syllable[] {
+  const displayWord = rawWord.replace(/[_]/g, '').trim();
+  if (!displayWord) return [];
+
+  if (displayWord.includes('-')) {
+    const parts = displayWord.split('-').filter((p) => p.length > 0);
+    const result: Syllable[] = [];
+    parts.forEach((part, idx) => {
+      const { phonemes, source } = wordToPhonemes(part);
+      const subs = syllabifyPhonemes(phonemes, displayWord.replace(/-/g, ''), source, phraseIndex, wordIndexInPhrase);
+      for (const s of subs) {
+        result.push({
+          ...s,
+          text: part,
+          isWordStart: idx === 0 && s.isWordStart,
+          isWordEnd: idx === parts.length - 1 && s.isWordEnd,
+        });
+      }
+    });
+    return result;
+  }
+
+  const cleanDisplay = displayWord.replace(/^[^a-zA-Z0-9']+|[^a-zA-Z0-9']+$/g, '');
+  const { phonemes, source } = wordToPhonemes(cleanDisplay || displayWord);
+  return syllabifyPhonemes(
+    phonemes,
+    cleanDisplay || displayWord,
+    source,
+    phraseIndex,
+    wordIndexInPhrase,
+  );
+}
+
+/**
+ * Parse multiline lyrics into phrase arrays and ordered singing syllables.
+ */
+export function parseLyricsToSyllables(lyrics: string): ParsedLyrics {
+  const rawLines = lyrics
+    .split(/\n+|\s*\/\s*/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  const phrases: string[][] = [];
+  const syllables: Syllable[] = [];
+
+  rawLines.forEach((line, phraseIndex) => {
+    const rawTokens = line.split(/\s+/).filter((t) => t.length > 0);
+    const phraseWords: string[] = [];
+
+    rawTokens.forEach((token) => {
+      const cleanWord = token.replace(/-/g, '').replace(/^[^a-zA-Z0-9']+|[^a-zA-Z0-9']+$/g, '');
+      if (!cleanWord) return;
+      const wordIdx = phraseWords.length;
+      phraseWords.push(cleanWord);
+      const wordSylls = syllabifyWord(token, phraseIndex, wordIdx);
+      for (const s of wordSylls) {
+        syllables.push(s);
+      }
+    });
+
+    if (phraseWords.length > 0) {
+      phrases.push(phraseWords);
+    }
+  });
+
+  if (syllables.length === 0) {
+    phrases.push(['ah']);
+    syllables.push({
+      text: 'ah',
+      word: 'ah',
+      onset: [],
+      nucleus: 'AA',
+      coda: [],
+      isWordStart: true,
+      isWordEnd: true,
+      phraseIndex: 0,
+      wordIndexInPhrase: 0,
+      source: 'dict',
+    });
+  }
+
+  return { syllables, phrases };
+}

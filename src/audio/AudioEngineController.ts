@@ -1,0 +1,406 @@
+import workletCode from 'virtual:vocalwire-worklet-code';
+import { ChoirEngine, VoiceControlUpdate } from '../dsp/ChoirEngine';
+import {
+  CompiledChoirScore,
+  DEFAULT_SAMPLE_RATE,
+  EngineGlobalParams,
+  MAX_VOICES,
+  ManualPokePayload,
+  VoiceTelemetry,
+  createVoiceTelemetry,
+  unpackTelemetry,
+} from '../dsp/types';
+
+interface WorkletTelemetryMessage {
+  type: 'telemetry';
+  voiceCount: number;
+  samplePosition: number;
+  isPlaying: boolean;
+  packed: Float32Array;
+  labels: Array<{
+    voiceId: string;
+    name: string;
+    role: string;
+    color: string;
+    muted: boolean;
+    solo: boolean;
+    activePhoneme: string;
+    activeSyllable: string;
+    activeWord: string;
+  }>;
+}
+
+export class AudioEngineController {
+  private audioCtx: AudioContext | null = null;
+  private workletNode: AudioWorkletNode | null = null;
+  private scriptNode: ScriptProcessorNode | null = null;
+  private fallbackEngine: ChoirEngine | null = null;
+  private initPromise: Promise<void> | null = null;
+  private usingFallback = false;
+
+  // Idle / preview local engine used before AudioContext starts
+  private readonly idleEngine = new ChoirEngine(DEFAULT_SAMPLE_RATE);
+
+  private currentScore: CompiledChoirScore | null = null;
+  private globalParams: EngineGlobalParams = {
+    formantSpread: 1.0,
+    genderShift: 0.0,
+    reverbMix: 0.36,
+    masterGain: 0.85,
+  };
+
+  private readonly telemetryList: VoiceTelemetry[] = Array.from(
+    { length: MAX_VOICES },
+    (_, i) => createVoiceTelemetry({ id: `voice-${i}` }),
+  );
+  private voiceCount = 0;
+  private samplePosition = 0;
+  private isPlaying = false;
+  private sampleRate = DEFAULT_SAMPLE_RATE;
+
+  public onPlaybackEnded?: () => void;
+  public onAudioBackendReady?: (mode: 'worklet' | 'script') => void;
+
+  public getSampleRate(): number {
+    return this.sampleRate;
+  }
+
+  public getBackendMode(): 'idle' | 'worklet' | 'script' {
+    if (!this.audioCtx) return 'idle';
+    return this.usingFallback ? 'script' : 'worklet';
+  }
+
+  public async ensureStarted(): Promise<void> {
+    if (this.audioCtx) {
+      if (this.audioCtx.state === 'suspended') {
+        await this.audioCtx.resume();
+      }
+      return;
+    }
+    if (this.initPromise) {
+      return this.initPromise;
+    }
+
+    this.initPromise = (async () => {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx({ sampleRate: DEFAULT_SAMPLE_RATE });
+      this.audioCtx = ctx;
+      this.sampleRate = ctx.sampleRate;
+
+      let workletLoaded = false;
+      if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+        const blob = new Blob([workletCode], { type: 'application/javascript' });
+        const blobUrl = URL.createObjectURL(blob);
+        try {
+          await ctx.audioWorklet.addModule(blobUrl);
+          const node = new AudioWorkletNode(ctx, 'vocalwire-processor', {
+            numberOfInputs: 0,
+            numberOfOutputs: 1,
+            outputChannelCount: [2],
+          });
+          node.port.onmessage = (event: MessageEvent<WorkletTelemetryMessage>) => {
+            if (event.data?.type === 'telemetry') {
+              this.handleWorkletTelemetry(event.data);
+            }
+          };
+          node.connect(ctx.destination);
+          this.workletNode = node;
+          this.usingFallback = false;
+          workletLoaded = true;
+          this.onAudioBackendReady?.('worklet');
+        } catch {
+          workletLoaded = false;
+        } finally {
+          URL.revokeObjectURL(blobUrl);
+        }
+      }
+
+      if (!workletLoaded) {
+        this.initFallbackScriptProcessor(ctx);
+      }
+
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+
+      // Sync current score & parameters into newly started audio processor
+      if (this.currentScore) {
+        this.postToBackend({
+          type: 'loadScore',
+          score: this.currentScore,
+          preservePlaybackState: true,
+        });
+        this.postToBackend({ type: 'seek', samplePosition: this.samplePosition });
+      }
+      this.postToBackend({ type: 'setParams', params: this.globalParams });
+      if (this.isPlaying) {
+        this.postToBackend({ type: 'play' });
+      }
+    })();
+
+    return this.initPromise;
+  }
+
+  private initFallbackScriptProcessor(ctx: AudioContext): void {
+    const engine = new ChoirEngine(ctx.sampleRate);
+    this.fallbackEngine = engine;
+    this.usingFallback = true;
+
+    const bufferSize = 1024;
+    const node = ctx.createScriptProcessor(bufferSize, 0, 2);
+    const tmpL = new Float32Array(bufferSize);
+    const tmpR = new Float32Array(bufferSize);
+
+    node.onaudioprocess = (ev: AudioProcessingEvent) => {
+      const outL = ev.outputBuffer.getChannelData(0);
+      const outR = ev.outputBuffer.getChannelData(1);
+      engine.processBlock(tmpL, tmpR, bufferSize);
+      outL.set(tmpL);
+      outR.set(tmpR);
+
+      const wasPlaying = this.isPlaying;
+      this.samplePosition = engine.samplePosition;
+      this.isPlaying = engine.isPlaying;
+      this.voiceCount = engine.getVoiceCount();
+
+      const snaps = engine.captureTelemetry();
+      for (let i = 0; i < this.voiceCount; i++) {
+        this.copyTelemetry(snaps[i], this.telemetryList[i]);
+      }
+
+      if (wasPlaying && !this.isPlaying) {
+        this.onPlaybackEnded?.();
+      }
+    };
+
+    node.connect(ctx.destination);
+    this.scriptNode = node;
+    this.onAudioBackendReady?.('script');
+  }
+
+  private copyTelemetry(src: VoiceTelemetry, dst: VoiceTelemetry): void {
+    dst.voiceId = src.voiceId;
+    dst.name = src.name;
+    dst.role = src.role;
+    dst.color = src.color;
+    dst.muted = src.muted;
+    dst.solo = src.solo;
+    dst.diameters.set(src.diameters);
+    dst.noseDiameters.set(src.noseDiameters);
+    dst.pressures.set(src.pressures);
+    dst.nosePressures.set(src.nosePressures);
+    dst.velum = src.velum;
+    dst.jawOpening = src.jawOpening;
+    dst.lipAperture = src.lipAperture;
+    dst.lipProtrusion = src.lipProtrusion;
+    dst.tongueIndex = src.tongueIndex;
+    dst.tongueDiameter = src.tongueDiameter;
+    dst.constrictionIndex = src.constrictionIndex;
+    dst.constrictionDiameter = src.constrictionDiameter;
+    dst.pitchHz = src.pitchHz;
+    dst.voicing = src.voicing;
+    dst.tenseness = src.tenseness;
+    dst.glottalEnergy = src.glottalEnergy;
+    dst.turbulenceEnergy = src.turbulenceEnergy;
+    dst.turbulenceIndex = src.turbulenceIndex;
+    dst.tractLengthScale = src.tractLengthScale;
+    dst.midiNote = src.midiNote;
+    dst.activePhoneme = src.activePhoneme;
+    dst.activeSyllable = src.activeSyllable;
+    dst.activeWord = src.activeWord;
+  }
+
+  private handleWorkletTelemetry(msg: WorkletTelemetryMessage): void {
+    const wasPlaying = this.isPlaying;
+    this.voiceCount = msg.voiceCount;
+    this.samplePosition = msg.samplePosition;
+    this.isPlaying = msg.isPlaying;
+
+    for (let i = 0; i < msg.voiceCount; i++) {
+      const dst = this.telemetryList[i];
+      unpackTelemetry(msg.packed, i, dst);
+      const lbl = msg.labels[i];
+      if (lbl) {
+        dst.voiceId = lbl.voiceId;
+        dst.name = lbl.name;
+        dst.role = lbl.role;
+        dst.color = lbl.color;
+        dst.muted = lbl.muted;
+        dst.solo = lbl.solo;
+        dst.activePhoneme = lbl.activePhoneme;
+        dst.activeSyllable = lbl.activeSyllable;
+        dst.activeWord = lbl.activeWord;
+      }
+    }
+
+    if (wasPlaying && !this.isPlaying) {
+      this.onPlaybackEnded?.();
+    }
+  }
+
+  private postToBackend(cmd: Record<string, unknown>): void {
+    if (this.workletNode) {
+      this.workletNode.port.postMessage(cmd);
+    } else if (this.fallbackEngine) {
+      switch (cmd.type) {
+        case 'loadScore':
+          this.fallbackEngine.loadScore(
+            cmd.score as CompiledChoirScore,
+            cmd.preservePlaybackState as boolean | undefined,
+          );
+          break;
+        case 'play':
+          this.fallbackEngine.play();
+          break;
+        case 'pause':
+          this.fallbackEngine.pause();
+          break;
+        case 'stop':
+          this.fallbackEngine.stop();
+          break;
+        case 'seek':
+          this.fallbackEngine.seek(cmd.samplePosition as number);
+          break;
+        case 'setParams':
+          this.fallbackEngine.setParams(cmd.params as Partial<EngineGlobalParams>);
+          break;
+        case 'setVoiceControl':
+          this.fallbackEngine.setVoiceControl(cmd.update as VoiceControlUpdate);
+          break;
+        case 'manualPoke':
+          this.fallbackEngine.applyManualPoke(cmd.payload as ManualPokePayload);
+          break;
+      }
+    }
+  }
+
+  public loadScore(score: CompiledChoirScore, preservePlaybackState = false): void {
+    this.currentScore = score;
+    this.idleEngine.loadScore(score, preservePlaybackState);
+    this.voiceCount = this.idleEngine.getVoiceCount();
+
+    if (!preservePlaybackState) {
+      this.samplePosition = 0;
+      this.isPlaying = false;
+    }
+
+    // Update idle telemetry immediately for responsive UI before AudioContext starts
+    if (!this.audioCtx || !this.isPlaying) {
+      this.syncIdleTelemetry();
+    }
+
+    this.postToBackend({ type: 'loadScore', score, preservePlaybackState });
+  }
+
+  private syncIdleTelemetry(): void {
+    const snaps = this.idleEngine.captureTelemetry();
+    const count = this.idleEngine.getVoiceCount();
+    this.voiceCount = count;
+    for (let i = 0; i < count; i++) {
+      this.copyTelemetry(snaps[i], this.telemetryList[i]);
+    }
+  }
+
+  public async play(): Promise<void> {
+    await this.ensureStarted();
+    if (this.currentScore && this.samplePosition >= this.currentScore.durationSamples) {
+      this.seek(0);
+    }
+    this.isPlaying = true;
+    this.postToBackend({ type: 'play' });
+  }
+
+  public pause(): void {
+    this.isPlaying = false;
+    this.postToBackend({ type: 'pause' });
+  }
+
+  public stop(): void {
+    this.isPlaying = false;
+    this.samplePosition = 0;
+    this.idleEngine.stop();
+    this.syncIdleTelemetry();
+    this.postToBackend({ type: 'stop' });
+  }
+
+  public seek(samplePos: number): void {
+    const dur = this.currentScore?.durationSamples ?? 0;
+    const clamped = Math.max(0, Math.min(Math.floor(samplePos), dur));
+    this.samplePosition = clamped;
+    this.idleEngine.seek(clamped);
+    if (!this.audioCtx) {
+      this.syncIdleTelemetry();
+    }
+    this.postToBackend({ type: 'seek', samplePosition: clamped });
+  }
+
+  public setParams(partial: Partial<EngineGlobalParams>): void {
+    this.globalParams = { ...this.globalParams, ...partial };
+    this.idleEngine.setParams(partial);
+    if (!this.audioCtx) {
+      this.syncIdleTelemetry();
+    }
+    this.postToBackend({ type: 'setParams', params: partial });
+  }
+
+  public setVoiceControl(update: VoiceControlUpdate): void {
+    this.idleEngine.setVoiceControl(update);
+    if (!this.audioCtx) {
+      this.syncIdleTelemetry();
+    } else if (this.telemetryList[update.voiceIndex]) {
+      const dst = this.telemetryList[update.voiceIndex];
+      if (update.muted !== undefined) dst.muted = update.muted;
+      if (update.solo !== undefined) dst.solo = update.solo;
+      if (update.tractLengthScale !== undefined) {
+        dst.tractLengthScale = this.idleEngine.voices[update.voiceIndex].effectiveTractScale;
+      }
+    }
+    this.postToBackend({ type: 'setVoiceControl', update });
+  }
+
+  public async setManualPoke(payload: ManualPokePayload): Promise<void> {
+    if (payload.active) {
+      await this.ensureStarted();
+    }
+    this.idleEngine.applyManualPoke(payload);
+    if (!this.audioCtx) {
+      // Step idle engine briefly so visual tongue responds even if audio couldn't start
+      const dummyL = new Float32Array(256);
+      const dummyR = new Float32Array(256);
+      this.idleEngine.processBlock(dummyL, dummyR, 256);
+      this.syncIdleTelemetry();
+    }
+    this.postToBackend({ type: 'manualPoke', payload });
+  }
+
+  public getLatestTelemetry(): {
+    voices: VoiceTelemetry[];
+    voiceCount: number;
+    samplePosition: number;
+    isPlaying: boolean;
+  } {
+    return {
+      voices: this.telemetryList,
+      voiceCount: this.voiceCount,
+      samplePosition: this.samplePosition,
+      isPlaying: this.isPlaying,
+    };
+  }
+
+  public dispose(): void {
+    if (this.workletNode) {
+      this.workletNode.disconnect();
+      this.workletNode = null;
+    }
+    if (this.scriptNode) {
+      this.scriptNode.disconnect();
+      this.scriptNode = null;
+    }
+    if (this.audioCtx) {
+      void this.audioCtx.close();
+      this.audioCtx = null;
+    }
+  }
+}

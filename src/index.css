@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+:root {
+  --bg-void: #05070a;
+  --bg-panel: #0b1018;
+  --bg-elevated: #111824;
+  --border-subtle: rgba(148, 179, 214, 0.14);
+  --border-glow: rgba(0, 240, 255, 0.32);
+  --neon-cyan: #00f0ff;
+  --neon-magenta: #ff2e93;
+  --neon-amber: #ffb020;
+  --neon-emerald: #00e5a0;
+  --text-primary: #e6edf7;
+  --text-muted: #7f8fa8;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: var(--bg-void);
+    color: var(--text-primary);
+    font-family: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}
+
+.studio-surface {
+  background: linear-gradient(180deg, rgba(16, 23, 34, 0.92) 0%, rgba(9, 13, 20, 0.96) 100%);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.studio-inset {
+  background: rgba(5, 7, 11, 0.78);
+  border: 1px solid rgba(148, 179, 214, 0.12);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+/* Custom sleek neon range sliders */
+input[type='range'].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  height: 18px;
+}
+
+input[type='range'].studio-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(0, 240, 255, 0.28), rgba(148, 179, 214, 0.16));
+}
+
+input[type='range'].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #00f0ff;
+  border: 1.5px solid #05070a;
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.75);
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+input[type='range'].studio-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.18);
+  background: #7cf7ff;
+}
+
+input[type='range'].studio-slider.slider-magenta::-webkit-slider-thumb {
+  background: #ff2e93;
+  box-shadow: 0 0 8px rgba(255, 46, 147, 0.75);
+}
+
+input[type='range'].studio-slider.slider-amber::-webkit-slider-thumb {
+  background: #ffb020;
+  box-shadow: 0 0 8px rgba(255, 176, 32, 0.75);
+}
+
+input[type='range'].studio-slider.slider-emerald::-webkit-slider-thumb {
+  background: #00e5a0;
+  box-shadow: 0 0 8px rgba(0, 229, 160, 0.75);
+}
+
+input[type='range'].studio-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 179, 214, 0.2);
+}
+
+input[type='range'].studio-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #00f0ff;
+  border: 1.5px solid #05070a;
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.75);
+}
+
+/* Custom dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #05070a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(127, 143, 168, 0.28);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 240, 255, 0.45);
+}
