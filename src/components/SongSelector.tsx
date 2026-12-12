@@ -177,7 +177,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
       return;
     }
 
-    if (ev.key === 'Enter' || ev.key === ' ') {
+    if (ev.key === 'Enter') {
       const target = ev.target as HTMLElement | null;
       if (target?.dataset.importMidiBtn === 'true') {
         return;
@@ -202,7 +202,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
     >
       <div
         className={`w-full sm:w-auto flex items-stretch studio-inset rounded-lg transition ${
-          open ? 'border-[#00f0ff]/45 shadow-[0_0_18px_rgba(0,240,255,0.14)]' : 'hover:border-white/25'
+          open ? 'border-white/30' : 'hover:border-white/25'
         }`}
       >
         <button
@@ -218,14 +218,14 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
         >
           <span className="relative flex items-center justify-center w-6 h-6 rounded-md bg-[#0b1018] border border-white/10 shrink-0">
             {isActiveMidi ? (
-              <FileAudio className="w-3.5 h-3.5 text-[#ffb020]" />
+              <FileAudio className="w-3.5 h-3.5 text-[#d4a359]" />
             ) : (
-              <Music2 className="w-3.5 h-3.5 text-[#00f0ff]" />
+              <Music2 className="w-3.5 h-3.5 text-[#cbd5e1]" />
             )}
             {isPlaying && (
               <span
                 aria-hidden="true"
-                className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#00f0ff] shadow-[0_0_6px_#00f0ff] animate-pulse"
+                className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#e2e8f0] animate-pulse"
               />
             )}
           </span>
@@ -243,7 +243,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
 
           <ChevronDown
             className={`w-3.5 h-3.5 text-[#7f8fa8] shrink-0 transition-transform duration-150 ${
-              open ? 'rotate-180 text-[#00f0ff]' : ''
+              open ? 'rotate-180 text-[#eef5ff]' : ''
             }`}
           />
         </button>
@@ -256,7 +256,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
             onClick={() => handleStepSong(-1)}
             title="Previous song"
             aria-label="Previous song"
-            className="p-2.5 sm:p-1.5 rounded-md text-[#8fa1bc] hover:text-[#00f0ff] hover:bg-white/[0.05] disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
+            className="p-2.5 sm:p-1.5 rounded-md text-[#8fa1bc] hover:text-[#eef5ff] hover:bg-white/[0.05] disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
@@ -267,7 +267,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
             onClick={() => handleStepSong(1)}
             title="Next song"
             aria-label="Next song"
-            className="p-2.5 sm:p-1.5 rounded-md text-[#8fa1bc] hover:text-[#00f0ff] hover:bg-white/[0.05] disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
+            className="p-2.5 sm:p-1.5 rounded-md text-[#8fa1bc] hover:text-[#eef5ff] hover:bg-white/[0.05] disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer"
           >
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
@@ -276,7 +276,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
 
       {open && (
         <div
-          className="absolute left-0 right-0 sm:right-auto top-full mt-2 z-40 sm:w-[420px] studio-surface song-menu-popover rounded-xl border border-[#00f0ff]/30 shadow-[0_20px_50px_rgba(0,0,0,0.78)] backdrop-blur-md overflow-hidden"
+          className="absolute left-0 right-0 sm:right-auto top-full mt-2 z-40 sm:w-[420px] studio-surface song-menu-popover rounded-xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.78)] backdrop-blur-md overflow-hidden"
         >
           {/* Header strip */}
           <div className="flex items-center justify-between px-3.5 py-2 border-b border-white/10 bg-[#05070a]/65">
@@ -284,17 +284,11 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
               <span className="font-mono text-[10px] tracking-wider uppercase text-[#7f8fa8]">
                 CHOIR ARRANGEMENTS
               </span>
-              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#00f0ff]/12 text-[#00f0ff] border border-[#00f0ff]/25">
+              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-[#cbd5e1] border border-white/15">
                 {songs.length} SONGS
               </span>
             </div>
-            <span
-              className={`font-mono text-[10px] px-1.5 py-0.5 rounded border ${
-                language === 'no'
-                  ? 'bg-[#00e5a0]/12 text-[#00e5a0] border-[#00e5a0]/30'
-                  : 'bg-[#00f0ff]/10 text-[#00f0ff] border-[#00f0ff]/25'
-              }`}
-            >
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border bg-white/[0.07] text-[#cbd5e1] border-white/15">
               {language.toUpperCase()}
             </span>
           </div>
@@ -326,7 +320,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
                   onClick={() => commitSelection(song.id)}
                   className={`w-full text-left rounded-lg px-3 py-2.5 border transition cursor-pointer flex flex-col gap-1 ${
                     isActive
-                      ? 'bg-[#00f0ff]/10 border-[#00f0ff]/45 shadow-[0_0_16px_rgba(0,240,255,0.12)]'
+                      ? 'bg-white/[0.10] border-white/25'
                       : isHighlighted
                         ? 'bg-white/[0.06] border-white/20'
                         : 'bg-[#0b1018]/60 border-white/[0.06] hover:bg-white/[0.04] hover:border-white/15'
@@ -342,20 +336,20 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
                             className="inline-flex items-end gap-[2px] h-3"
                           >
                             <span
-                              className="w-[2.5px] h-full rounded-full bg-[#00f0ff] song-eq-bar"
+                              className="w-[2.5px] h-full rounded-full bg-[#e2e8f0] song-eq-bar"
                               style={{ animationDelay: '0ms' }}
                             />
                             <span
-                              className="w-[2.5px] h-full rounded-full bg-[#00f0ff] song-eq-bar"
+                              className="w-[2.5px] h-full rounded-full bg-[#e2e8f0] song-eq-bar"
                               style={{ animationDelay: '180ms' }}
                             />
                             <span
-                              className="w-[2.5px] h-full rounded-full bg-[#00f0ff] song-eq-bar"
+                              className="w-[2.5px] h-full rounded-full bg-[#e2e8f0] song-eq-bar"
                               style={{ animationDelay: '340ms' }}
                             />
                           </span>
                         ) : isActive ? (
-                          <Check className="w-3.5 h-3.5 text-[#00f0ff]" />
+                          <Check className="w-3.5 h-3.5 text-[#eef5ff]" />
                         ) : (
                           <span className="font-mono text-[10px] text-[#5e708b]">
                             {String(idx + 1).padStart(2, '0')}
@@ -372,7 +366,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
                       </span>
 
                       {isMidi && (
-                        <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-[#ffb020]/15 text-[#ffb020] border border-[#ffb020]/30 shrink-0">
+                        <span className="font-mono text-[9px] uppercase px-1.5 py-0.5 rounded bg-amber-300/12 text-amber-200 border border-amber-300/25 shrink-0">
                           MIDI
                         </span>
                       )}
@@ -414,7 +408,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
                         {song.tracks.length}V
                       </span>
                       {song.norwegianLyrics && (
-                        <span className="font-mono text-[9px] px-1 py-0.5 rounded bg-[#00e5a0]/10 text-[#00e5a0] border border-[#00e5a0]/25">
+                        <span className="font-mono text-[9px] px-1 py-0.5 rounded bg-white/[0.07] text-[#cbd5e1] border border-white/15">
                           EN/NO
                         </span>
                       )}
@@ -434,9 +428,9 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
                 setOpen(false);
                 onTriggerImportMidi();
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-[#d6e4f7] hover:text-[#ffb020] bg-[#111824] hover:bg-[#182233] border border-white/10 hover:border-[#ffb020]/35 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium text-[#d6e4f7] hover:text-[#eef5ff] bg-[#111824] hover:bg-[#182233] border border-white/10 hover:border-white/25 transition cursor-pointer"
             >
-              <FileAudio className="w-3.5 h-3.5 text-[#ffb020]" />
+              <FileAudio className="w-3.5 h-3.5 text-[#94a3b8]" />
               Import MIDI (.mid)...
             </button>
 

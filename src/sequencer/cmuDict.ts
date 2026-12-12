@@ -9982,6 +9982,7 @@ wages:W EY JH IH Z
 rolling:R OW L IH NG
 gently:JH EH N T L IY
 winds:W IH N D Z
+memry:M EH M R IY
 `;
 
 let parsedMap: Map<string, PhonemeCode[]> | null = null;

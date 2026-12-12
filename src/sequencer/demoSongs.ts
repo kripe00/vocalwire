@@ -759,15 +759,15 @@ const WILD_ROVER_CHORDS: Array<[number, number, number, number, number, boolean?
 
 /**
  * Demo 7: "The Parting Glass"
- * 5-voice deep Irish/Scottish minor choir (with Sub-Bass) in E Minor (4/4 time, 130 beats = 92.9s @ 84 BPM).
- * Verse 1 + Verse 2 = 133 syllable-matched chord events.
+ * 5-voice deep Irish/Scottish minor choir (with Sub-Bass) in E Minor (4/4 time, 135 beats = 92.0s @ 88 BPM).
+ * Authentic traditional melody from Henrik Norbeck archive (hn-song-39), Verse 1 + Verse 2 = 132 syllables (169 pitched notes).
  */
 const PARTING_GLASS_LYRICS = `Of all the mon-ey that e'er I spent
 I spent it in good com-pa-ny
 And all the harm that e'er I've done
 A-las it was to none but me
 And all I've done for want of wit
-To mem-o-ry now I can't re-call
+To mem-ry now I can't re-call
 So fill to me the part-ing glass
 Good-night and joy be with you all
 
@@ -785,7 +785,7 @@ Jeg bruk-te dem i go-de lag
 Og all den ska-de jeg har gjort
 Den ram-met in-gen enn meg selv
 Og alt jeg gjor-de u-ten vett
-Det hus-ker jeg ei len-ger i kveld
+Det hus-ker jeg ei nå i kveld
 Så fyll mitt av-skjeds-glass på nytt
 God natt og gle-de med hver venn
 
@@ -798,147 +798,141 @@ At jeg må gå og du blir her
 Så rei-ser jeg meg stil-le nå
 God natt og gle-de med hver venn`;
 
-// 5-voice chord format: [durationBeats, subBass, bass, baritone, tenor, lead]
-const PARTING_GLASS_V1_CHORDS: Array<[number, number, number, number, number, number]> = [
-  // Line 1 (9): Of all | the mon-ey that e'er I | spent
+// 5-voice chord format: [durationBeats, subBass, bass, baritone, tenor, lead, melisma?]
+const PARTING_GLASS_L1_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // 9 syl, 11 notes: Of[BA] all[G2] the[E2] mon-[E] ey[E] that[DE] e'er[G2] I[G2] spent[A4]
   [0.5, 40, 47, 52, 55, 59],
-  [0.5, 40, 47, 52, 54, 57],
-  [1.0, 40, 47, 52, 55, 55],
-  [0.5, 40, 47, 47, 52, 52],
-  [0.5, 40, 47, 47, 52, 52],
-  [0.5, 38, 45, 50, 50, 50],
-  [0.5, 38, 45, 50, 50, 52],
-  [1.0, 38, 47, 50, 55, 55],
-  [3.0, 43, 47, 50, 55, 55],
-
-  // Line 2 (8): I | spent it in good com-pa- | ny
-  [1.0, 43, 47, 50, 55, 55],
-  [1.0, 40, 48, 52, 55, 57],
-  [0.5, 40, 47, 52, 55, 59],
-  [0.5, 40, 47, 52, 55, 59],
-  [1.0, 43, 47, 50, 55, 62],
-  [0.5, 43, 47, 50, 55, 59],
-  [0.5, 38, 45, 50, 54, 57],
-  [3.0, 38, 45, 50, 54, 57],
-
-  // Line 3 (8): And all | the harm that e'er I've | done
-  [0.5, 40, 47, 52, 55, 59],
-  [0.5, 40, 47, 52, 54, 57],
+  [0.5, 40, 47, 52, 54, 57, true],
   [1.0, 40, 47, 52, 55, 55],
   [1.0, 40, 47, 47, 52, 52],
+  [0.5, 40, 47, 47, 52, 52],
+  [0.5, 36, 48, 52, 52, 52],
   [0.5, 38, 45, 50, 50, 50],
-  [0.5, 38, 45, 50, 50, 52],
-  [1.0, 38, 47, 50, 55, 55],
-  [3.0, 43, 47, 50, 55, 55],
-
-  // Line 4 (8): A-las | it was to none but | me
-  [0.5, 40, 47, 52, 55, 55],
-  [0.5, 40, 47, 52, 54, 57],
-  [1.0, 40, 47, 52, 55, 59],
-  [1.0, 36, 48, 52, 55, 59],
-  [0.5, 36, 48, 52, 55, 57],
-  [1.0, 38, 47, 50, 55, 55],
-  [0.5, 38, 45, 50, 54, 54],
-  [3.0, 40, 47, 52, 52, 52],
-
-  // Line 5 (8): And | all I've done for want of | wit
-  [1.0, 40, 47, 52, 55, 59],
-  [1.0, 43, 47, 50, 55, 59],
-  [0.5, 43, 47, 50, 55, 62],
-  [0.5, 36, 48, 52, 55, 64],
-  [1.0, 43, 47, 50, 55, 62],
-  [0.5, 43, 47, 50, 55, 59],
-  [0.5, 38, 45, 50, 54, 57],
-  [3.0, 43, 47, 50, 55, 55],
-
-  // Line 6 (9): To | mem-o-ry now I can't re- | call
+  [0.5, 38, 45, 50, 50, 52, true],
   [1.0, 43, 47, 50, 55, 55],
-  [0.5, 43, 47, 50, 55, 59],
-  [0.5, 43, 47, 50, 55, 59],
-  [0.5, 43, 47, 50, 55, 62],
-  [1.0, 36, 48, 52, 55, 64],
-  [0.5, 43, 47, 50, 55, 62],
-  [0.5, 43, 47, 50, 55, 59],
-  [0.5, 38, 45, 50, 54, 57],
-  [3.0, 38, 45, 50, 54, 57],
+  [1.0, 43, 47, 50, 55, 55],
+  [2.0, 33, 45, 52, 55, 57],
+];
 
-  // Line 7 (8): So fill | to me the part-ing | glass
+const PARTING_GLASS_L3_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // 8 syl, 10 notes: And[BA] all[G2] the[E2] harm[E2] that[DE] e'er[G2] I've[G2] done[A4]
   [0.5, 40, 47, 52, 55, 59],
-  [0.5, 40, 47, 52, 54, 57],
+  [0.5, 40, 47, 52, 54, 57, true],
   [1.0, 40, 47, 52, 55, 55],
-  [1.0, 36, 48, 52, 52, 52],
+  [1.0, 40, 47, 47, 52, 52],
+  [1.0, 40, 47, 47, 52, 52],
   [0.5, 38, 45, 50, 50, 50],
-  [0.5, 38, 45, 50, 50, 52],
-  [1.0, 38, 47, 50, 55, 55],
-  [3.0, 43, 47, 50, 55, 55],
+  [0.5, 38, 45, 50, 50, 52, true],
+  [1.0, 43, 47, 50, 55, 55],
+  [1.0, 43, 47, 50, 55, 55],
+  [2.0, 33, 45, 52, 55, 57],
+];
 
-  // Line 8 (8): Good-night | and joy be with you | all (+ rest)
-  [0.5, 40, 47, 52, 55, 55],
-  [0.5, 40, 47, 52, 54, 57],
+const PARTING_GLASS_L4_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // 8 syl, 10 notes + rest: A-[G] las[A] it[B2] was[e2] to[dB] none[AB] but[G2] me[E5]
+  [0.5, 43, 47, 50, 55, 55],
+  [0.5, 38, 45, 50, 54, 57],
   [1.0, 40, 47, 52, 55, 59],
-  [1.0, 33, 45, 52, 55, 59],
-  [0.5, 33, 45, 52, 57, 57],
-  [1.0, 35, 47, 50, 55, 55],
-  [0.5, 35, 45, 51, 54, 54],
-  [3.0, 40, 47, 52, 52, 52],
+  [1.0, 36, 48, 52, 55, 64],
+  [0.5, 43, 47, 50, 59, 62],
+  [0.5, 43, 47, 50, 55, 59, true],
+  [0.5, 38, 45, 50, 54, 57],
+  [0.5, 35, 47, 51, 54, 59, true],
+  [1.0, 43, 47, 50, 55, 55],
+  [2.5, 40, 47, 52, 52, 52],
+  [0.5, 0, 0, 0, 0, 0],
+];
+
+const PARTING_GLASS_L5_L6_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Line 5 (8 syl, 12 notes + rest): And[B2] all[dB] I've[de] done[d3] for[e] want[dB] of[de] wit[d3]
+  [1.0, 40, 47, 52, 55, 59],
+  [0.5, 43, 47, 50, 55, 62],
+  [0.5, 43, 47, 50, 55, 59, true],
+  [0.5, 43, 47, 50, 55, 62],
+  [0.5, 36, 48, 52, 55, 64, true],
+  [1.5, 43, 47, 50, 55, 62],
+  [0.5, 36, 48, 52, 55, 64],
+  [0.5, 43, 47, 50, 55, 62],
+  [0.5, 43, 47, 50, 55, 59, true],
+  [0.5, 43, 47, 50, 55, 62],
+  [0.5, 36, 48, 52, 55, 64, true],
+  [1.5, 38, 45, 50, 54, 62],
+  [0.5, 0, 0, 0, 0, 0],
+
+  // Line 6 (8 syl, 10 notes + rest): To[A] mem-[B] ry[c2] now[cB] I[A2] can't[GA] re-[B2] call[D5]
+  [0.5, 38, 45, 50, 54, 57],
+  [0.5, 40, 47, 52, 55, 59],
+  [1.0, 36, 48, 52, 55, 60],
+  [0.5, 36, 48, 52, 55, 60],
+  [0.5, 43, 47, 50, 55, 59, true],
+  [1.0, 33, 45, 52, 55, 57],
+  [0.5, 43, 47, 50, 55, 55],
+  [0.5, 38, 45, 50, 54, 57, true],
+  [1.0, 43, 47, 50, 55, 59],
+  [2.5, 38, 45, 45, 50, 50],
+  [0.5, 0, 0, 0, 0, 0],
+];
+
+const PARTING_GLASS_V1_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...PARTING_GLASS_L1_CHORDS,
+  // Line 2 (8 syl, 11 notes + rest): I[G] spent[A] it[B2] in[Bc] good[BA] com-[GA] pa-[B2] ny[D5]
+  [0.5, 43, 47, 50, 55, 55],
+  [0.5, 38, 45, 50, 54, 57],
+  [1.0, 40, 47, 52, 55, 59],
+  [0.5, 40, 47, 52, 55, 59],
+  [0.5, 36, 48, 52, 55, 60, true],
+  [0.5, 43, 47, 50, 55, 59],
+  [0.5, 38, 45, 50, 54, 57, true],
+  [0.5, 43, 47, 50, 55, 55],
+  [0.5, 38, 45, 50, 54, 57, true],
+  [1.0, 43, 47, 50, 55, 59],
+  [2.5, 38, 45, 45, 50, 50],
+  [0.5, 0, 0, 0, 0, 0],
+  ...PARTING_GLASS_L3_CHORDS,
+  ...PARTING_GLASS_L4_CHORDS,
+  ...PARTING_GLASS_L5_L6_CHORDS,
+  ...PARTING_GLASS_L3_CHORDS,
+  ...PARTING_GLASS_L4_CHORDS,
   [1.0, 0, 0, 0, 0, 0],
 ];
 
-const PARTING_GLASS_V2_CHORDS: Array<[number, number, number, number, number, number]> = [
-  // Line 1 (9): Of all | the com-rades that e'er I | had
-  ...PARTING_GLASS_V1_CHORDS.slice(0, 9),
-
-  // Line 2 (9): They're sor- | ry for my go-ing a- | way
+const PARTING_GLASS_V2_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...PARTING_GLASS_L1_CHORDS,
+  // Line 2 (9 syl, 11 notes + rest): They're[G] sor-[A] ry[B2] for[Bc] my[BA] go-[G] ing[A] a-[B2] way[D5]
   [0.5, 43, 47, 50, 55, 55],
-  [0.5, 43, 47, 50, 55, 55],
-  [1.0, 40, 48, 52, 55, 57],
-  [0.5, 40, 47, 52, 55, 59],
-  [0.5, 40, 47, 52, 55, 59],
-  [1.0, 43, 47, 50, 55, 62],
-  [0.5, 43, 47, 50, 55, 59],
   [0.5, 38, 45, 50, 54, 57],
-  [3.0, 38, 45, 50, 54, 57],
-
-  // Line 3 (9): And all | the sweet-hearts that e'er I | had
-  ...PARTING_GLASS_V1_CHORDS.slice(0, 9),
-
-  // Line 4 (8): They'd wish | me one more day to | stay
-  ...PARTING_GLASS_V1_CHORDS.slice(25, 33),
-
-  // Line 5 (8): But | since it falls un-to my | lot
-  ...PARTING_GLASS_V1_CHORDS.slice(33, 41),
-
-  // Line 6 (8): That | I should rise and you should | not
-  [1.0, 43, 47, 50, 55, 55],
+  [1.0, 40, 47, 52, 55, 59],
+  [0.5, 40, 47, 52, 55, 59],
+  [0.5, 36, 48, 52, 55, 60, true],
+  [0.5, 43, 47, 50, 55, 59],
+  [0.5, 38, 45, 50, 54, 57, true],
+  [0.5, 43, 47, 50, 55, 55],
+  [0.5, 38, 45, 50, 54, 57],
   [1.0, 43, 47, 50, 55, 59],
-  [0.5, 43, 47, 50, 55, 62],
-  [1.0, 36, 48, 52, 55, 64],
-  [0.5, 43, 47, 50, 55, 62],
-  [0.5, 43, 47, 50, 55, 59],
-  [0.5, 38, 45, 50, 54, 57],
-  [3.0, 38, 45, 50, 54, 57],
-
-  // Line 7 (8): I'll gent- | ly rise and soft-ly | call
-  ...PARTING_GLASS_V1_CHORDS.slice(50, 58),
-
-  // Line 8 (8): Good-night | and joy be with you | all (final 4.0-beat hold)
-  ...PARTING_GLASS_V1_CHORDS.slice(58, 65),
+  [2.5, 38, 45, 45, 50, 50],
+  [0.5, 0, 0, 0, 0, 0],
+  ...PARTING_GLASS_L1_CHORDS,
+  ...PARTING_GLASS_L4_CHORDS,
+  ...PARTING_GLASS_L5_L6_CHORDS,
+  ...PARTING_GLASS_L3_CHORDS,
+  ...PARTING_GLASS_L4_CHORDS.slice(0, -2),
   [4.0, 40, 47, 52, 52, 52],
 ];
 
-const PARTING_GLASS_CHORDS: Array<[number, number, number, number, number, number]> = [
+const PARTING_GLASS_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
   ...PARTING_GLASS_V1_CHORDS,
   ...PARTING_GLASS_V2_CHORDS,
 ];
 
 /**
  * Demo 8: "Leave Her, Johnny"
- * 4-voice traditional sea shanty choir in G Major (4/4 time, 129.5 beats = 71.9s @ 108 BPM).
- * Verse 1 + Chorus 1 + Verse 2 + Chorus 2 = 128 syllable-matched chord events.
+ * 4-voice traditional sea shanty choir in F Major (4/4 time, 128.5 beats = 68.8s @ 112 BPM).
+ * Authentic traditional melody from Henrik Norbeck archive (hn-song-211, transposed to F Major).
+ * Verse 1 + Chorus 1 + Verse 2 + Chorus 2 = 132 syllable-matched chord events (136 pitched notes).
  */
 const LEAVE_HER_JOHNNY_LYRICS = `Oh the times were hard and the wa-ges low
 Leave her John-ny leave her
-I'll pack my bag and go be-low
+And I'll pack my bag and I'll go be-low
 And it's time for us to leave her
 Leave her John-ny leave her
 Oh leave her John-ny leave her
@@ -947,7 +941,7 @@ And it's time for us to leave her
 
 Oh I thought I heard our old cap-tain say
 Leave her John-ny leave her
-To-mor-row you will get your pay
+That to-mor-row morn you will get your pay
 And it's time for us to leave her
 Leave her John-ny leave her
 Oh leave her John-ny leave her
@@ -956,7 +950,7 @@ And it's time for us to leave her`;
 
 const LEAVE_HER_JOHNNY_NO_LYRICS = `Å vår tid var hard og vår hy-re lav
 La hen-ne John-ny gå
-Jeg pak-ker sek-ken min i dag
+Og jeg pak-ker sek-ken og går i land
 Det er tid for oss å gå nå
 La hen-ne John-ny gå
 Å la hen-ne John-ny gå
@@ -965,112 +959,112 @@ Det er tid for oss å gå nå
 
 Å jeg hør-te gam-le kap-tei-nen sa
 La hen-ne John-ny gå
-I mor-gen får du løn-nen din
+At i mor-gen tid-lig du får din lønn
 Det er tid for oss å gå nå
 La hen-ne John-ny gå
 Å la hen-ne John-ny gå
 For vår rei-se er endt og vår vind står still
 Det er tid for oss å gå nå`;
 
-const LEAVE_HER_JOHNNY_SECTION_CHORDS: Array<[number, number, number, number, number]> = [
-  // Verse L1 (10): Oh the | times were hard and the wa-ges | low (+ rest)
-  [0.5, 38, 45, 50, 50],
-  [0.5, 43, 47, 50, 55],
-  [1.0, 43, 47, 50, 55],
-  [0.5, 43, 47, 50, 55],
-  [0.5, 40, 47, 52, 57],
-  [0.5, 40, 47, 55, 59],
-  [0.5, 40, 47, 55, 59],
-  [0.5, 43, 50, 54, 57],
-  [0.5, 43, 47, 50, 55],
-  [2.5, 43, 47, 50, 55],
-  [0.5, 0, 0, 0, 0],
+const LEAVE_HER_JOHNNY_SECTION_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
+  // Verse L1 (10 syl): Oh the | times were hard and the wa-ges low
+  [0.5, 41, 45, 48, 53],
+  [0.5, 36, 48, 52, 55],
+  [1.0, 41, 48, 53, 57],
+  [1.0, 41, 48, 53, 57],
+  [1.0, 41, 48, 53, 57],
+  [0.5, 41, 45, 48, 53],
+  [0.5, 36, 48, 52, 55],
+  [1.0, 41, 48, 53, 57],
+  [1.0, 36, 46, 52, 55],
+  [2.0, 41, 45, 48, 53],
 
-  // Refrain 1 (6): Leave her John-ny | leave her (+ rest)
-  [1.5, 43, 50, 55, 62],
-  [0.5, 43, 50, 55, 59],
-  [1.0, 38, 48, 54, 57],
-  [1.0, 43, 47, 50, 55],
-  [1.5, 38, 45, 54, 57],
-  [2.0, 38, 45, 54, 57],
-  [0.5, 0, 0, 0, 0],
+  // Refrain 1 (6 syl): Leave her John-ny | leave her
+  [1.5, 36, 48, 52, 55],
+  [0.5, 36, 48, 52, 55],
+  [1.5, 36, 46, 52, 55],
+  [0.5, 36, 46, 52, 53],
+  [1.0, 41, 48, 53, 57],
+  [2.0, 41, 48, 53, 60],
 
-  // Verse L2 (8): I'll pack | my bag and go be- | low (+ rest)
-  [0.5, 43, 47, 50, 55],
-  [0.5, 43, 47, 52, 57],
-  [1.0, 43, 50, 55, 59],
-  [1.0, 40, 47, 55, 59],
-  [0.5, 43, 50, 55, 62],
-  [0.5, 43, 50, 55, 59],
-  [1.0, 38, 45, 54, 57],
-  [2.5, 43, 47, 50, 55],
-  [0.5, 0, 0, 0, 0],
-
-  // Refrain 2 (8): And it's | time for us to leave | her (+ rest)
-  [0.5, 38, 45, 50, 50],
-  [0.5, 43, 47, 50, 55],
-  [1.0, 43, 50, 55, 59],
-  [0.5, 48, 52, 55, 57],
-  [0.5, 48, 52, 55, 55],
-  [0.5, 40, 48, 52, 52],
-  [1.5, 38, 48, 50, 54],
-  [2.5, 43, 47, 50, 55],
-  [0.5, 0, 0, 0, 0],
-
-  // Chorus L1 (6): Leave her John-ny | leave her (+ rest)
-  [1.5, 48, 52, 55, 64],
+  // Verse L2 (10 syl): And I'll | pack my bag and I'll go be-low
+  [0.5, 41, 53, 57, 65],
   [0.5, 48, 52, 55, 64],
-  [1.0, 48, 52, 55, 62],
-  [1.0, 43, 50, 55, 59],
-  [1.5, 43, 50, 55, 62],
-  [2.0, 43, 47, 55, 59],
+  [1.0, 46, 53, 58, 62],
+  [1.0, 46, 53, 58, 62],
+  [1.0, 41, 48, 57, 60],
+  [0.5, 41, 48, 53, 57],
+  [0.5, 41, 48, 53, 57],
+  [1.0, 43, 50, 55, 58],
+  [1.0, 36, 48, 52, 55],
+  [1.0, 41, 48, 53, 57],
+
+  // Refrain 2 (8 syl): And it's | time for us to leave her (+ rest)
+  [0.5, 41, 45, 48, 53],
+  [0.5, 36, 48, 52, 55],
+  [1.5, 41, 48, 53, 57],
+  [0.5, 41, 48, 53, 57],
+  [1.5, 41, 48, 53, 57],
+  [0.5, 36, 48, 52, 55],
+  [1.0, 36, 46, 52, 55],
+  [2.5, 41, 45, 48, 53],
   [0.5, 0, 0, 0, 0],
 
-  // Chorus L2 (7): Oh | leave her John-ny leave | her (+ rest)
-  [1.0, 43, 47, 55, 59],
-  [1.0, 43, 50, 55, 62],
-  [0.5, 43, 50, 55, 59],
-  [0.5, 43, 50, 54, 57],
-  [1.0, 43, 47, 50, 55],
-  [1.0, 38, 45, 54, 57],
-  [2.5, 38, 45, 54, 57],
-  [0.5, 0, 0, 0, 0],
+  // Chorus L1 (6 syl, 7 notes): Leave her John-ny | leave [mel] her
+  [1.5, 36, 48, 52, 55],
+  [0.5, 36, 48, 52, 55],
+  [1.5, 36, 46, 52, 55],
+  [0.5, 36, 46, 52, 53],
+  [0.5, 41, 48, 53, 57],
+  [0.5, 41, 48, 57, 60, true],
+  [2.0, 41, 48, 57, 60],
 
-  // Chorus L3 (11): For the | voy-age is done and the | winds don't blow
-  [0.5, 43, 47, 50, 55],
-  [0.5, 43, 47, 52, 57],
-  [1.0, 43, 50, 55, 59],
-  [0.5, 43, 50, 55, 59],
-  [0.5, 40, 47, 55, 59],
-  [1.0, 40, 47, 55, 62],
-  [0.5, 48, 52, 55, 59],
-  [0.5, 48, 52, 54, 57],
-  [1.0, 43, 50, 55, 55],
-  [1.0, 40, 48, 52, 52],
-  [2.0, 38, 45, 50, 50],
+  // Chorus L2 (7 syl, 8 notes): Oh [mel] | leave her John-ny leave her
+  [0.5, 41, 53, 57, 65],
+  [0.5, 48, 52, 55, 64, true],
+  [1.5, 46, 53, 58, 62],
+  [0.5, 46, 53, 58, 62],
+  [1.5, 46, 53, 58, 62],
+  [0.5, 41, 48, 57, 60],
+  [1.0, 41, 48, 57, 60],
+  [2.0, 41, 48, 53, 57],
 
-  // Chorus L4 (8): And it's | time for us to leave | her (+ rest)
-  [0.5, 38, 45, 50, 50],
-  [0.5, 43, 47, 50, 55],
-  [1.0, 43, 50, 55, 59],
-  [0.5, 48, 52, 55, 57],
-  [0.5, 48, 52, 55, 55],
-  [0.5, 40, 48, 52, 52],
-  [1.5, 38, 48, 50, 54],
-  [2.5, 43, 47, 50, 55],
+  // Chorus L3 (11 syl): For the | voy-age is done and the winds don't blow
+  [0.5, 41, 53, 57, 65],
+  [0.5, 48, 52, 55, 64],
+  [0.5, 46, 53, 58, 62],
+  [0.5, 46, 53, 58, 62],
+  [1.0, 46, 53, 58, 62],
+  [1.0, 41, 48, 57, 60],
+  [0.5, 41, 48, 53, 57],
+  [0.5, 41, 48, 53, 57],
+  [1.0, 43, 50, 55, 58],
+  [1.0, 36, 48, 52, 55],
+  [1.0, 41, 48, 53, 57],
+
+  // Chorus L4 (8 syl): And it's | time for us to leave her (+ rest)
+  [0.5, 41, 45, 48, 53],
+  [0.5, 36, 48, 52, 55],
+  [1.5, 41, 48, 53, 57],
+  [0.5, 41, 48, 53, 57],
+  [1.5, 41, 48, 53, 57],
+  [0.5, 36, 48, 52, 55],
+  [1.0, 36, 46, 52, 55],
+  [2.5, 41, 45, 48, 53],
   [0.5, 0, 0, 0, 0],
 ];
 
-const LEAVE_HER_JOHNNY_CHORDS: Array<[number, number, number, number, number]> = [
+const LEAVE_HER_JOHNNY_CHORDS: Array<[number, number, number, number, number, boolean?]> = [
   ...LEAVE_HER_JOHNNY_SECTION_CHORDS,
   ...LEAVE_HER_JOHNNY_SECTION_CHORDS.slice(0, -2),
-  [4.0, 43, 47, 50, 55],
+  [3.5, 41, 45, 48, 53],
 ];
 
 /**
  * Demo 9: "Shenandoah"
- * 5-voice American folk choir (with Sub-Bass) in A Major (4/4 time, 108 beats = 83.1s @ 78 BPM).
- * Verse 1 + Verse 2 = 74 syllable-matched chord events (+ 2 melismas = 76 pitched notes).
+ * 5-voice American folk choir (with Sub-Bass) in G Major (4/4 time, 71.0 beats = 71.0s @ 60 BPM).
+ * Authentic traditional melody from MIT John Chambers archive (Shenandoah.abc, transposed to G Major).
+ * Verse 1 + Verse 2 = 74 syllable-matched chord events (78 pitched notes).
  */
 const SHENANDOAH_LYRICS = `Oh Shen-an-doah I long to hear you
 A-way you roll-ing ri-ver
@@ -1094,61 +1088,60 @@ Av sted vi må av sted o-ver bred Mis-sou-ri`;
 
 // 5-voice chord format: [durationBeats, subBass, bass, baritone, tenor, lead, melisma?]
 const SHENANDOAH_VERSE_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
-  // Phrase 1 (9): Oh Shen-an-doah I long to hear you (+ rest)
-  [1.0, 40, 47, 52, 52, 52],
-  [1.5, 33, 45, 49, 52, 57],
-  [0.5, 33, 45, 49, 52, 57],
-  [1.5, 33, 45, 52, 57, 57],
-  [0.5, 35, 47, 52, 56, 59],
-  [1.0, 37, 45, 52, 57, 61],
-  [1.0, 38, 45, 50, 57, 62],
-  [1.5, 35, 47, 50, 57, 66],
-  [2.5, 33, 45, 52, 57, 64],
-  [1.0, 0, 0, 0, 0, 0],
+  // Phrase 1 (9 syl): Oh | Shen-an-doah I long to hear you
+  [1.0, 38, 43, 47, 50, 50],
+  [0.5, 38, 43, 47, 50, 55],
+  [0.5, 38, 43, 47, 50, 55],
+  [1.5, 38, 43, 47, 50, 55],
+  [0.5, 33, 45, 48, 52, 57],
+  [0.5, 38, 43, 50, 55, 59],
+  [0.5, 36, 48, 52, 55, 60],
+  [0.5, 36, 48, 52, 55, 64],
+  [1.5, 38, 43, 50, 55, 62],
 
-  // Phrase 2 (7): A-way you roll-ing ri-ver (+ rest)
-  [1.0, 33, 45, 52, 57, 64],
-  [2.5, 38, 45, 50, 57, 66],
-  [0.5, 37, 45, 52, 57, 64],
-  [1.0, 35, 47, 50, 57, 62],
-  [1.0, 37, 45, 52, 57, 61],
-  [1.5, 40, 47, 52, 56, 59],
-  [3.5, 33, 45, 49, 52, 57],
-  [1.0, 0, 0, 0, 0, 0],
+  // Phrase 2 (7 syl, 8 notes w/ melisma): A- [mel] | way you roll-ing ri-ver (+ rest)
+  [0.5, 36, 48, 55, 60, 67],
+  [0.5, 38, 45, 54, 62, 66, true],
+  [1.5, 36, 48, 55, 60, 64],
+  [0.5, 38, 47, 55, 59, 62],
+  [0.5, 36, 48, 55, 60, 64],
+  [0.5, 38, 45, 54, 60, 62],
+  [0.5, 38, 43, 50, 55, 59],
+  [2.0, 38, 43, 50, 55, 62],
+  [0.5, 0, 0, 0, 0, 0],
 
-  // Phrase 3 (9): Oh Shen-an-doah I long to hear you (+ rest)
-  [1.0, 33, 45, 49, 52, 57],
-  [1.5, 37, 49, 52, 56, 61],
-  [0.5, 37, 49, 52, 56, 61],
-  [1.5, 37, 49, 52, 56, 61],
-  [0.5, 38, 50, 54, 57, 62],
-  [1.0, 37, 49, 52, 57, 61],
-  [1.0, 42, 49, 54, 57, 59],
-  [1.5, 33, 45, 52, 54, 57],
-  [2.5, 40, 47, 52, 56, 59],
-  [1.0, 0, 0, 0, 0, 0],
+  // Phrase 3 (9 syl): Oh | Shen-an-doah I long to hear you
+  [1.0, 38, 42, 50, 57, 62],
+  [0.5, 40, 47, 52, 55, 64],
+  [0.5, 40, 47, 52, 55, 64],
+  [1.5, 40, 47, 52, 55, 64],
+  [0.5, 35, 47, 50, 54, 59],
+  [0.5, 40, 47, 55, 59, 62],
+  [0.5, 35, 47, 50, 54, 59],
+  [0.5, 38, 45, 50, 54, 57],
+  [1.5, 40, 47, 52, 55, 55],
 
-  // Phrase 4 (12 syl + 1 melisma = 13 notes): A-way we're bound a-way cross the wide [mel] Mis-sou-ri (+ rest)
-  [1.0, 33, 45, 49, 52, 57],
-  [2.0, 42, 49, 54, 57, 61],
-  [1.0, 33, 45, 52, 57, 64],
-  [1.0, 33, 45, 52, 57, 64],
-  [1.0, 42, 49, 54, 57, 61],
-  [2.0, 33, 45, 52, 57, 57],
+  // Phrase 4 (12 syl, 13 notes w/ melisma): A- [mel] | way we're bound a-way cross the wide Mis-sou-ri (+ rest)
+  [0.5, 38, 43, 47, 50, 55],
+  [0.5, 38, 45, 50, 54, 57, true],
+  [1.5, 38, 43, 50, 55, 59],
+  [0.5, 38, 45, 50, 54, 57],
+  [0.75, 38, 43, 50, 55, 59],
+  [0.25, 36, 48, 52, 55, 64],
+  [3.0, 38, 47, 50, 55, 62],
+  [0.75, 38, 43, 47, 50, 55],
+  [0.25, 38, 45, 50, 54, 57],
+  [1.5, 36, 48, 52, 55, 59],
+  [0.5, 38, 45, 50, 54, 57],
   [1.0, 38, 45, 50, 54, 57],
-  [1.0, 38, 47, 50, 56, 59],
-  [1.5, 33, 45, 52, 57, 61],
-  [0.5, 40, 47, 52, 56, 59, true],
-  [1.0, 38, 45, 50, 54, 57],
-  [1.0, 40, 47, 52, 56, 59],
-  [3.0, 33, 45, 49, 52, 57],
-  [1.0, 0, 0, 0, 0, 0],
+  [2.5, 38, 43, 47, 50, 55],
+  [0.5, 0, 0, 0, 0, 0],
 ];
 
 const SHENANDOAH_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
   ...SHENANDOAH_VERSE_CHORDS,
   ...SHENANDOAH_VERSE_CHORDS.slice(0, -2),
-  [4.0, 33, 45, 49, 52, 57],
+  [4.0, 38, 43, 47, 50, 55],
 ];
 
 /**
@@ -1981,7 +1974,7 @@ export const DEMO_SONGS: ChoirSong[] = [
     id: 'parting-glass',
     title: 'The Parting Glass',
     subtitle: '5-Voice Irish/Scottish Minor Choir · E Minor (4/4)',
-    bpm: 84,
+    bpm: 88,
     reverbMix: 0.48,
     lyrics: PARTING_GLASS_LYRICS,
     norwegianLyrics: PARTING_GLASS_NO_LYRICS,
@@ -1999,7 +1992,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, sb]) => [d, sb])),
+        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
       },
       {
         config: {
@@ -2014,7 +2007,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , b]) => [d, b])),
+        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
       },
       {
         config: {
@@ -2029,7 +2022,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , , r]) => [d, r])),
+        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
       },
       {
         config: {
@@ -2044,7 +2037,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , , , t]) => [d, t])),
+        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
       },
       {
         config: {
@@ -2059,15 +2052,15 @@ export const DEMO_SONGS: ChoirSong[] = [
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , , , , l]) => [d, l])),
+        notes: makeTrackNotes(PARTING_GLASS_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
       },
     ],
   },
   {
     id: 'leave-her-johnny',
     title: 'Leave Her, Johnny',
-    subtitle: '4-Voice Traditional Sea Shanty · G Major (4/4)',
-    bpm: 108,
+    subtitle: '4-Voice Traditional Sea Shanty · F Major (4/4)',
+    bpm: 112,
     reverbMix: 0.38,
     lyrics: LEAVE_HER_JOHNNY_LYRICS,
     norwegianLyrics: LEAVE_HER_JOHNNY_NO_LYRICS,
@@ -2085,7 +2078,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, b]) => [d, b])),
+        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, b, , , , m]) => [d, b, m])),
       },
       {
         config: {
@@ -2100,7 +2093,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, , r]) => [d, r])),
+        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, , r, , , m]) => [d, r, m])),
       },
       {
         config: {
@@ -2115,7 +2108,7 @@ export const DEMO_SONGS: ChoirSong[] = [
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, , , t]) => [d, t])),
+        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, , , t, , m]) => [d, t, m])),
       },
       {
         config: {
@@ -2130,15 +2123,15 @@ export const DEMO_SONGS: ChoirSong[] = [
           muted: false,
           solo: false,
         },
-        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, , , , l]) => [d, l])),
+        notes: makeTrackNotes(LEAVE_HER_JOHNNY_CHORDS.map(([d, , , , l, m]) => [d, l, m])),
       },
     ],
   },
   {
     id: 'shenandoah',
     title: 'Shenandoah',
-    subtitle: '5-Voice American Folk Choir · A Major (4/4)',
-    bpm: 78,
+    subtitle: '5-Voice American Folk Choir · G Major (4/4)',
+    bpm: 60,
     reverbMix: 0.50,
     lyrics: SHENANDOAH_LYRICS,
     norwegianLyrics: SHENANDOAH_NO_LYRICS,

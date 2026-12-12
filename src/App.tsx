@@ -28,7 +28,9 @@ export const App: React.FC = () => {
 
   const [importedSongs, setImportedSongs] = useState<ChoirSong[]>([]);
   const songs = useMemo(() => [...DEMO_SONGS, ...importedSongs], [importedSongs]);
-  const [activeSongId, setActiveSongId] = useState<string>(DEMO_SONGS[0].id);
+  const [activeSongId, setActiveSongId] = useState<string>(
+    DEMO_SONGS.find((s) => s.id === 'loch-lomond')?.id ?? DEMO_SONGS[0].id,
+  );
   const activeSong = useMemo(
     () => songs.find((s) => s.id === activeSongId) ?? songs[0],
     [songs, activeSongId],
@@ -258,21 +260,30 @@ export const App: React.FC = () => {
     [controller],
   );
 
-  // Spacebar shortcut for Play/Pause when not editing lyrics
+  // Spacebar shortcut for Play/Pause everywhere except active text entry
   useEffect(() => {
+    const nonTextInputTypes = new Set(['range', 'button', 'checkbox', 'radio', 'submit', 'reset', 'file']);
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.code === 'Space') {
+      if ((ev.code === 'Space' || ev.key === ' ') && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
         const target = ev.target as HTMLElement | null;
         const tag = target?.tagName;
-        if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT' || target?.closest('[data-song-menu]')) {
+        if (tag === 'TEXTAREA' || target?.isContentEditable) {
           return;
         }
+        if (tag === 'INPUT') {
+          const inputType = (target as HTMLInputElement).type?.toLowerCase() ?? 'text';
+          if (!nonTextInputTypes.has(inputType)) {
+            return;
+          }
+        }
         ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.repeat) return;
         handleTogglePlay();
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [handleTogglePlay]);
 
   const handleToggleMute = useCallback(
@@ -509,7 +520,7 @@ export const App: React.FC = () => {
               onClick={() => setMobileTab('lyrics')}
               className={`py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 mobileTab === 'lyrics'
-                  ? 'bg-[#00f0ff]/18 text-[#00f0ff] border border-[#00f0ff]/40 shadow-[0_0_12px_rgba(0,240,255,0.14)]'
+                  ? 'bg-white/14 text-[#f8fafc] border border-white/25'
                   : 'text-[#8fa1bc] hover:text-[#eef5ff] border border-transparent'
               }`}
             >
@@ -523,7 +534,7 @@ export const App: React.FC = () => {
               onClick={() => setMobileTab('voices')}
               className={`py-2 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 mobileTab === 'voices'
-                  ? 'bg-[#00f0ff]/18 text-[#00f0ff] border border-[#00f0ff]/40 shadow-[0_0_12px_rgba(0,240,255,0.14)]'
+                  ? 'bg-white/14 text-[#f8fafc] border border-white/25'
                   : 'text-[#8fa1bc] hover:text-[#eef5ff] border border-transparent'
               }`}
             >

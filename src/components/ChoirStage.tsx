@@ -452,17 +452,16 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
           id="manual-mode-badge"
           className={`min-w-0 flex-1 font-mono text-[10px] tracking-wider uppercase flex items-center gap-2 ${
             isPlaying
-              ? 'text-[#00f0ff]'
+              ? 'text-[#e2e8f0]'
               : manualActiveVoice >= 0
-                ? 'text-[#00e5a0]'
-                : 'text-[#ffb020]'
+                ? 'text-[#cbd5e1]'
+                : 'text-[#94a3b8]'
           }`}
         >
           <span
             className="w-1.5 h-1.5 rounded-full shrink-0"
             style={{
-              backgroundColor: isPlaying ? '#00f0ff' : manualActiveVoice >= 0 ? '#00e5a0' : '#ffb020',
-              boxShadow: `0 0 8px ${isPlaying ? '#00f0ff' : manualActiveVoice >= 0 ? '#00e5a0' : '#ffb020'}`,
+              backgroundColor: isPlaying ? '#6bb896' : manualActiveVoice >= 0 ? '#e2e8f0' : '#d4a359',
             }}
           />
           <span className="sm:hidden truncate">{mobileStatusText}</span>
@@ -480,7 +479,7 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
               onClick={() => onChangeViewMode('3d')}
               className={`px-2.5 py-1 sm:px-2 sm:py-0.5 rounded text-[10px] font-mono tracking-wider uppercase transition cursor-pointer ${
                 viewMode === '3d'
-                  ? 'bg-[#00f0ff]/18 text-[#00f0ff] border border-[#00f0ff]/40'
+                  ? 'bg-white/14 text-[#f8fafc] border border-white/25'
                   : 'text-[#7f8fa8] hover:text-[#eef5ff] border border-transparent'
               }`}
             >
@@ -493,7 +492,7 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
               onClick={() => onChangeViewMode('2d')}
               className={`px-2.5 py-1 sm:px-2 sm:py-0.5 rounded text-[10px] font-mono tracking-wider uppercase transition cursor-pointer ${
                 viewMode === '2d'
-                  ? 'bg-[#00f0ff]/18 text-[#00f0ff] border border-[#00f0ff]/40'
+                  ? 'bg-white/14 text-[#f8fafc] border border-white/25'
                   : 'text-[#7f8fa8] hover:text-[#eef5ff] border border-transparent'
               }`}
             >
@@ -558,7 +557,7 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
                 onClick={() => onToggleSolo(idx)}
                 className={`w-6 h-6 sm:w-6 sm:h-5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
                   vs.solo
-                    ? 'bg-[#ffb020]/25 text-[#ffb020] border-[#ffb020]/60 shadow-[0_0_8px_rgba(255,176,32,0.4)]'
+                    ? 'bg-amber-300/20 text-amber-200 border-amber-300/40'
                     : 'bg-[#05070a]/75 text-[#7f8fa8] border-white/10 hover:text-[#eef5ff]'
                 }`}
               >
@@ -571,7 +570,7 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
                 onClick={() => onToggleMute(idx)}
                 className={`w-6 h-6 sm:w-6 sm:h-5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
                   vs.muted
-                    ? 'bg-[#ff2e93]/25 text-[#ff2e93] border-[#ff2e93]/60'
+                    ? 'bg-rose-400/20 text-rose-200 border-rose-400/40'
                     : 'bg-[#05070a]/75 text-[#7f8fa8] border-white/10 hover:text-[#eef5ff]'
                 }`}
               >

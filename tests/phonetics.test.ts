@@ -175,6 +175,7 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(wordToPhonemes('missouri', 'en').phonemes).toEqual(['M', 'IH', 'Z', 'UH', 'R', 'IY']);
     expect(wordToPhonemes('johnny', 'en').phonemes).toEqual(['JH', 'AA', 'N', 'IY']);
     expect(wordToPhonemes("e'er", 'en').phonemes).toEqual(['EH', 'R']);
+    expect(wordToPhonemes('memry', 'en').phonemes).toEqual(['M', 'EH', 'M', 'R', 'IY']);
 
     const partingGlass = DEMO_SONGS.find((s) => s.id === 'parting-glass');
     expect(partingGlass).toBeDefined();
@@ -314,6 +315,37 @@ describe('ChoirScheduler & Demo Songs', () => {
       50, 59, 59, 57, 59, 60,
       59, 60, 62, 59, 55, 54, 52,
       52, 50, 59, 59, 57, 55,
+    ]);
+  });
+
+  it('preserves authentic archival Lead melodies for The Parting Glass, Leave Her Johnny, and Shenandoah', () => {
+    const partingGlass = DEMO_SONGS.find((s) => s.id === 'parting-glass')!;
+    const partingLead = partingGlass.tracks[4].notes;
+    expect(partingLead.length).toBe(169);
+    expect(partingLead.filter((n) => !n.melisma).length).toBe(132);
+    expect(partingLead.slice(0, 22).map((n) => n.midiNote)).toEqual([
+      59, 57, 55, 52, 52, 52, 50, 52, 55, 55, 57,
+      55, 57, 59, 59, 60, 59, 57, 55, 57, 59, 50,
+    ]);
+
+    const leaveHerJohnny = DEMO_SONGS.find((s) => s.id === 'leave-her-johnny')!;
+    const leaveLead = leaveHerJohnny.tracks[3].notes;
+    expect(leaveLead.length).toBe(136);
+    expect(leaveLead.filter((n) => !n.melisma).length).toBe(132);
+    expect(leaveLead.slice(0, 16).map((n) => n.midiNote)).toEqual([
+      53, 55, 57, 57, 57, 53, 55, 57, 55, 53,
+      55, 55, 55, 53, 57, 60,
+    ]);
+
+    const shenandoah = DEMO_SONGS.find((s) => s.id === 'shenandoah')!;
+    const shenLead = shenandoah.tracks[4].notes;
+    expect(shenLead.length).toBe(78);
+    expect(shenLead.filter((n) => !n.melisma).length).toBe(74);
+    expect(shenLead.slice(0, 39).map((n) => n.midiNote)).toEqual([
+      50, 55, 55, 55, 57, 59, 60, 64, 62,
+      67, 66, 64, 62, 64, 62, 59, 62,
+      62, 64, 64, 64, 59, 62, 59, 57, 55,
+      55, 57, 59, 57, 59, 64, 62, 55, 57, 59, 57, 57, 55,
     ]);
   });
 

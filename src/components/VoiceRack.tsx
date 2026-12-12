@@ -55,7 +55,6 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{
                     backgroundColor: v.color,
-                    boxShadow: `0 0 8px ${v.color}`,
                   }}
                 />
                 <span className="text-xs font-semibold text-[#eef5ff] truncate">
@@ -73,7 +72,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   onClick={() => onToggleSolo(idx)}
                   className={`min-w-[32px] min-h-[30px] sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
                     v.solo
-                      ? 'bg-[#ffb020]/25 text-[#ffb020] border-[#ffb020]/60'
+                      ? 'bg-amber-300/20 text-amber-200 border-amber-300/40'
                       : 'bg-[#111824] text-[#7f8fa8] border-white/10 hover:text-[#eef5ff]'
                   }`}
                 >
@@ -85,7 +84,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   onClick={() => onToggleMute(idx)}
                   className={`min-w-[32px] min-h-[30px] sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 rounded text-[10px] font-mono font-bold border transition cursor-pointer ${
                     v.muted
-                      ? 'bg-[#ff2e93]/25 text-[#ff2e93] border-[#ff2e93]/60'
+                      ? 'bg-rose-400/20 text-rose-200 border-rose-400/40'
                       : 'bg-[#111824] text-[#7f8fa8] border-white/10 hover:text-[#eef5ff]'
                   }`}
                 >
@@ -131,7 +130,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   step={1}
                   value={v.pitchShiftSemitones ?? 0}
                   onChange={(e) => onChangePitchShift(idx, Number(e.target.value))}
-                  className="studio-slider slider-emerald w-full"
+                  className="studio-slider w-full"
                 />
               </div>
 
@@ -149,7 +148,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   step={0.05}
                   value={v.pan}
                   onChange={(e) => onChangePan(idx, Number(e.target.value))}
-                  className="studio-slider slider-amber w-full"
+                  className="studio-slider w-full"
                 />
               </div>
 
@@ -167,7 +166,7 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                   step={0.01}
                   value={v.baseTenseness}
                   onChange={(e) => onChangeTenseness(idx, Number(e.target.value))}
-                  className="studio-slider slider-magenta w-full"
+                  className="studio-slider w-full"
                 />
               </div>
             </div>

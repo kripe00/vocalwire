@@ -71,8 +71,8 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
             onClick={onTogglePlay}
             className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 rounded-lg text-sm font-semibold border transition cursor-pointer ${
               isPlaying
-                ? 'bg-[#ff2e93]/20 text-[#ff2e93] border-[#ff2e93]/50 shadow-[0_0_16px_rgba(255,46,147,0.22)]'
-                : 'bg-[#00f0ff]/20 text-[#00f0ff] border-[#00f0ff]/55 shadow-[0_0_16px_rgba(0,240,255,0.22)]'
+                ? 'bg-rose-500/18 hover:bg-rose-500/25 text-rose-200 border-rose-400/35'
+                : 'bg-[#e8edf5] hover:bg-white text-[#0b1018] border-white/20'
             }`}
           >
             {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
@@ -94,7 +94,7 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
         <div className="w-full sm:w-auto sm:flex-1 min-w-0 flex items-center gap-2 sm:gap-3 studio-inset rounded-lg px-2.5 sm:px-3 py-1.5">
           <span
             id="timecode-current"
-            className="font-mono text-xs text-[#00f0ff] tabular-nums w-11 sm:w-14 text-right shrink-0"
+            className="font-mono text-xs text-[#eef5ff] tabular-nums w-11 sm:w-14 text-right shrink-0"
           >
             {formatTime(samplePosition, sampleRate)}
           </span>
@@ -126,10 +126,10 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
         type="button"
         aria-expanded={showMobileControls}
         onClick={() => setShowMobileControls((prev) => !prev)}
-        className="sm:hidden w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg studio-inset text-xs font-mono text-[#b7c7de] hover:border-[#00f0ff]/35 transition cursor-pointer"
+        className="sm:hidden w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg studio-inset text-xs font-mono text-[#b7c7de] hover:border-white/25 transition cursor-pointer"
       >
         <span className="flex items-center gap-2 min-w-0 truncate">
-          <Sliders className="w-3.5 h-3.5 text-[#00f0ff] shrink-0" />
+          <Sliders className="w-3.5 h-3.5 text-[#cbd5e1] shrink-0" />
           <span className="truncate">
             Studio Controls · {bpm} BPM · {globalPitch >= 0 ? `+${globalPitch}` : globalPitch}st ·{' '}
             {Math.round(reverbMix * 100)}% Rev
@@ -137,7 +137,7 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
         </span>
         <ChevronDown
           className={`w-4 h-4 text-[#7f8fa8] shrink-0 transition-transform duration-150 ${
-            showMobileControls ? 'rotate-180 text-[#00f0ff]' : ''
+            showMobileControls ? 'rotate-180 text-[#eef5ff]' : ''
           }`}
         />
       </button>
@@ -151,7 +151,7 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
         <div className="studio-inset rounded-lg px-3 py-2 flex flex-col gap-1">
           <div className="flex items-center justify-between text-[11px] font-mono">
             <span className="text-[#8fa1bc]">TEMPO BPM</span>
-            <span id="val-bpm" className="text-[#00f0ff] font-semibold">
+            <span id="val-bpm" className="text-[#eef5ff] font-semibold">
               {bpm}
             </span>
           </div>
@@ -171,7 +171,7 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
         <div className="studio-inset rounded-lg px-3 py-2 flex flex-col gap-1">
           <div className="flex items-center justify-between text-[11px] font-mono">
             <span className="text-[#8fa1bc]">KEY / PITCH</span>
-            <span id="val-global-pitch" className="text-[#00e5a0] font-semibold">
+            <span id="val-global-pitch" className="text-[#eef5ff] font-semibold">
               {globalPitch > 0 ? `+${globalPitch} st` : `${globalPitch} st`}
             </span>
           </div>
@@ -184,14 +184,14 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
             step={1}
             value={globalPitch}
             onChange={(e) => onChangeGlobalPitch(Number(e.target.value))}
-            className="studio-slider slider-emerald w-full"
+            className="studio-slider w-full"
           />
         </div>
 
         <div className="studio-inset rounded-lg px-3 py-2 flex flex-col gap-1">
           <div className="flex items-center justify-between text-[11px] font-mono">
             <span className="text-[#8fa1bc]">FORMANT SPREAD</span>
-            <span id="val-formant-spread" className="text-[#00e5a0] font-semibold">
+            <span id="val-formant-spread" className="text-[#eef5ff] font-semibold">
               {formantSpread.toFixed(2)}x
             </span>
           </div>
@@ -204,16 +204,16 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
             step={0.02}
             value={formantSpread}
             onChange={(e) => onChangeFormantSpread(Number(e.target.value))}
-            className="studio-slider slider-emerald w-full"
+            className="studio-slider w-full"
           />
         </div>
 
         <div className="studio-inset rounded-lg px-3 py-2 flex flex-col gap-1">
           <div className="flex items-center justify-between text-[11px] font-mono">
             <span className="text-[#8fa1bc] flex items-center gap-1">
-              <Sliders className="w-3 h-3 text-[#ff2e93]" /> GENDER SHIFT
+              <Sliders className="w-3 h-3 text-[#94a3b8]" /> GENDER SHIFT
             </span>
-            <span id="val-gender-shift" className="text-[#ff2e93] font-semibold">
+            <span id="val-gender-shift" className="text-[#eef5ff] font-semibold">
               {genderShift >= 0 ? `+${(genderShift * 100).toFixed(0)}%` : `${(genderShift * 100).toFixed(0)}%`}
             </span>
           </div>
@@ -226,14 +226,14 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
             step={0.01}
             value={genderShift}
             onChange={(e) => onChangeGenderShift(Number(e.target.value))}
-            className="studio-slider slider-magenta w-full"
+            className="studio-slider w-full"
           />
         </div>
 
         <div className="studio-inset rounded-lg px-3 py-2 flex flex-col gap-1">
           <div className="flex items-center justify-between text-[11px] font-mono">
             <span className="text-[#8fa1bc]">FDN HALL REVERB</span>
-            <span id="val-reverb" className="text-[#ffb020] font-semibold">
+            <span id="val-reverb" className="text-[#eef5ff] font-semibold">
               {Math.round(reverbMix * 100)}%
             </span>
           </div>
@@ -246,14 +246,14 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
             step={0.01}
             value={reverbMix}
             onChange={(e) => onChangeReverbMix(Number(e.target.value))}
-            className="studio-slider slider-amber w-full"
+            className="studio-slider w-full"
           />
         </div>
 
         <div className="studio-inset rounded-lg px-3 py-2 flex flex-col gap-1">
           <div className="flex items-center justify-between text-[11px] font-mono">
             <span className="text-[#8fa1bc]">DICTION CLARITY</span>
-            <span id="val-diction-clarity" className="text-[#00e5a0] font-semibold">
+            <span id="val-diction-clarity" className="text-[#eef5ff] font-semibold">
               {Math.round(dictionClarity * 100)}%
             </span>
           </div>
@@ -266,16 +266,16 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
             step={0.01}
             value={dictionClarity}
             onChange={(e) => onChangeDictionClarity(Number(e.target.value))}
-            className="studio-slider slider-emerald w-full"
+            className="studio-slider w-full"
           />
         </div>
 
         <div className="col-span-2 sm:col-span-1 studio-inset rounded-lg px-3 py-2 flex flex-col gap-1">
           <div className="flex items-center justify-between text-[11px] font-mono">
             <span className="text-[#8fa1bc] flex items-center gap-1">
-              <Volume2 className="w-3 h-3 text-[#00f0ff]" /> MASTER
+              <Volume2 className="w-3 h-3 text-[#94a3b8]" /> MASTER
             </span>
-            <span id="val-master-gain" className="text-[#00f0ff] font-semibold">
+            <span id="val-master-gain" className="text-[#eef5ff] font-semibold">
               {Math.round(masterGain * 100)}%
             </span>
           </div>

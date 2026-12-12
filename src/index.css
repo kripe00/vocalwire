@@ -5,11 +5,9 @@
   --bg-panel: #0b1018;
   --bg-elevated: #111824;
   --border-subtle: rgba(148, 179, 214, 0.14);
-  --border-glow: rgba(0, 240, 255, 0.32);
-  --neon-cyan: #00f0ff;
-  --neon-magenta: #ff2e93;
-  --neon-amber: #ffb020;
-  --neon-emerald: #00e5a0;
+  --border-focus: rgba(226, 232, 240, 0.28);
+  --accent-primary: #e2e8f0;
+  --accent-muted: #94a3b8;
   --text-primary: #e6edf7;
   --text-muted: #7f8fa8;
 }
@@ -46,7 +44,7 @@
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
 }
 
-/* Custom sleek neon range sliders */
+/* Custom matte studio range sliders */
 input[type='range'].studio-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -59,7 +57,7 @@ input[type='range'].studio-slider {
 input[type='range'].studio-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(0, 240, 255, 0.28), rgba(148, 179, 214, 0.16));
+  background: rgba(148, 163, 184, 0.22);
 }
 
 input[type='range'].studio-slider::-webkit-slider-thumb {
@@ -69,45 +67,30 @@ input[type='range'].studio-slider::-webkit-slider-thumb {
   height: 12px;
   margin-top: -4px;
   border-radius: 50%;
-  background: #00f0ff;
-  border: 1.5px solid #05070a;
-  box-shadow: 0 0 8px rgba(0, 240, 255, 0.75);
+  background: #e2e8f0;
+  border: 1.5px solid #0b1018;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   transition: transform 120ms ease, background-color 120ms ease;
 }
 
 input[type='range'].studio-slider:hover::-webkit-slider-thumb {
-  transform: scale(1.18);
-  background: #7cf7ff;
-}
-
-input[type='range'].studio-slider.slider-magenta::-webkit-slider-thumb {
-  background: #ff2e93;
-  box-shadow: 0 0 8px rgba(255, 46, 147, 0.75);
-}
-
-input[type='range'].studio-slider.slider-amber::-webkit-slider-thumb {
-  background: #ffb020;
-  box-shadow: 0 0 8px rgba(255, 176, 32, 0.75);
-}
-
-input[type='range'].studio-slider.slider-emerald::-webkit-slider-thumb {
-  background: #00e5a0;
-  box-shadow: 0 0 8px rgba(0, 229, 160, 0.75);
+  transform: scale(1.12);
+  background: #ffffff;
 }
 
 input[type='range'].studio-slider::-moz-range-track {
   height: 4px;
   border-radius: 999px;
-  background: rgba(148, 179, 214, 0.2);
+  background: rgba(148, 163, 184, 0.22);
 }
 
 input[type='range'].studio-slider::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: #00f0ff;
-  border: 1.5px solid #05070a;
-  box-shadow: 0 0 8px rgba(0, 240, 255, 0.75);
+  background: #e2e8f0;
+  border: 1.5px solid #0b1018;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 @media (pointer: coarse) {
@@ -151,7 +134,7 @@ input[type='range'].studio-slider::-moz-range-thumb {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 240, 255, 0.45);
+  background: rgba(203, 213, 225, 0.45);
 }
 
 @keyframes songMenuIn {

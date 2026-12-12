@@ -741,6 +741,8 @@ venner:V EH N SCH RR
 hard:HH AA RR
 henne:HH EH N SCH
 sted:S T EE
+tidlig:T IY D LL IY
+lønn:LL OE N
 `;
 
 let cachedNoDict: Map<string, PhonemeCode[]> | null = null;
