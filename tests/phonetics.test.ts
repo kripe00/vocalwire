@@ -182,7 +182,11 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(wordToPhonemes('braes', 'en').phonemes).toEqual(['B', 'R', 'EY', 'Z']);
     expect(DEMO_SONGS.some((s) => s.id === 'loch-lomond')).toBe(true);
     expect(DEMO_SONGS.some((s) => s.id === 'wild-rover')).toBe(true);
-    expect(DEMO_SONGS).toHaveLength(15);
+    expect(DEMO_SONGS).toHaveLength(18);
+    expect(DEMO_SONGS.find((s) => s.id === 'silent-night')!.tracks).toHaveLength(5);
+    expect(DEMO_SONGS.find((s) => s.id === 'o-come-all-ye-faithful')!.tracks).toHaveLength(5);
+    expect(DEMO_SONGS.find((s) => s.id === 'deilig-er-den-himmel-bla')!.tracks).toHaveLength(5);
+    expect(DEMO_SONGS.find((s) => s.id === 'deilig-er-den-himmel-bla')!.defaultLanguage).toBe('no');
     expect(DEMO_SONGS.some((s) => s.id === 'midnight-barbershop')).toBe(false);
     expect(DEMO_SONGS.some((s) => s.id === 'solaris-awakening')).toBe(false);
     expect(wordToPhonemes('nay', 'en').phonemes).toEqual(['N', 'EY']);
@@ -1154,6 +1158,29 @@ describe('MIDI Importer', () => {
       expect(HARMONY_MODE_OPTIONS.some((o) => o.id === combo.harmony)).toBe(true);
       expect(SPACE_PRESET_OPTIONS.some((o) => o.id === combo.space)).toBe(true);
       expect(STYLE_PRESET_OPTIONS.some((o) => o.id === combo.style)).toBe(true);
+    }
+  });
+
+  it('resolves enriched English folk & Country Roads words directly from dictionary', () => {
+    const keyWords = [
+      'amazing',
+      'bonny',
+      'banks',
+      'kilgary',
+      'pistols',
+      'tears',
+      'shoes',
+      'used',
+      'sighed',
+      "miner's",
+    ];
+    for (const w of keyWords) {
+      const res = wordToPhonemes(w, 'en');
+      expect(res.source).toBe('dict');
+      expect(res.phonemes.length).toBeGreaterThan(0);
+      for (const ph of res.phonemes) {
+        expect(VALID_PHONEMES.has(ph)).toBe(true);
+      }
     }
   });
 });

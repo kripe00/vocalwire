@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AudioEngineController } from '../audio/AudioEngineController';
-import { CompiledChoirScore, clamp } from '../dsp/types';
+import { CompiledChoirScore, MetronomeMode, clamp } from '../dsp/types';
 import { hitTestVocalTract } from '../visualizer/anatomyGeometry';
 import { ChoirBust3DRenderer } from '../visualizer/ChoirBust3DRenderer';
 import {
@@ -20,6 +20,7 @@ interface ChoirStageProps {
   isPlaying: boolean;
   viewMode: StageViewMode;
   outfitTheme?: OutfitThemeId;
+  metronomeMode?: MetronomeMode;
   onChangeViewMode: (mode: StageViewMode) => void;
   onToggleMute: (voiceIndex: number) => void;
   onToggleSolo: (voiceIndex: number) => void;
@@ -37,6 +38,7 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
   isPlaying,
   viewMode,
   outfitTheme = 'auto',
+  metronomeMode = 'visual',
   onChangeViewMode,
   onToggleMute,
   onToggleSolo,
@@ -139,6 +141,8 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
             manualIndicator: manualRef.current,
             timeSeconds: nowMs * 0.001,
             bpm: score.bpm,
+            beatsPerMeasure: score.beatsPerMeasure ?? 4,
+            metronomeMode,
             pointerHover: pointerHoverRef.current,
             songId: score.songId,
             songTitle: score.title,
@@ -179,7 +183,7 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
     };
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [controller, score, stageSize.width, stageSize.height, stageH, viewMode, outfitTheme]);
+  }, [controller, score, stageSize.width, stageSize.height, stageH, viewMode, outfitTheme, metronomeMode]);
 
   const { rects } = computeHeadGridRects(
     stageSize.width,

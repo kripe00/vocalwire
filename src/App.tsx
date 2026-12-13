@@ -6,7 +6,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { LyricsPanel } from './components/LyricsPanel';
 import { TransportDeck } from './components/TransportDeck';
 import { VoiceRack, VoiceRackItemState } from './components/VoiceRack';
-import { DEFAULT_SAMPLE_RATE, LanguageCode, clamp } from './dsp/types';
+import { DEFAULT_SAMPLE_RATE, LanguageCode, MetronomeMode, clamp } from './dsp/types';
 import {
   ExportProgress,
   ExportResult,
@@ -110,6 +110,7 @@ export const App: React.FC = () => {
   const [midiError, setMidiError] = useState<string | null>(null);
   const [stageViewMode, setStageViewMode] = useState<StageViewMode>('3d');
   const [outfitTheme, setOutfitTheme] = useState<OutfitThemeId>('auto');
+  const [metronomeMode, setMetronomeMode] = useState<MetronomeMode>('visual');
   const [mobileTab, setMobileTab] = useState<'lyrics' | 'voices'>('lyrics');
 
   // Export modal state
@@ -233,6 +234,7 @@ export const App: React.FC = () => {
       jitterDepth: styleParams.jitterDepth,
       breathiness: styleParams.breathiness,
       pitchGlideSpeed: styleParams.pitchGlideSpeed,
+      metronomeClick: metronomeMode === 'click',
     });
   }, [
     controller,
@@ -244,6 +246,7 @@ export const App: React.FC = () => {
     masterGain,
     dictionClarity,
     globalPitchSemitones,
+    metronomeMode,
   ]);
 
   // Poll UI playback timecode & backend mode smoothly (throttled ~15Hz for samplePosition on mobile)
@@ -618,6 +621,12 @@ export const App: React.FC = () => {
     [activeSong.id, activeSong.title, outfitTheme],
   );
 
+  const handleCycleMetronomeMode = useCallback(() => {
+    setMetronomeMode((prev) =>
+      prev === 'off' ? 'visual' : prev === 'visual' ? 'click' : 'off',
+    );
+  }, []);
+
   const handleResetPerformance = useCallback(() => {
     setHarmonyMode('original');
     setVocaliseMode('text');
@@ -682,6 +691,7 @@ export const App: React.FC = () => {
           jitterDepth: styleParams.jitterDepth,
           breathiness: styleParams.breathiness,
           pitchGlideSpeed: styleParams.pitchGlideSpeed,
+          metronomeClick: metronomeMode === 'click',
         },
         voiceOverrides: voiceConfigs.map((v) => ({
           muted: v.muted,
@@ -694,6 +704,7 @@ export const App: React.FC = () => {
         })),
         viewMode: stageViewMode,
         outfitTheme,
+        metronomeMode,
         onProgress: setExportProgress,
         signal: abortCtrl.signal,
       });
@@ -723,6 +734,7 @@ export const App: React.FC = () => {
     voiceConfigs,
     stageViewMode,
     outfitTheme,
+    metronomeMode,
   ]);
 
   const handleCancelExport = useCallback(() => {
@@ -755,6 +767,7 @@ export const App: React.FC = () => {
             isPlaying={isPlaying}
             viewMode={stageViewMode}
             outfitTheme={outfitTheme}
+            metronomeMode={metronomeMode}
             onChangeViewMode={setStageViewMode}
             onToggleMute={handleToggleMute}
             onToggleSolo={handleToggleSolo}
@@ -765,6 +778,9 @@ export const App: React.FC = () => {
             isPlaying={isPlaying}
             onTogglePlay={handleTogglePlay}
             onStop={handleStop}
+            metronomeMode={metronomeMode}
+            onCycleMetronomeMode={handleCycleMetronomeMode}
+            beatsPerMeasure={compiledScore.beatsPerMeasure ?? 4}
             samplePosition={samplePosition}
             durationSamples={compiledScore.durationSamples}
             sampleRate={compiledScore.sampleRate}

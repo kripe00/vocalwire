@@ -1,6 +1,6 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { ChoirEngine } from '../dsp/ChoirEngine';
-import { CompiledChoirScore, DEFAULT_SAMPLE_RATE, EngineGlobalParams } from '../dsp/types';
+import { CompiledChoirScore, DEFAULT_SAMPLE_RATE, EngineGlobalParams, MetronomeMode } from '../dsp/types';
 import { ChoirBust3DRenderer } from '../visualizer/ChoirBust3DRenderer';
 import {
   StageRenderState,
@@ -48,6 +48,7 @@ export interface ExportOptions {
   }>;
   viewMode?: StageViewMode;
   outfitTheme?: OutfitThemeId;
+  metronomeMode?: MetronomeMode;
   onProgress?: (progress: ExportProgress) => void;
   signal?: AbortSignal;
 }
@@ -375,6 +376,8 @@ async function exportWithWebCodecs(
           phrases: score.phrases,
           timeSeconds: frame / fps,
           bpm: score.bpm,
+          beatsPerMeasure: score.beatsPerMeasure ?? 4,
+          metronomeMode: options.metronomeMode ?? 'visual',
           forExport: true,
           songId: score.songId,
           songTitle: score.title,
@@ -584,6 +587,8 @@ async function exportWithMediaRecorderFallback(
           phrases: score.phrases,
           timeSeconds: f / fps,
           bpm: score.bpm,
+          beatsPerMeasure: score.beatsPerMeasure ?? 4,
+          metronomeMode: options.metronomeMode ?? 'visual',
           forExport: true,
           songId: score.songId,
           songTitle: score.title,

@@ -1,5 +1,6 @@
 import {
   LyricWordEvent,
+  MetronomeMode,
   NOSE_SEGMENTS,
   TRACT_SEGMENTS,
   VoiceTelemetry,
@@ -44,6 +45,8 @@ export interface StageRenderState {
   timeSeconds: number;
   forExport?: boolean;
   bpm?: number;
+  beatsPerMeasure?: number;
+  metronomeMode?: MetronomeMode;
   pointerHover?: { x: number; y: number; active: boolean } | null;
   songId?: string;
   songTitle?: string;

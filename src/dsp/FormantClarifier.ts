@@ -272,6 +272,7 @@ export class FormantClarifier {
         tf1 = 240;
         tf2 = 1680;
       }
+      const bwTighten = !isLocus && !isNasal ? 1.0 - 0.14 * clamp(dictionClarity, 0, 1) : 1.0;
       const scaledF1 = tf1 * invScale;
       const scaledF2 = tf2 * invScale;
       const tunedF1 =
@@ -279,11 +280,11 @@ export class FormantClarifier {
           ? Math.min(scaledF2 * 0.78, Math.max(scaledF1, pitchHz * 0.96))
           : scaledF1;
       this.currF1 += (tunedF1 - this.currF1) * alpha;
-      this.currBw1 += (tbw1 - this.currBw1) * alpha;
+      this.currBw1 += (tbw1 * bwTighten - this.currBw1) * alpha;
       this.currF2 += (scaledF2 - this.currF2) * alpha;
-      this.currBw2 += (tbw2 - this.currBw2) * alpha;
+      this.currBw2 += (tbw2 * bwTighten - this.currBw2) * alpha;
       this.currF3 += (tf3 * invScale - this.currF3) * alpha;
-      this.currBw3 += (tbw3 - this.currBw3) * alpha;
+      this.currBw3 += (tbw3 * bwTighten - this.currBw3) * alpha;
       this.currF4 += (tf4 * invScale - this.currF4) * alpha;
       this.currBw4 += (tbw4 - this.currBw4) * alpha;
 

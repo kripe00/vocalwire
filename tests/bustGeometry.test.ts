@@ -24,6 +24,10 @@ import {
   getThemeStageAtmosphere,
   resolveOutfitTheme,
 } from '../src/visualizer/blobOutfits';
+import {
+  buildStageMetronomeRig,
+  updateStageMetronome,
+} from '../src/visualizer/metronomeMesh';
 
 describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
   it('computes distinct Bass vs Lead pear proportions and velvet colors', () => {
@@ -376,7 +380,7 @@ describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
 
   it('resolves built-in and imported MIDI outfit themes, blob personalities, and builds clean 3D meshes', () => {
     // 100% English UI labels
-    expect(OUTFIT_THEME_OPTIONS).toHaveLength(10);
+    expect(OUTFIT_THEME_OPTIONS).toHaveLength(11);
     for (const opt of OUTFIT_THEME_OPTIONS) {
       expect(/[æøåÆØÅ]/.test(opt.label)).toBe(false);
     }
@@ -397,6 +401,9 @@ describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
     expect(resolveOutfitTheme('vem-kan-segla', 'Hvem kan seile foruten vind')).toBe('nordic');
     expect(resolveOutfitTheme('greensleeves', 'Greensleeves')).toBe('tudor');
     expect(resolveOutfitTheme('daisy-bell', 'Daisy Bell')).toBe('retro');
+    expect(resolveOutfitTheme('silent-night', 'Silent Night')).toBe('winter');
+    expect(resolveOutfitTheme('o-come-all-ye-faithful', 'O Come, All Ye Faithful')).toBe('winter');
+    expect(resolveOutfitTheme('deilig-er-den-himmel-bla', 'Deilig er den himmel blå')).toBe('winter');
 
     // Imported MIDI smart keyword detection + manual override
     expect(resolveOutfitTheme('midi-custom-1', 'John Denver - Take Me Home Country Roads')).toBe('western');
@@ -418,6 +425,7 @@ describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
       'shanty',
       'western',
       'sacred',
+      'winter',
       'nordic',
       'tudor',
       'retro',
@@ -446,6 +454,85 @@ describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
     }
 
     for (const d of disposables) {
+      d.dispose();
+    }
+  });
+
+  it('builds and animates 3D stage metronome with BPM weight, swing pendulum, and 3/4 vs 4/4 downbeat lamp', () => {
+    const rig = buildStageMetronomeRig();
+    expect(rig.rootGroup.children.length).toBeGreaterThanOrEqual(4);
+
+    // Weight slides higher at 60 BPM than at 160 BPM
+    updateStageMetronome(rig, {
+      visible: true,
+      isPlaying: true,
+      samplePosition: 0,
+      sampleRate: 48000,
+      bpm: 60,
+      beatsPerMeasure: 4,
+      dt: 1 / 60,
+    });
+    const weightY60 = rig.weightMesh.position.y;
+    const angleBeat0 = rig.pendulumPivot.rotation.z;
+    const downbeatEmissive = rig.lampMat.emissiveIntensity;
+
+    // Beat 1 at 60 BPM (1 second = 48000 samples)
+    updateStageMetronome(rig, {
+      visible: true,
+      isPlaying: true,
+      samplePosition: 48000,
+      sampleRate: 48000,
+      bpm: 60,
+      beatsPerMeasure: 4,
+      dt: 1 / 60,
+    });
+    const angleBeat1 = rig.pendulumPivot.rotation.z;
+    const offbeatEmissive = rig.lampMat.emissiveIntensity;
+
+    // Beat 2 at 60 BPM (2 seconds = 96000 samples)
+    updateStageMetronome(rig, {
+      visible: true,
+      isPlaying: true,
+      samplePosition: 96000,
+      sampleRate: 48000,
+      bpm: 60,
+      beatsPerMeasure: 4,
+      dt: 1 / 60,
+    });
+    const angleBeat2 = rig.pendulumPivot.rotation.z;
+
+    expect(angleBeat0).toBeCloseTo(0.46, 3);
+    expect(angleBeat1).toBeCloseTo(-0.46, 3);
+    expect(angleBeat2).toBeCloseTo(0.46, 3);
+    expect(downbeatEmissive).toBeGreaterThan(offbeatEmissive);
+
+    // 3/4 downbeat at beat 3 at 160 BPM (54000 samples = 3.0 beats)
+    updateStageMetronome(rig, {
+      visible: true,
+      isPlaying: true,
+      samplePosition: 54000,
+      sampleRate: 48000,
+      bpm: 160,
+      beatsPerMeasure: 3,
+      dt: 1 / 60,
+    });
+    const weightY160 = rig.weightMesh.position.y;
+    expect(weightY60).toBeGreaterThan(weightY160);
+    expect(rig.lampMat.emissiveIntensity).toBeCloseTo(downbeatEmissive, 2);
+
+    // Visible false hides rootGroup cleanly
+    updateStageMetronome(rig, {
+      visible: false,
+      isPlaying: false,
+      samplePosition: 0,
+      sampleRate: 48000,
+      bpm: 90,
+      beatsPerMeasure: 4,
+      dt: 1 / 60,
+    });
+    expect(rig.rootGroup.visible).toBe(false);
+
+    for (const d of rig.disposables) {
       d.dispose();
     }
   });

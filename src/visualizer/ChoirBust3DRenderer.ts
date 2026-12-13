@@ -31,6 +31,11 @@ import {
   getThemeStageAtmosphere,
   resolveOutfitTheme,
 } from './blobOutfits';
+import {
+  StageMetronomeRig,
+  buildStageMetronomeRig,
+  updateStageMetronome,
+} from './metronomeMesh';
 
 interface BlobSmoothState {
   jawOpening: number;
@@ -338,6 +343,7 @@ export class ChoirBust3DRenderer {
   private outfitsNeedRebuild = true;
   private readonly activeMoteTint = new THREE.Color(0xfff3d8);
   private readonly tmpAtmosColor = new THREE.Color();
+  private readonly metronomeRig: StageMetronomeRig;
 
   private readonly tmpTop = new THREE.Vector3();
   private readonly tmpBottom = new THREE.Vector3();
@@ -545,6 +551,10 @@ export class ChoirBust3DRenderer {
     this.motePoints = new THREE.Points(this.moteGeo, this.moteMat);
     this.motePoints.frustumCulled = false;
     this.scene.add(this.motePoints);
+
+    // Sculpted mahogany & brass pyramid metronome centered behind the choir
+    this.metronomeRig = buildStageMetronomeRig(this.bumpMap, this.roughnessMap);
+    this.scene.add(this.metronomeRig.rootGroup);
   }
 
   private nextRand(): number {
@@ -1857,6 +1867,16 @@ export class ChoirBust3DRenderer {
 
     this.updateMotes(dt, t);
 
+    updateStageMetronome(this.metronomeRig, {
+      visible: (state.metronomeMode ?? 'visual') !== 'off',
+      isPlaying: state.isPlaying,
+      samplePosition: state.samplePosition,
+      sampleRate: state.sampleRate,
+      bpm: state.bpm ?? 90,
+      beatsPerMeasure: state.beatsPerMeasure ?? 4,
+      dt,
+    });
+
     this.renderer.render(this.scene, this.camera);
     this.lastAnchors = anchors;
     return anchors;
@@ -1961,6 +1981,9 @@ export class ChoirBust3DRenderer {
     this.tongueMat.dispose();
     this.teethMat.dispose();
     this.hitProxyMat.dispose();
+    for (const item of this.metronomeRig.disposables) {
+      item.dispose();
+    }
     this.renderer.dispose();
   }
 }

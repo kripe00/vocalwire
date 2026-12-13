@@ -50,6 +50,7 @@ export class ChoirEngine {
   private readonly gainR = new Float32Array(MAX_VOICES);
   private dryConsL = new Float32Array(2048);
   private dryConsR = new Float32Array(2048);
+  private metroBuf = new Float32Array(2048);
 
   public isPlaying = false;
   public samplePosition = 0;
@@ -67,6 +68,7 @@ export class ChoirEngine {
     jitterDepth: 1.0,
     breathiness: 1.0,
     pitchGlideSpeed: 78,
+    metronomeClick: false,
   };
 
   // Singer's formant subtle presence peaking biquad (~2800 Hz, +2.5 dB, Q=1.4)
@@ -84,11 +86,23 @@ export class ChoirEngine {
   private sfY1R = 0;
   private sfY2R = 0;
 
+  private leadConsonantDuck = 1.0;
+  private readonly duckAttAlpha: number;
+  private readonly duckRelAlpha: number;
+
+  private lastMetronomeBeatIdx = -1;
+  private metroEnv = 0;
+  private metroPhase = 0;
+  private metroFreq = 1040;
+  private metroDecay = 0.99;
+
   // Scratch telemetry array for zero-allocation polling
   public readonly telemetrySnapshots: VoiceTelemetry[] = [];
 
   constructor(sampleRate = DEFAULT_SAMPLE_RATE) {
     this.sampleRate = sampleRate;
+    this.duckAttAlpha = 1 - Math.exp(-1 / (0.006 * sampleRate));
+    this.duckRelAlpha = 1 - Math.exp(-1 / (0.024 * sampleRate));
     this.reverb = new HallReverb(sampleRate);
     for (let i = 0; i < MAX_VOICES; i++) {
       this.voices.push(new ChoirVoice(sampleRate, i, { ...DEFAULT_VOICE_CONFIG, id: `voice-${i}` }));
@@ -149,6 +163,10 @@ export class ChoirEngine {
   }
 
   private resetMasterFilters(): void {
+    this.leadConsonantDuck = 1.0;
+    this.lastMetronomeBeatIdx = -1;
+    this.metroEnv = 0;
+    this.metroPhase = 0;
     this.sfX1L = 0;
     this.sfX2L = 0;
     this.sfY1L = 0;
@@ -194,6 +212,9 @@ export class ChoirEngine {
   public seek(samplePos: number): void {
     const maxPos = this.score ? this.score.durationSamples : 0;
     this.samplePosition = clamp(Math.floor(samplePos), 0, maxPos);
+    this.lastMetronomeBeatIdx = -1;
+    this.metroEnv = 0;
+    this.metroPhase = 0;
     if (!this.score) return;
 
     for (let v = 0; v < this.activeVoiceCount; v++) {
@@ -267,6 +288,12 @@ export class ChoirEngine {
     }
     if (partial.pitchGlideSpeed !== undefined) {
       this.params.pitchGlideSpeed = clamp(partial.pitchGlideSpeed, 12, 420);
+    }
+    if (partial.metronomeClick !== undefined) {
+      this.params.metronomeClick = Boolean(partial.metronomeClick);
+      if (!this.params.metronomeClick) {
+        this.metroEnv = 0;
+      }
     }
     for (let i = 0; i < this.activeVoiceCount; i++) {
       this.voices[i].dictionClarity = this.params.dictionClarity;
@@ -346,8 +373,17 @@ export class ChoirEngine {
       this.dryConsL = new Float32Array(numSamples);
       this.dryConsR = new Float32Array(numSamples);
     }
+    if (numSamples > this.metroBuf.length) {
+      this.metroBuf = new Float32Array(numSamples);
+    }
     const dryL = this.dryConsL;
     const dryR = this.dryConsR;
+    const metroBuf = this.metroBuf;
+    const metroActive = Boolean(this.isPlaying && this.params.metronomeClick && score && score.bpm > 0);
+    const metroSamplesPerBeat =
+      score && score.bpm > 0 ? (60.0 / clamp(score.bpm, 40, 220)) * this.sampleRate : this.sampleRate;
+    const metroBeatsPerBar = Math.max(1, Math.round(score?.beatsPerMeasure ?? 4));
+    const metroTwoPiOverSr = (2 * Math.PI) / this.sampleRate;
 
     // Determine whether any voice is soloed
     let anySolo = false;
@@ -376,8 +412,22 @@ export class ChoirEngine {
       }
     }
 
+    let leadIdx = voiceCount - 1;
+    for (let v = 0; v < voiceCount; v++) {
+      if (this.voices[v].isLeadVoice) {
+        leadIdx = v;
+      }
+    }
+    const leadAudible = gainL[leadIdx] !== 0 || gainR[leadIdx] !== 0;
+
     for (let n = 0; n < numSamples; n++) {
       const pos = this.samplePosition;
+      const targetDuck =
+        voiceCount > 1 && leadAudible ? 1.0 - this.voices[leadIdx].consonantDuckTarget : 1.0;
+      const duckAlpha = targetDuck < this.leadConsonantDuck ? this.duckAttAlpha : this.duckRelAlpha;
+      this.leadConsonantDuck += (targetDuck - this.leadConsonantDuck) * duckAlpha;
+      const backingDuck = this.leadConsonantDuck;
+
       let mixL = 0;
       let mixR = 0;
       let mixDryL = 0;
@@ -399,7 +449,8 @@ export class ChoirEngine {
           }
         }
 
-        const sig = voice.stepFromSpan(activeSpan, pos, dt);
+        const rawSig = voice.stepFromSpan(activeSpan, pos, dt);
+        const sig = v !== leadIdx ? rawSig * backingDuck : rawSig;
         const gL = gainL[v];
         const gR = gainR[v];
         if (gL !== 0 || gR !== 0) {
@@ -417,6 +468,28 @@ export class ChoirEngine {
       outR[n] = mixR;
       dryL[n] = mixDryL;
       dryR[n] = mixDryR;
+
+      if (metroActive) {
+        const beatIdx = Math.floor(pos / metroSamplesPerBeat);
+        if (beatIdx !== this.lastMetronomeBeatIdx) {
+          this.lastMetronomeBeatIdx = beatIdx;
+          const isDownbeat = ((beatIdx % metroBeatsPerBar) + metroBeatsPerBar) % metroBeatsPerBar === 0;
+          this.metroFreq = isDownbeat ? 1520 : 1040;
+          this.metroEnv = isDownbeat ? 0.34 : 0.22;
+          this.metroDecay = Math.exp(-1 / ((isDownbeat ? 0.016 : 0.011) * this.sampleRate));
+          this.metroPhase = 0;
+        }
+        if (this.metroEnv > 1e-4) {
+          metroBuf[n] =
+            (Math.sin(this.metroPhase) * 0.78 + Math.sin(this.metroPhase * 2.31) * 0.22) * this.metroEnv;
+          this.metroPhase += metroTwoPiOverSr * this.metroFreq;
+          this.metroEnv *= this.metroDecay;
+        } else {
+          metroBuf[n] = 0;
+        }
+      } else {
+        metroBuf[n] = 0;
+      }
 
       if (this.isPlaying) {
         this.samplePosition++;
@@ -438,7 +511,8 @@ export class ChoirEngine {
     const a2 = this.sfA2;
 
     for (let n = 0; n < numSamples; n++) {
-      const xL = outL[n] + dryL[n];
+      const mClick = metroBuf[n];
+      const xL = outL[n] + dryL[n] + mClick;
       let yL = b0 * xL + b1 * this.sfX1L + b2 * this.sfX2L - a1 * this.sfY1L - a2 * this.sfY2L;
       if (yL > -1e-20 && yL < 1e-20) yL = 0;
       this.sfX2L = this.sfX1L;
@@ -446,7 +520,7 @@ export class ChoirEngine {
       this.sfY2L = this.sfY1L;
       this.sfY1L = yL;
 
-      const xR = outR[n] + dryR[n];
+      const xR = outR[n] + dryR[n] + mClick;
       let yR = b0 * xR + b1 * this.sfX1R + b2 * this.sfX2R - a1 * this.sfY1R - a2 * this.sfY2R;
       if (yR > -1e-20 && yR < 1e-20) yR = 0;
       this.sfX2R = this.sfX1R;

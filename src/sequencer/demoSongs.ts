@@ -1838,6 +1838,287 @@ const PER_SPELMANN_CHORDS: Array<[number, number, number, number, number]> = [
   ...PER_SPELMANN_VERSE_CHORDS,
 ];
 
+/**
+ * Demo 16: "Silent Night" ("Glade jul")
+ * 5-Voice Cathedral Choir · D Major (3/4), 2 verses (80 syllable events + melismas = 144 beats).
+ */
+const SILENT_NIGHT_LYRICS = `Si-lent night
+ho-ly night
+All is calm
+all is bright
+Round yon vir-gin mo-ther and child
+Ho-ly in-fant ten-der and mild
+Sleep in hea-ven-ly peace
+Sleep in hea-ven-ly peace
+Si-lent night
+ho-ly night
+Shep-herds quake
+at the sight
+Glo-ries stream from hea-ven a-far
+All the hosts of hea-ven re-joice
+Christ the Sa-vior is born
+Christ the Sa-vior is born`;
+
+const SILENT_NIGHT_NO_LYRICS = `Gla-de jul
+hel-lig jul
+Eng-ler kom
+ned i skjul
+Hit de fly-ver i stil-le natt
+Syng for bar-net så blidt og glatt
+Sov i him-mel-ske fred
+Sov i him-mel-ske fred
+Gla-de jul
+hel-lig jul
+Hyr-der så
+skyn-net seg
+Him-lens eng-ler i stil-le kor
+Syng-er høyt om vår frel-ser stor
+Fred på jor-den i kveld
+Fred på jor-den i kveld`;
+
+// [durationBeats, sub, bass, baritone, tenor, lead, melisma?]
+const SILENT_NIGHT_VERSE_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Si-lent night (_)
+  [1.5, 38, 50, 54, 57, 69],
+  [0.5, 38, 50, 54, 57, 71],
+  [1.0, 38, 50, 54, 57, 69],
+  [3.0, 38, 45, 54, 57, 66, true],
+  // ho-ly night (_)
+  [1.5, 38, 50, 54, 57, 69],
+  [0.5, 38, 50, 54, 57, 71],
+  [1.0, 38, 50, 54, 57, 69],
+  [3.0, 38, 45, 54, 57, 66, true],
+  // All is calm
+  [2.0, 33, 45, 52, 61, 76],
+  [1.0, 33, 45, 52, 61, 76],
+  [3.0, 33, 45, 55, 61, 73],
+  // all is bright
+  [2.0, 38, 50, 54, 57, 74],
+  [1.0, 38, 50, 54, 57, 74],
+  [3.0, 38, 45, 54, 57, 69],
+  // Round yon vir-gin mo-ther and child (_)
+  [2.0, 43, 55, 59, 62, 71],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.5, 43, 55, 59, 64, 74],
+  [0.5, 43, 55, 59, 64, 73],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.5, 38, 50, 54, 57, 69],
+  [0.5, 38, 50, 54, 57, 71],
+  [1.0, 38, 50, 54, 57, 69],
+  [3.0, 38, 45, 54, 57, 66, true],
+  // Ho-ly in-fant ten-der and mild (_)
+  [2.0, 43, 55, 59, 62, 71],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.5, 43, 55, 59, 64, 74],
+  [0.5, 43, 55, 59, 64, 73],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.5, 38, 50, 54, 57, 69],
+  [0.5, 38, 50, 54, 57, 71],
+  [1.0, 38, 50, 54, 57, 69],
+  [3.0, 38, 45, 54, 57, 66, true],
+  // Sleep in hea-ven-ly peace (_)
+  [2.0, 33, 45, 52, 61, 76],
+  [1.0, 33, 45, 52, 61, 76],
+  [1.5, 33, 45, 55, 61, 79],
+  [0.5, 33, 45, 55, 61, 76],
+  [1.0, 33, 45, 52, 61, 73],
+  [3.0, 38, 50, 54, 57, 74],
+  [3.0, 38, 50, 54, 62, 78, true],
+  // Sleep in hea-ven-ly peace (_ _)
+  [1.5, 38, 50, 54, 57, 74],
+  [0.5, 38, 50, 54, 57, 69],
+  [1.0, 38, 45, 54, 57, 66],
+  [1.5, 33, 45, 52, 61, 69],
+  [0.5, 33, 45, 52, 61, 67],
+  [1.0, 33, 45, 52, 61, 64],
+  [3.0, 38, 45, 50, 57, 62, true],
+  [3.0, 38, 45, 54, 57, 62, true],
+];
+
+const SILENT_NIGHT_CHORDS = [
+  ...SILENT_NIGHT_VERSE_CHORDS,
+  ...SILENT_NIGHT_VERSE_CHORDS,
+];
+
+/**
+ * Demo 17: "O Come, All Ye Faithful" ("Adeste Fideles")
+ * 5-Voice Festive Cathedral Choir · G Major (4/4), 57 syllable events + melismas.
+ */
+const O_COME_FAITHFUL_LYRICS = `O come all ye faith-ful
+joy-ful and tri-um-phant
+O come ye O come ye to Beth-le-hem
+Come and be-hold him
+born the King of an-gels
+O come let us a-dore him
+O come let us a-dore him
+O come let us a-dore him Christ the Lord`;
+
+const O_COME_FAITHFUL_NO_LYRICS = `Å kom nå med lov-sang
+jub-len-de og gla-de
+Å kom la oss van-dre til Bet-le-hem
+Se ham som fø-des
+kon-ge o-ver eng-ler
+Å kom la oss til-be ham
+Å kom la oss til-be ham
+Å kom la oss til-be ham Her-ren Krist`;
+
+const O_COME_FAITHFUL_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // O come all ye faith-ful (6)
+  [1.0, 43, 55, 59, 62, 67],
+  [2.0, 43, 55, 59, 62, 67],
+  [1.0, 43, 50, 57, 62, 62],
+  [1.0, 43, 55, 59, 62, 67],
+  [2.0, 38, 50, 57, 62, 69],
+  [2.0, 38, 50, 57, 62, 62],
+  // joy-ful and tri-um-phant (6)
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 38, 50, 57, 66, 69],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 36, 48, 55, 64, 72],
+  [2.0, 43, 55, 59, 62, 71],
+  [2.0, 38, 50, 57, 66, 69],
+  // O come ye O come ye to Beth-le-hem (_) (10 + 1 mel)
+  [1.0, 43, 55, 59, 62, 67],
+  [2.0, 40, 52, 59, 64, 67],
+  [1.0, 35, 47, 54, 62, 66],
+  [1.0, 36, 48, 55, 60, 64],
+  [1.0, 38, 50, 54, 62, 66],
+  [1.0, 40, 52, 55, 64, 67],
+  [1.0, 33, 45, 52, 61, 69],
+  [1.0, 43, 55, 59, 62, 71],
+  [2.0, 33, 45, 55, 61, 66],
+  [2.0, 33, 45, 52, 61, 64],
+  [3.0, 38, 50, 54, 57, 62, true],
+  // Come and be-hold him born the King of an-gels (11)
+  [1.0, 38, 50, 54, 62, 74],
+  [2.0, 36, 48, 55, 64, 72],
+  [1.0, 43, 55, 59, 62, 71],
+  [2.0, 36, 48, 55, 64, 72],
+  [2.0, 43, 55, 59, 62, 71],
+  [1.0, 38, 50, 54, 62, 69],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 40, 52, 55, 64, 67],
+  [1.0, 33, 45, 52, 61, 69],
+  [2.0, 38, 50, 54, 62, 66],
+  [2.0, 38, 50, 54, 57, 62],
+  // O come let us a-dore him (7)
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 38, 50, 54, 62, 66],
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 38, 50, 57, 62, 69],
+  [2.0, 43, 55, 59, 62, 67],
+  [1.0, 38, 50, 54, 57, 62],
+  // O come let us a-dore him (7)
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 38, 50, 54, 62, 69],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 36, 48, 55, 64, 72],
+  [2.0, 43, 55, 59, 62, 71],
+  [2.0, 38, 50, 54, 62, 69],
+  // O come let us a-dore him Christ the (_) Lord (10 + 1 mel)
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 36, 48, 55, 64, 72],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 38, 50, 54, 62, 69],
+  [1.0, 43, 55, 59, 62, 67],
+  [2.0, 38, 50, 54, 62, 66],
+  [1.0, 40, 52, 55, 64, 64],
+  [1.0, 36, 48, 55, 64, 72],
+  [1.5, 38, 50, 59, 62, 71],
+  [0.5, 38, 50, 57, 66, 69, true],
+  [4.0, 43, 55, 59, 62, 67],
+];
+
+/**
+ * Demo 18: "Deilig er den himmel blå"
+ * 5-Voice Nordic Christmas Choir · G Major (4/4), 2 verses (88 syllable events).
+ */
+const HIMMEL_BLA_NO_LYRICS = `Dei-lig er den him-mel blå
+lyst det er å se der-på
+hvor de gyl-ne stjer-ner blin-ker
+hvor de smi-ler hvor de vin-ker
+oss fra jor-den opp til seg
+oss fra jor-den opp til seg
+Stjer-nen led-et vi-se menn
+til det lil-le bar-net hen
+Gyl-ne ga-ver frem de ba-rer
+og i kor de eng-ler sva-rer
+Æ-re væ-re Gud i fred
+Æ-re væ-re Gud i fred`;
+
+const HIMMEL_BLA_LYRICS = `Fair and love-ly is the sky
+bright and clear up-on on high
+where the gol-den stars are gleam-ing
+bright with soft and ten-der beam-ing
+call-ing us from earth to thee
+call-ing us from earth to thee
+Star-light led the wise men on
+to the man-ger and the Son
+Gol-den gifts they brought be-fore him
+while the an-gels sang to-ge-ther
+Glo-ry be to God on high
+Glo-ry be to God on high`;
+
+const HIMMEL_BLA_VERSE_CHORDS: Array<[number, number, number, number, number, number]> = [
+  // Dei-lig er den him-mel blå (7)
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 38, 50, 57, 66, 74],
+  [1.0, 38, 50, 57, 66, 74],
+  [2.0, 43, 55, 59, 62, 71],
+  // lyst det er å se der-på (7)
+  [1.0, 36, 48, 55, 64, 72],
+  [1.0, 36, 48, 55, 64, 72],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 33, 45, 55, 64, 69],
+  [1.0, 33, 45, 55, 64, 69],
+  [2.0, 38, 50, 54, 62, 66],
+  // hvor de gyl-ne stjer-ner blin-ker (8)
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 43, 55, 59, 62, 69],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 36, 48, 55, 64, 72],
+  [1.0, 38, 50, 54, 62, 74],
+  [1.0, 38, 50, 57, 66, 76],
+  [1.0, 38, 50, 57, 66, 74],
+  [1.0, 38, 50, 57, 66, 71],
+  // hvor de smi-ler hvor de vin-ker (8)
+  [1.0, 36, 48, 55, 64, 72],
+  [1.0, 36, 48, 55, 64, 72],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 33, 45, 52, 64, 69],
+  [1.0, 33, 45, 52, 64, 71],
+  [1.0, 38, 50, 54, 62, 69],
+  [1.0, 38, 50, 54, 62, 66],
+  // oss fra jor-den opp til seg (7)
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 38, 50, 54, 62, 69],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 36, 48, 55, 64, 72],
+  [1.0, 38, 50, 54, 62, 71],
+  [1.0, 38, 50, 57, 66, 69],
+  [2.0, 43, 55, 59, 62, 67],
+  // oss fra jor-den opp til seg (7)
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 38, 50, 54, 62, 69],
+  [1.0, 43, 55, 59, 62, 71],
+  [1.0, 36, 48, 55, 64, 72],
+  [1.0, 38, 50, 54, 62, 71],
+  [1.0, 38, 50, 57, 66, 69],
+  [2.0, 43, 55, 59, 62, 67],
+];
+
+const HIMMEL_BLA_CHORDS = [
+  ...HIMMEL_BLA_VERSE_CHORDS,
+  ...HIMMEL_BLA_VERSE_CHORDS,
+];
+
 export const DEMO_SONGS: ChoirSong[] = [
   {
     id: 'auld-lang-syne',
@@ -2981,6 +3262,267 @@ export const DEMO_SONGS: ChoirSong[] = [
           solo: false,
         },
         notes: makeTrackNotes(PER_SPELMANN_CHORDS.map(([d, , , , l]) => [d, l])),
+      },
+    ],
+  },
+  {
+    id: 'silent-night',
+    title: 'Silent Night',
+    subtitle: '5-Voice Cathedral Choir · D Major (3/4)',
+    bpm: 74,
+    reverbMix: 0.56,
+    defaultLanguage: 'en',
+    lyrics: SILENT_NIGHT_LYRICS,
+    norwegianLyrics: SILENT_NIGHT_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.70,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SILENT_NIGHT_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.46,
+          color: '#00f0ff',
+          baseTenseness: 0.68,
+          gain: 0.95,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SILENT_NIGHT_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.64,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SILENT_NIGHT_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.04,
+          pan: 0.44,
+          color: '#ffb020',
+          baseTenseness: 0.62,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SILENT_NIGHT_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 0.98,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.66,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SILENT_NIGHT_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'o-come-all-ye-faithful',
+    title: 'O Come, All Ye Faithful',
+    subtitle: '5-Voice Festive Cathedral Choir · G Major (4/4)',
+    bpm: 96,
+    reverbMix: 0.52,
+    defaultLanguage: 'en',
+    lyrics: O_COME_FAITHFUL_LYRICS,
+    norwegianLyrics: O_COME_FAITHFUL_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(O_COME_FAITHFUL_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(O_COME_FAITHFUL_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(O_COME_FAITHFUL_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(O_COME_FAITHFUL_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 0.99,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.22,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(O_COME_FAITHFUL_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'deilig-er-den-himmel-bla',
+    title: 'Deilig er den himmel blå',
+    subtitle: '5-Voice Nordic Christmas Choir · G Major (4/4)',
+    bpm: 88,
+    reverbMix: 0.50,
+    defaultLanguage: 'no',
+    lyrics: HIMMEL_BLA_LYRICS,
+    norwegianLyrics: HIMMEL_BLA_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(HIMMEL_BLA_CHORDS.map(([d, sb]) => [d, sb])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.95,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(HIMMEL_BLA_CHORDS.map(([d, , b]) => [d, b])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(HIMMEL_BLA_CHORDS.map(([d, , , r]) => [d, r])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(HIMMEL_BLA_CHORDS.map(([d, , , , t]) => [d, t])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.00,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(HIMMEL_BLA_CHORDS.map(([d, , , , , l]) => [d, l])),
       },
     ],
   },

@@ -30,6 +30,7 @@ export const MAX_VOICES = 6;
 export const TELEMETRY_STRIDE = 160;
 
 export type LanguageCode = 'en' | 'no';
+export type MetronomeMode = 'off' | 'visual' | 'click';
 
 export type PhonemeCode =
   | 'SIL'
@@ -158,6 +159,7 @@ export interface CompiledChoirScore {
   songId: string;
   title: string;
   bpm: number;
+  beatsPerMeasure?: number;
   sampleRate: number;
   durationSamples: number;
   reverbMix: number;
@@ -223,6 +225,7 @@ export interface EngineGlobalParams {
   jitterDepth?: number;
   breathiness?: number;
   pitchGlideSpeed?: number;
+  metronomeClick?: boolean;
 }
 
 export function clamp(val: number, min: number, max: number): number {

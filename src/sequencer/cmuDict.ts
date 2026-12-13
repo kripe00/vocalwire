@@ -10020,6 +10020,67 @@ reminds:R IH M AY N D Z
 driving:D R AY V IH NG
 feeling:F IY L IH NG
 doh:D OW
+amazing:AH M EY Z IH NG
+bonny:B AA N IY
+banks:B AE NG K S
+kilgary:K IH L G AE R IY
+dum:D AH M
+pistols:P IH S T AH L Z
+flow'rs:F L AW R Z
+god's:G AA D Z
+soul's:S OW L Z
+miner's:M AY N ER Z
+famed:F EY M D
+robed:R OW B D
+sighed:S AY D
+toned:T OW N D
+met:M EH T
+woodlands:W UH D L AH N D Z
+hamlets:HH AE M L AH T S
+crags:K R AE G Z
+crying:K R AY IH NG
+used:Y UW Z D
+asked:AE S K T
+danced:D AE N S T
+walked:W AO K T
+saved:S EY V D
+loved:L AH V D
+lived:L IH V D
+tears:T IH R Z
+shoes:SH UW Z
+returning:R IH T ER N IH NG
+meadows:M EH D OW Z
+shines:SH AY N Z
+safely:S EY F L IY
+gazed:G EY Z D
+parted:P AA R T IH D
+played:P L EY D
+raised:R EY Z D
+traded:T R EY D IH D
+counted:K AW N T IH D
+counting:K AW N T IH NG
+covered:K AH V ER D
+dreaming:D R IY M IH NG
+blooming:B L UW M IH NG
+boldly:B OW L D L IY
+answered:AE N S ER D
+going:G OW IH NG
+saying:S EY IH NG
+lads:L AE D Z
+pairs:P EH R Z
+days:D EY Z
+times:T AY M Z
+years:Y IH R Z
+walls:W AO L Z
+hills:HH IH L Z
+waters:W AO T ER Z
+falls:F AO L Z
+makes:M EY K S
+means:M IY N Z
+owned:OW N D
+felled:F EH L D
+filled:F IH L D
+produced:P R AH D UW S T
 `;
 
 let parsedMap: Map<string, PhonemeCode[]> | null = null;

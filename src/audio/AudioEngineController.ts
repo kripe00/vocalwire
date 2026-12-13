@@ -63,6 +63,7 @@ export class AudioEngineController {
     jitterDepth: 1.0,
     breathiness: 1.0,
     pitchGlideSpeed: 78,
+    metronomeClick: false,
   };
 
   private readonly telemetryList: VoiceTelemetry[] = Array.from(

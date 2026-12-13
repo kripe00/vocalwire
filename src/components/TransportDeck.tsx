@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
-import { ChevronDown, Pause, Play, RotateCcw, Sliders, Volume2 } from 'lucide-react';
+import { ChevronDown, Pause, Play, RotateCcw, Sliders, Timer, Volume2 } from 'lucide-react';
+import { MetronomeMode } from '../dsp/types';
 
 interface TransportDeckProps {
   isPlaying: boolean;
   onTogglePlay: () => void;
   onStop: () => void;
+  metronomeMode?: MetronomeMode;
+  onCycleMetronomeMode?: () => void;
+  beatsPerMeasure?: number;
   samplePosition: number;
   durationSamples: number;
   sampleRate: number;
@@ -36,6 +40,9 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
   isPlaying,
   onTogglePlay,
   onStop,
+  metronomeMode = 'visual',
+  onCycleMetronomeMode,
+  beatsPerMeasure = 4,
   samplePosition,
   durationSamples,
   sampleRate,
@@ -89,6 +96,38 @@ export const TransportDeck: React.FC<TransportDeckProps> = ({
           >
             <RotateCcw className="w-4 h-4" />
           </button>
+
+          {onCycleMetronomeMode && (
+            <button
+              id="btn-metronome"
+              type="button"
+              onClick={onCycleMetronomeMode}
+              title={`Stage Metronome (${beatsPerMeasure}/4): cycle Off -> Visual -> Click`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 sm:py-1.5 min-h-[44px] sm:min-h-[36px] rounded-lg text-xs font-mono font-semibold border transition cursor-pointer shrink-0 ${
+                metronomeMode === 'click'
+                  ? 'bg-[#c9964c]/22 text-[#e4bf82] border-[#c9964c]/50'
+                  : metronomeMode === 'visual'
+                    ? 'bg-[#5b9bd5]/16 text-[#9ac7ee] border-[#5b9bd5]/40'
+                    : 'bg-[#111824] text-[#7f8fa8] border-white/10 hover:text-[#eef5ff]'
+              }`}
+            >
+              <Timer className="w-3.5 h-3.5 shrink-0" />
+              <span className="sm:hidden">
+                {metronomeMode === 'click'
+                  ? 'Click'
+                  : metronomeMode === 'visual'
+                    ? 'Visual'
+                    : 'Metro'}
+              </span>
+              <span className="hidden sm:inline">
+                {metronomeMode === 'click'
+                  ? 'Metronome: Click'
+                  : metronomeMode === 'visual'
+                    ? 'Metronome: Visual'
+                    : 'Metronome: Off'}
+              </span>
+            </button>
+          )}
         </div>
 
         <div className="w-full sm:w-auto sm:flex-1 min-w-0 flex items-center gap-2 sm:gap-3 studio-inset rounded-lg px-2.5 sm:px-3 py-1.5">

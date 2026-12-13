@@ -7,6 +7,7 @@ export type ResolvedOutfitTheme =
   | 'shanty'
   | 'western'
   | 'sacred'
+  | 'winter'
   | 'nordic'
   | 'tudor'
   | 'retro'
@@ -29,6 +30,7 @@ export const OUTFIT_THEME_OPTIONS: ReadonlyArray<{
   { id: 'shanty', label: 'Shanty', description: 'Maritime captain caps, sea knit hats, and striped sailor collars' },
   { id: 'western', label: 'Western', description: 'Curved-brim cowboy hats with leather bands and knotted trail bandanas' },
   { id: 'sacred', label: 'Sacred', description: 'Luminous golden floating halos with velvet choir stoles and collars' },
+  { id: 'winter', label: 'Winter', description: 'Festive crimson winter Santa caps, golden choir collars, and snowy starlight' },
   { id: 'nordic', label: 'Nordic', description: 'Norwegian wool caps, Viking iron-band helms, and bunad silver brooches' },
   { id: 'tudor', label: 'Tudor', description: 'Velvet Tudor berets with plumes, golden circlet, and Elizabethan neck ruffs' },
   { id: 'retro', label: 'Retro', description: '1961 Bell Labs studio headphones, sci-fi antennas, and crisp bowties' },
@@ -44,6 +46,9 @@ const SONG_THEME_MAP: Record<string, ResolvedOutfitTheme> = {
   'leave-her-johnny': 'shanty',
   shenandoah: 'western',
   'amazing-grace': 'sacred',
+  'deilig-er-den-himmel-bla': 'winter',
+  'silent-night': 'winter',
+  'o-come-all-ye-faithful': 'winter',
   'deilig-er-jorden': 'sacred',
   'vem-kan-segla': 'nordic',
   'mellom-bakkar-og-berg': 'nordic',
@@ -81,7 +86,10 @@ export function resolveOutfitTheme(
   if (/irish|dublin|whiskey|beer|ale|pint|tavern|pub|rover|molly|galway|finnegan/i.test(title)) {
     return 'tavern';
   }
-  if (/grace|hallelujah|alleluia|ave|maria|kyrie|gloria|requiem|hymn|silent night|holy|psalm|amen|jorden/i.test(title)) {
+  if (/silent night|glade jul|christmas|jingle|winter|snow|noel|faithful|adeste|bethlehem|jul\b/i.test(title)) {
+    return 'winter';
+  }
+  if (/grace|hallelujah|alleluia|ave|maria|kyrie|gloria|requiem|hymn|holy|psalm|amen|jorden/i.test(title)) {
     return 'sacred';
   }
   if (/norsk|norge|nordic|fjord|viking|vise|spelmann|kråke|seile|segla|bakkar|berg|fjell/i.test(title)) {
@@ -153,6 +161,14 @@ const THEME_ATMOSPHERES: Record<ResolvedOutfitTheme, StageAtmosphere> = {
     haloColor: 0xfff0c8,
     backdropColor: 0x1b1a28,
     moteTint: 0xffe9a8,
+  },
+  winter: {
+    hemiSky: 0x74a4d8,
+    hemiGround: 0x101c22,
+    bounceColor: 0xffca84,
+    haloColor: 0xc8e8ff,
+    backdropColor: 0x111d30,
+    moteTint: 0xf0f8ff,
   },
   nordic: {
     hemiSky: 0x6ca8c8,
@@ -950,6 +966,42 @@ export function buildBlobOutfitMeshes(
     const knot = new THREE.Mesh(knotGeo, bowMat);
     knot.position.set(0, 0, rCollar * 1.05);
     collarGroup.add(knot);
+  } else if (theme === 'winter') {
+    const crimsonMat = makeMat(0xb8242e, { roughness: 0.78 });
+    const furMat = makeMat(0xf5f2ea, { roughness: 0.90 });
+    const goldMat = makeMat(0xe5ba59, { roughness: 0.28, metalness: 0.72 });
+
+    // Festive crimson winter Santa cap + fluffy fur cuff + tipped pom-pom
+    const coneGeo = trackGeo(new THREE.ConeGeometry(rCrown * 0.98, rCrown * 1.18, 20), disposables);
+    const cap = new THREE.Mesh(coneGeo, crimsonMat);
+    const leanSign = voiceIndex % 2 === 0 ? 1 : -1;
+    cap.position.set(leanSign * rCrown * 0.08, rCrown * 0.44, -rCrown * 0.12);
+    cap.rotation.set(-0.28, 0, -leanSign * 0.22);
+    cap.castShadow = true;
+    hatGroup.add(cap);
+
+    const cuffGeo = trackGeo(new THREE.TorusGeometry(rCrown * 0.95, rCrown * 0.14, 12, 26), disposables);
+    cuffGeo.rotateX(Math.PI * 0.5);
+    const cuff = new THREE.Mesh(cuffGeo, furMat);
+    cuff.position.y = rCrown * 0.04;
+    hatGroup.add(cuff);
+
+    const pomGeo = trackGeo(new THREE.SphereGeometry(rCrown * 0.23, 12, 10), disposables);
+    const pom = new THREE.Mesh(pomGeo, furMat);
+    pom.position.set(leanSign * rCrown * 0.24, rCrown * 0.92, -rCrown * 0.34);
+    hatGroup.add(pom);
+
+    // Velvet crimson collar + golden festive clasp
+    const collarGeo = trackGeo(new THREE.TorusGeometry(rCollar * 1.01, rCollar * 0.095, 10, 26), disposables);
+    collarGeo.rotateX(Math.PI * 0.5);
+    const collar = new THREE.Mesh(collarGeo, crimsonMat);
+    collarGroup.add(collar);
+
+    const claspGeo = trackGeo(new THREE.SphereGeometry(rCollar * 0.09, 12, 10), disposables);
+    const clasp = new THREE.Mesh(claspGeo, goldMat);
+    clasp.scale.set(1, 1, 0.55);
+    clasp.position.set(0, -rCollar * 0.02, rCollar * 1.05);
+    collarGroup.add(clasp);
   }
 
   return { hatGroup, collarGroup, crownYRatio, collarYRatio, animatedHalo };

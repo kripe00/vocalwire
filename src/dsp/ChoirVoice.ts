@@ -24,6 +24,7 @@ export class ChoirVoice {
   public isLeadVoice = false;
   public dictionClarity = 0.75;
   public lastDryConsonant = 0;
+  public consonantDuckTarget = 0;
   public activePhoneme = 'SIL';
   public activeSyllable = '';
   public activeWord = '';
@@ -63,18 +64,22 @@ export class ChoirVoice {
   private dcX1 = 0;
   private dcY1 = 0;
 
-  // Per-voice smooth vowel RMS leveler (tames harmonic-on-F1 spikes & pitch tilt across registers)
+  // Per-voice smooth vowel RMS leveler & anti-click boundary envelopes
   private voiceRmsSq = 0.025;
   private levelGain = 1.0;
+  private wordEnv = 1.0;
+  private smoothSpanGain = 1.0;
   private readonly rmsAlpha: number;
   private readonly levelAttackAlpha: number;
   private readonly levelReleaseAlpha: number;
+  private readonly wordEnvAlpha: number;
 
   constructor(sampleRate: number, voiceIndex: number, config: VoiceConfig) {
     this.sampleRate = sampleRate;
     this.rmsAlpha = 1 - Math.exp(-1 / (0.035 * sampleRate));
     this.levelAttackAlpha = 1 - Math.exp(-1 / (0.025 * sampleRate));
     this.levelReleaseAlpha = 1 - Math.exp(-1 / (0.065 * sampleRate));
+    this.wordEnvAlpha = 1 - Math.exp(-1 / (0.005 * sampleRate));
     this.seed = 1009 + voiceIndex * 7919;
     const vibratoOffset = ((voiceIndex % 5) - 2) * 0.19;
     this.glottis = new Glottis(sampleRate, this.seed, vibratoOffset);
@@ -109,9 +114,9 @@ export class ChoirVoice {
   }
 
   private initLeadPresenceFilter(): void {
-    const fc = 2900;
-    const Q = 1.2;
-    const gainDb = 2.0;
+    const fc = 2850;
+    const Q = 1.15;
+    const gainDb = 2.8;
     const A = Math.pow(10, gainDb / 40);
     const w0 = (2 * Math.PI * fc) / this.sampleRate;
     const alpha = Math.sin(w0) / (2 * Q);
@@ -160,6 +165,7 @@ export class ChoirVoice {
     this.clarifier.reset();
     this.consonantEngine.reset(this.seed + 97);
     this.lastDryConsonant = 0;
+    this.consonantDuckTarget = 0;
     this.presX1 = 0;
     this.presX2 = 0;
     this.presY1 = 0;
@@ -172,6 +178,8 @@ export class ChoirVoice {
     this.dcY1 = 0;
     this.voiceRmsSq = 0.025;
     this.levelGain = 1.0;
+    this.wordEnv = 1.0;
+    this.smoothSpanGain = 1.0;
     this.articulators.snapTo(createDefaultTarget(146.83));
     this.activePhoneme = 'SIL';
     this.activeSyllable = '';
@@ -260,15 +268,16 @@ export class ChoirVoice {
       const base = span.target;
       const t = this.interpTarget;
       if (span.endTarget && span.endSample > span.startSample) {
-        // Hold primary vowel and perform a crisp choral diphthong off-glide over the final <= 220ms
+        // Hold primary vowel and perform a crisp choral diphthong off-glide over the final <= 280ms
         const spanLen = span.endSample - span.startSample;
-        const glideSamples = Math.min(spanLen * 0.44, 0.22 * this.sampleRate);
+        const glideSamples = Math.min(spanLen * 0.54, 0.28 * this.sampleRate);
         const glideStart = span.endSample - glideSamples;
         const u =
           samplePos > glideStart && glideSamples > 1
             ? clamp((samplePos - glideStart) / glideSamples, 0, 1)
             : 0;
-        const blend = u * u * (3 - 2 * u);
+        const shapedU = Math.pow(u, 0.86);
+        const blend = shapedU * shapedU * (3 - 2 * shapedU);
         diphthongBlend = blend;
         const end = span.endTarget;
         t.tongueIndex = base.tongueIndex + (end.tongueIndex - base.tongueIndex) * blend;
@@ -314,6 +323,19 @@ export class ChoirVoice {
     }
 
     const clarity = clamp(this.dictionClarity, 0, 1);
+    if (this.isLeadVoice && clarity > 0.15 && span) {
+      const ph = span.phoneme;
+      if (ph === 'P' || ph === 'T' || ph === 'K' || ph === 'CH') {
+        this.consonantDuckTarget = 0.34 * clarity;
+      } else if (ph === 'S' || ph === 'SH' || ph === 'F' || ph === 'TH' || ph === 'HH') {
+        this.consonantDuckTarget = 0.18 * clarity;
+      } else {
+        this.consonantDuckTarget = 0;
+      }
+    } else {
+      this.consonantDuckTarget = 0;
+    }
+
     const state = this.articulators.step(this.interpTarget, dt);
     const glottal = this.glottis.step(state.pitchHz, state.tenseness, state.voicing, dt);
     const tractNoiseScale = (this.isLeadVoice ? 1.0 : 0.65) * Math.max(0, 1.0 - clarity * 1.15);
@@ -334,7 +356,8 @@ export class ChoirVoice {
       state.pitchHz,
     );
 
-    const dryConsGain = clarity * (this.isLeadVoice ? 1.15 : 0.18) * (span?.gainScale ?? 1.0);
+    const voiceConsFactor = this.isLeadVoice ? 1.05 : this.config.solo ? 0.78 : 0.16;
+    const dryConsGain = clarity * voiceConsFactor * (span?.gainScale ?? 1.0);
     const dryCons = this.consonantEngine.step(
       this.activePhoneme,
       Boolean(span?.isRelease),
@@ -343,10 +366,10 @@ export class ChoirVoice {
       glottal,
       dryConsGain,
     );
-    this.lastDryConsonant = dryCons * 0.78 * this.config.gain;
+    this.lastDryConsonant = dryCons * 0.48 * this.config.gain;
 
     const clarMix = clamp(clarity * (this.isLeadVoice ? 1.25 : 1.15), 0, 1.0);
-    let sig = tractOut * (1.0 - clarMix) + clarOut * clarMix + dryCons * 0.22;
+    let sig = tractOut * (1.0 - clarMix) + clarOut * clarMix + dryCons * 0.48;
 
     const isBassVoice =
       this.config.role === 'BASS' ||
@@ -354,23 +377,27 @@ export class ChoirVoice {
       this.effectiveTractScale >= 1.14;
 
     const spanGainScale = span?.gainScale ?? 1.0;
+    let targetWordEnv = 1.0;
     if (span && !span.isOnset && !span.isCoda && span.phoneme !== 'SIL') {
-      const attackSamples = Math.max(1, Math.round(0.022 * this.sampleRate));
-      const releaseSamples = Math.max(1, Math.round(0.020 * this.sampleRate));
+      const attackSamples = Math.max(1, Math.round(0.024 * this.sampleRate));
+      const releaseSamples = Math.max(1, Math.round(0.022 * this.sampleRate));
       const posInSpan = Math.max(0, samplePos - span.startSample);
       const remInSpan = Math.max(0, span.endSample - samplePos);
-      const att =
+      const sAtt =
         span.isWordStart !== false && posInSpan < attackSamples
-          ? 0.90 + 0.10 * (posInSpan / attackSamples)
+          ? 0.5 - 0.5 * Math.cos(Math.PI * (posInSpan / attackSamples))
           : 1.0;
-      const rel =
+      const sRel =
         span.isWordEnd !== false && remInSpan < releaseSamples
-          ? 0.92 + 0.08 * (remInSpan / releaseSamples)
+          ? 0.5 - 0.5 * Math.cos(Math.PI * (remInSpan / releaseSamples))
           : 1.0;
+      const att = span.isWordStart !== false && posInSpan < attackSamples ? 0.76 + 0.24 * sAtt : 1.0;
+      const rel = span.isWordEnd !== false && remInSpan < releaseSamples ? 0.82 + 0.18 * sRel : 1.0;
       const minEnv = att < rel ? att : rel;
-      const env = 1.0 - clarity * (1.0 - minEnv);
-      sig *= env;
+      targetWordEnv = 1.0 - clarity * (1.0 - minEnv);
     }
+    this.wordEnv += (targetWordEnv - this.wordEnv) * this.wordEnvAlpha;
+    sig *= this.wordEnv;
 
     if (isBassVoice) {
       let shelfY =
@@ -404,7 +431,8 @@ export class ChoirVoice {
     } else {
       this.levelGain += (1.0 - this.levelGain) * this.levelReleaseAlpha;
     }
-    sig *= this.levelGain * spanGainScale;
+    this.smoothSpanGain += (spanGainScale - this.smoothSpanGain) * this.wordEnvAlpha;
+    sig *= this.levelGain * this.smoothSpanGain;
 
     if (this.isLeadVoice && clarity > 0) {
       let presY =

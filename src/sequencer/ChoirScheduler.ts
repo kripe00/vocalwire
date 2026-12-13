@@ -403,6 +403,10 @@ export function alignLrcLinesToLeadNotes(
   }));
 }
 
+export function detectBeatsPerMeasure(song: ChoirSong): number {
+  return /(3\/4|6\/8|waltz)/i.test(song.subtitle ?? '') ? 3 : 4;
+}
+
 export function compileChoirScore(
   song: ChoirSong,
   bpmOverride?: number,
@@ -876,6 +880,7 @@ export function compileChoirScore(
     songId: song.id,
     title: song.title,
     bpm,
+    beatsPerMeasure: detectBeatsPerMeasure(song),
     sampleRate,
     durationSamples: Math.max(sampleRate, maxEndSample + Math.round(0.35 * sampleRate)),
     reverbMix: song.reverbMix,

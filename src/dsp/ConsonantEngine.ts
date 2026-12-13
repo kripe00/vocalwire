@@ -15,26 +15,26 @@ interface ConsonantPreset {
 
 const CONSONANT_PRESETS: Partial<Record<PhonemeCode, ConsonantPreset>> = {
   // Stops (bursts fire on release spans)
-  P: { fa: 850, qa: 1.1, fb: 2150, qb: 1.0, fricGain: 0.0, burstGain: 0.88, votGain: 0.18, tauSec: 0.008, voiced: false, isStopOrAffricate: true },
-  B: { fa: 850, qa: 1.1, fb: 2050, qb: 1.0, fricGain: 0.0, burstGain: 0.68, votGain: 0.0, tauSec: 0.008, voiced: true, isStopOrAffricate: true },
-  T: { fa: 3750, qa: 1.8, fb: 6100, qb: 1.6, fricGain: 0.0, burstGain: 0.92, votGain: 0.18, tauSec: 0.006, voiced: false, isStopOrAffricate: true },
-  D: { fa: 3650, qa: 1.8, fb: 5800, qb: 1.6, fricGain: 0.0, burstGain: 0.78, votGain: 0.0, tauSec: 0.006, voiced: true, isStopOrAffricate: true },
-  K: { fa: 1850, qa: 2.3, fb: 3100, qb: 1.9, fricGain: 0.0, burstGain: 0.88, votGain: 0.20, tauSec: 0.009, voiced: false, isStopOrAffricate: true },
-  G: { fa: 1800, qa: 2.3, fb: 3000, qb: 1.9, fricGain: 0.0, burstGain: 0.72, votGain: 0.0, tauSec: 0.009, voiced: true, isStopOrAffricate: true },
+  P: { fa: 850, qa: 0.95, fb: 2150, qb: 0.95, fricGain: 0.0, burstGain: 0.62, votGain: 0.28, tauSec: 0.013, voiced: false, isStopOrAffricate: true },
+  B: { fa: 850, qa: 0.95, fb: 2050, qb: 0.95, fricGain: 0.0, burstGain: 0.46, votGain: 0.0, tauSec: 0.012, voiced: true, isStopOrAffricate: true },
+  T: { fa: 3750, qa: 1.25, fb: 6100, qb: 1.15, fricGain: 0.0, burstGain: 0.64, votGain: 0.30, tauSec: 0.011, voiced: false, isStopOrAffricate: true },
+  D: { fa: 3650, qa: 1.25, fb: 5800, qb: 1.15, fricGain: 0.0, burstGain: 0.48, votGain: 0.0, tauSec: 0.011, voiced: true, isStopOrAffricate: true },
+  K: { fa: 1850, qa: 1.45, fb: 3100, qb: 1.25, fricGain: 0.0, burstGain: 0.62, votGain: 0.32, tauSec: 0.013, voiced: false, isStopOrAffricate: true },
+  G: { fa: 1800, qa: 1.45, fb: 3000, qb: 1.25, fricGain: 0.0, burstGain: 0.46, votGain: 0.0, tauSec: 0.012, voiced: true, isStopOrAffricate: true },
   // Affricates
-  CH: { fa: 2550, qa: 2.4, fb: 3700, qb: 2.0, fricGain: 0.82, burstGain: 0.72, votGain: 0.0, tauSec: 0.007, voiced: false, isStopOrAffricate: true },
-  JH: { fa: 2450, qa: 2.4, fb: 3550, qb: 2.0, fricGain: 0.58, burstGain: 0.50, votGain: 0.0, tauSec: 0.007, voiced: true, isStopOrAffricate: true },
+  CH: { fa: 2550, qa: 2.0, fb: 3700, qb: 1.7, fricGain: 0.84, burstGain: 0.56, votGain: 0.0, tauSec: 0.011, voiced: false, isStopOrAffricate: true },
+  JH: { fa: 2450, qa: 2.0, fb: 3550, qb: 1.7, fricGain: 0.64, burstGain: 0.42, votGain: 0.0, tauSec: 0.011, voiced: true, isStopOrAffricate: true },
   // Fricatives (high-Q crisp sibilants without broadband air hiss)
   S: { fa: 5800, qa: 3.0, fb: 7900, qb: 2.4, fricGain: 0.95, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: false, isStopOrAffricate: false },
   Z: { fa: 5500, qa: 2.8, fb: 7500, qb: 2.2, fricGain: 0.64, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: true, isStopOrAffricate: false },
   SH: { fa: 2550, qa: 2.6, fb: 3650, qb: 2.2, fricGain: 0.86, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: false, isStopOrAffricate: false },
   ZH: { fa: 2500, qa: 2.5, fb: 3550, qb: 2.1, fricGain: 0.58, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: true, isStopOrAffricate: false },
   KJ: { fa: 3450, qa: 2.6, fb: 5000, qb: 2.1, fricGain: 0.84, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: false, isStopOrAffricate: false },
-  F: { fa: 1850, qa: 0.95, fb: 4600, qb: 1.05, fricGain: 0.54, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: false, isStopOrAffricate: false },
-  V: { fa: 1800, qa: 0.95, fb: 4400, qb: 1.05, fricGain: 0.38, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: true, isStopOrAffricate: false },
-  TH: { fa: 2900, qa: 1.0, fb: 5600, qb: 1.1, fricGain: 0.54, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: false, isStopOrAffricate: false },
-  DH: { fa: 2800, qa: 1.0, fb: 5200, qb: 1.1, fricGain: 0.36, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: true, isStopOrAffricate: false },
-  HH: { fa: 1150, qa: 0.85, fb: 2450, qb: 1.0, fricGain: 0.44, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: false, isStopOrAffricate: false },
+  F: { fa: 1850, qa: 0.95, fb: 4600, qb: 1.05, fricGain: 0.64, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: false, isStopOrAffricate: false },
+  V: { fa: 1800, qa: 0.95, fb: 4400, qb: 1.05, fricGain: 0.46, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: true, isStopOrAffricate: false },
+  TH: { fa: 2900, qa: 1.0, fb: 5600, qb: 1.1, fricGain: 0.64, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: false, isStopOrAffricate: false },
+  DH: { fa: 2800, qa: 1.0, fb: 5200, qb: 1.1, fricGain: 0.44, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: true, isStopOrAffricate: false },
+  HH: { fa: 1150, qa: 0.85, fb: 2450, qb: 1.0, fricGain: 0.54, burstGain: 0.0, votGain: 0.0, tauSec: 0.007, voiced: false, isStopOrAffricate: false },
 };
 
 /**
@@ -50,10 +50,12 @@ export class ConsonantEngine {
   private readonly attCoeff: number;
   private readonly relCoeff: number;
   private readonly votDecay: number;
+  private readonly burstAttInc: number;
 
   private env = 0;
   private burstEnv = 0;
   private burstDecay = 0.99;
+  private burstAttack = 1.0;
   private votEnv = 0;
   private lastBurstSpanId = -1;
   private lastPresetCode = '';
@@ -97,6 +99,7 @@ export class ConsonantEngine {
     this.attCoeff = 1 - Math.exp(-1 / (sampleRate * 0.004));
     this.relCoeff = 1 - Math.exp(-1 / (sampleRate * 0.008));
     this.votDecay = Math.exp(-1 / (sampleRate * 0.013));
+    this.burstAttInc = 1 / Math.max(1, Math.round(sampleRate * 0.0035));
     this.initVotFilter();
     this.tuneDualBands(3800, 1.6, 6400, 1.5);
   }
@@ -143,6 +146,7 @@ export class ConsonantEngine {
     this.rngState = (seed >>> 0) || 1;
     this.env = 0;
     this.burstEnv = 0;
+    this.burstAttack = 1.0;
     this.votEnv = 0;
     this.lastBurstSpanId = -1;
     this.lastPresetCode = '';
@@ -180,7 +184,9 @@ export class ConsonantEngine {
 
     if (preset && preset.isStopOrAffricate && isRelease && spanId !== this.lastBurstSpanId) {
       this.lastBurstSpanId = spanId;
-      this.burstEnv = preset.burstGain;
+      const codaBurstScale = isOnset ? 1.0 : 0.42;
+      this.burstEnv = preset.burstGain * codaBurstScale;
+      this.burstAttack = 0.0;
       this.burstDecay = Math.exp(-1 / (this.sampleRate * preset.tauSec));
       if (preset.votGain > 0 && isOnset) {
         this.votEnv = preset.votGain;
@@ -238,9 +244,14 @@ export class ConsonantEngine {
     const voicedMod =
       preset && preset.voiced ? 0.55 + 0.45 * clamp(Math.abs(glottal) * 2.5, 0, 1) : 1.0;
 
+    if (this.burstAttack < 1.0) {
+      this.burstAttack += this.burstAttInc;
+      if (this.burstAttack > 1.0) this.burstAttack = 1.0;
+    }
+
     const fricOut = dualBand * this.env * voicedMod;
-    const burstOut = dualBand * this.burstEnv;
-    const votOut = yV * this.votEnv;
+    const burstOut = dualBand * this.burstEnv * this.burstAttack;
+    const votOut = yV * this.votEnv * this.burstAttack;
 
     this.burstEnv *= this.burstDecay;
     if (this.burstEnv < 1e-4) this.burstEnv = 0;

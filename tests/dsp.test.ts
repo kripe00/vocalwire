@@ -587,6 +587,18 @@ describe('ChoirEngine Deterministic Block Rendering', () => {
     expect(f.rms).toBeLessThan(0.06);
     expect(th.rms).toBeGreaterThan(0.006);
     expect(th.rms).toBeLessThan(0.06);
+
+    // Word-final coda stop bursts must be gentler than word-initial onset bursts (prevents metronome ticking)
+    const measureT = (isOnset: boolean) => {
+      const c = new ConsonantEngine(sr, 6151);
+      let sq = 0;
+      for (let i = 0; i < 1200; i++) {
+        const y = c.step('T', true, isOnset, 100, 0, 1.0);
+        sq += y * y;
+      }
+      return Math.sqrt(sq / 1200);
+    };
+    expect(measureT(false)).toBeLessThan(measureT(true) * 0.65);
   });
 
   it('tracks labial /B/ low F2 locus and alveolar /D/ high F2 locus in FormantClarifier', () => {
@@ -1254,5 +1266,228 @@ describe('ChoirEngine Deterministic Block Rendering', () => {
       maxDiff = Math.max(maxDiff, Math.abs(robotic.bufL[i] - breathyAbyss.bufL[i]));
     }
     expect(maxDiff).toBeGreaterThan(0.02);
+  });
+
+  it('engages Lead-led backing consonant ducking during stops and recovers cleanly on vowels', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const baseCfg = {
+      tractLengthScale: 1.0,
+      pan: 0,
+      color: '#5b9bd5',
+      baseTenseness: 0.65,
+      gain: 1.0,
+      muted: false,
+      solo: false,
+    };
+    const song = {
+      id: 'diction-duck-test',
+      title: 'Diction Duck Test',
+      subtitle: '2V',
+      bpm: 60,
+      reverbMix: 0.0,
+      lyrics: 'take cap',
+      tracks: [
+        {
+          config: { ...baseCfg, id: 'bass', name: 'Bass', role: 'BASS', tractLengthScale: 1.24 },
+          notes: [
+            { startBeat: 0.0, durationBeats: 0.8, midiNote: 40 },
+            { startBeat: 0.8, durationBeats: 0.8, midiNote: 43 },
+          ],
+        },
+        {
+          config: { ...baseCfg, id: 'lead', name: 'Lead', role: 'LEAD', tractLengthScale: 0.94 },
+          notes: [
+            { startBeat: 0.0, durationBeats: 0.8, midiNote: 64 },
+            { startBeat: 0.8, durationBeats: 0.8, midiNote: 67 },
+          ],
+        },
+      ],
+    };
+
+    const score = compileChoirScore(song, 60, 'take cap', sr, 'en');
+    const engine = new ChoirEngine(sr);
+    engine.loadScore(score);
+    engine.setParams({ dictionClarity: 0.9, reverbMix: 0.0 });
+    engine.play();
+
+    // Verify Lead signals consonantDuckTarget > 0 during stop span /T/ and resets to 0 on vowel
+    const leadVoice = engine.voices[1];
+    let sawStopDuck = false;
+    let sawVowelRecovery = false;
+    const outL = new Float32Array(256);
+    const outR = new Float32Array(256);
+
+    while (engine.isPlaying) {
+      engine.processBlock(outL, outR, 256);
+      for (let i = 0; i < 256; i++) {
+        expect(Number.isFinite(outL[i])).toBe(true);
+        expect(Number.isFinite(outR[i])).toBe(true);
+        expect(Math.abs(outL[i])).toBeLessThanOrEqual(1.0);
+        expect(Math.abs(outR[i])).toBeLessThanOrEqual(1.0);
+      }
+      if ((leadVoice.activePhoneme === 'T' || leadVoice.activePhoneme === 'K' || leadVoice.activePhoneme === 'P') && leadVoice.consonantDuckTarget > 0.15) {
+        sawStopDuck = true;
+      }
+      if ((leadVoice.activePhoneme === 'EY' || leadVoice.activePhoneme === 'AE') && leadVoice.consonantDuckTarget === 0) {
+        sawVowelRecovery = true;
+      }
+    }
+
+    expect(sawStopDuck).toBe(true);
+    expect(sawVowelRecovery).toBe(true);
+  });
+
+  it('avoids harsh word-boundary step clicks on crisp Studio diction ("take me home country roads")', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const baseCfg = {
+      tractLengthScale: 1.0,
+      pan: 0,
+      color: '#5b9bd5',
+      baseTenseness: 0.65,
+      gain: 1.0,
+      muted: false,
+      solo: false,
+    };
+    const song = {
+      id: 'anti-click-test',
+      title: 'Anti Click Test',
+      subtitle: '2V',
+      bpm: 84,
+      reverbMix: 0.0,
+      lyrics: 'take me home coun-try roads',
+      tracks: [
+        {
+          config: { ...baseCfg, id: 'bass', name: 'Bass', role: 'BASS', tractLengthScale: 1.24 },
+          notes: [
+            { startBeat: 0.0, durationBeats: 0.8, midiNote: 40 },
+            { startBeat: 0.8, durationBeats: 0.7, midiNote: 43 },
+            { startBeat: 1.5, durationBeats: 1.0, midiNote: 45 },
+            { startBeat: 2.5, durationBeats: 0.7, midiNote: 43 },
+            { startBeat: 3.2, durationBeats: 0.7, midiNote: 40 },
+            { startBeat: 3.9, durationBeats: 1.2, midiNote: 40 },
+          ],
+        },
+        {
+          config: { ...baseCfg, id: 'lead', name: 'Lead', role: 'LEAD', tractLengthScale: 0.94 },
+          notes: [
+            { startBeat: 0.0, durationBeats: 0.8, midiNote: 64 },
+            { startBeat: 0.8, durationBeats: 0.7, midiNote: 67 },
+            { startBeat: 1.5, durationBeats: 1.0, midiNote: 69 },
+            { startBeat: 2.5, durationBeats: 0.7, midiNote: 67 },
+            { startBeat: 3.2, durationBeats: 0.7, midiNote: 64 },
+            { startBeat: 3.9, durationBeats: 1.2, midiNote: 64 },
+          ],
+        },
+      ],
+    };
+
+    const score = compileChoirScore(song, 84, song.lyrics, sr, 'en');
+    const engine = new ChoirEngine(sr);
+    engine.loadScore(score);
+    engine.setParams({ dictionClarity: 0.85, reverbMix: 0.0 });
+    engine.play();
+
+    const outL = new Float32Array(800);
+    const outR = new Float32Array(800);
+    let prevL = 0;
+    let maxStepDiff = 0;
+    let sumSq = 0;
+    let count = 0;
+
+    while (engine.isPlaying) {
+      engine.processBlock(outL, outR, 800);
+      for (let i = 0; i < 800; i++) {
+        const l = outL[i];
+        const r = outR[i];
+        expect(Number.isFinite(l)).toBe(true);
+        expect(Number.isFinite(r)).toBe(true);
+        expect(Math.abs(l)).toBeLessThanOrEqual(1.0);
+        maxStepDiff = Math.max(maxStepDiff, Math.abs(l - prevL));
+        prevL = l;
+        sumSq += l * l;
+        count++;
+      }
+    }
+
+    const rms = Math.sqrt(sumSq / Math.max(1, count));
+    expect(rms).toBeGreaterThan(0.03);
+    expect(maxStepDiff).toBeLessThan(0.28);
+  });
+
+  it('synthesizes crisp wooden metronome downbeat/offbeat clicks when metronomeClick is enabled', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const score = compileChoirScore(
+      {
+        id: 'metro-dsp-test',
+        title: 'Metronome DSP Test',
+        subtitle: '1-Voice Waltz · 3/4',
+        bpm: 120,
+        reverbMix: 0,
+        lyrics: 'la la la la',
+        tracks: [
+          {
+            config: {
+              id: 'lead',
+              name: 'Lead',
+              role: 'LEAD',
+              tractLengthScale: 0.94,
+              pan: 0,
+              color: '#ff2e93',
+              baseTenseness: 0.65,
+              gain: 1.0,
+              muted: true,
+              solo: false,
+            },
+            notes: [
+              { startBeat: 0, durationBeats: 1, midiNote: 64 },
+              { startBeat: 1, durationBeats: 1, midiNote: 64 },
+              { startBeat: 2, durationBeats: 1, midiNote: 64 },
+              { startBeat: 3, durationBeats: 1, midiNote: 64 },
+            ],
+          },
+        ],
+      },
+      120,
+      'la la la la',
+      sr,
+      'en',
+    );
+    expect(score.beatsPerMeasure).toBe(3);
+
+    const engine = new ChoirEngine(sr);
+    engine.loadScore(score);
+    engine.setParams({ metronomeClick: false });
+    engine.play();
+    const tmpL = new Float32Array(2400);
+    const tmpR = new Float32Array(2400);
+    engine.processBlock(tmpL, tmpR, 2400);
+    let silentMax = 0;
+    for (let i = 0; i < 2400; i++) silentMax = Math.max(silentMax, Math.abs(tmpL[i]));
+    expect(silentMax).toBe(0);
+
+    engine.stop();
+    engine.setParams({ metronomeClick: true, masterGain: 1.0 });
+    engine.play();
+
+    // At 120 BPM & 48kHz: 1 beat = 24000 samples. Render beat 0 (downbeat) and beat 1 (offbeat).
+    const measureBeatPeak = (numSamples: number) => {
+      const l = new Float32Array(numSamples);
+      const r = new Float32Array(numSamples);
+      engine.processBlock(l, r, numSamples);
+      let peak = 0;
+      for (let i = 0; i < numSamples; i++) {
+        expect(Number.isFinite(l[i])).toBe(true);
+        expect(Number.isFinite(r[i])).toBe(true);
+        peak = Math.max(peak, Math.abs(l[i]));
+      }
+      return peak;
+    };
+
+    const downbeatPeak = measureBeatPeak(24000);
+    const offbeatPeak = measureBeatPeak(24000);
+    expect(downbeatPeak).toBeGreaterThan(0.15);
+    expect(downbeatPeak).toBeLessThanOrEqual(1.0);
+    expect(offbeatPeak).toBeGreaterThan(0.08);
+    expect(downbeatPeak).toBeGreaterThan(offbeatPeak * 1.15);
   });
 });
