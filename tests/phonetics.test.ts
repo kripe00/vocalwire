@@ -409,13 +409,13 @@ describe('ChoirScheduler & Demo Songs', () => {
     const gstq = DEMO_SONGS.find((s) => s.id === 'god-save-the-queen')!;
     expect(gstq.tracks).toHaveLength(5);
     const gstqLead = gstq.tracks[4].notes;
-    expect(gstqLead).toHaveLength(80);
+    expect(gstqLead).toHaveLength(82);
     expect(gstqLead.filter((n) => !n.melisma)).toHaveLength(76);
     expect(gstqLead.reduce((sum, n) => sum + n.durationBeats, 0)).toBe(84);
     // Opening "God save our gra-cious Queen"
     expect(gstqLead.slice(0, 6).map((n) => n.midiNote)).toEqual([65, 65, 67, 64, 65, 67]);
-    // Final "God save the Queen" cadence
-    expect(gstqLead.slice(-4).map((n) => n.midiNote)).toEqual([70, 69, 67, 65]);
+    // Final "God (_) save the Queen" cadence hits D5 (74) -> Bb4 (70) -> A4 (69) -> G4 (67) -> F4 (65)
+    expect(gstqLead.slice(-5).map((n) => n.midiNote)).toEqual([74, 70, 69, 67, 65]);
   });
 
   it('preserves authentic G Major Lead melody & melisma alignment for The Wild Rover', () => {
