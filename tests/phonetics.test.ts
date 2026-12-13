@@ -338,6 +338,40 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(bySyll('slek', 'slekters')).toEqual([57]);
   });
 
+  it('preserves authentic D Major Meidell Lead melody & bar timing for Deilig er den himmel blå', () => {
+    const song = DEMO_SONGS.find((s) => s.id === 'deilig-er-den-himmel-bla')!;
+    const lead = song.tracks[4].notes;
+    expect(lead).toHaveLength(88);
+    expect(lead.filter((n) => !n.melisma)).toHaveLength(88);
+
+    const verseNotes = [
+      62, 64, 66, 67, 69, 74, 69,
+      71, 69, 67, 66, 69, 69, 64,
+      64, 66, 67, 64, 66, 67, 69, 66,
+      64, 66, 67, 64, 66, 67, 69, 66,
+      69, 74, 69, 66, 67, 64, 66,
+      69, 74, 69, 66, 67, 64, 62,
+    ];
+    expect(lead.map((n) => n.midiNote)).toEqual([...verseNotes, ...verseNotes]);
+
+    const totalBeats = lead.reduce((sum, n) => sum + n.durationBeats, 0);
+    expect(totalBeats).toBe(104);
+
+    // Every 4/4 bar boundary sits cleanly on multiples of 4.0 beats (52 beats per verse)
+    for (let verseOffset = 0; verseOffset <= 52; verseOffset += 52) {
+      let acc = 0;
+      const barEnds = new Set<number>();
+      for (const n of lead.slice(verseOffset === 0 ? 0 : 44, verseOffset === 0 ? 44 : 88)) {
+        acc += n.durationBeats;
+        if (Math.abs(acc % 4) < 1e-9) {
+          barEnds.add(acc);
+        }
+      }
+      expect(acc).toBe(52);
+      expect([...barEnds]).toEqual([4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52]);
+    }
+  });
+
   it('preserves authentic G Major Lead melody & melisma alignment for The Wild Rover', () => {
     const wildRover = DEMO_SONGS.find((s) => s.id === 'wild-rover')!;
     const wildRoverLead = wildRover.tracks[3].notes;
