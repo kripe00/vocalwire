@@ -16,6 +16,7 @@ import {
 } from './export/Mp4Exporter';
 import { ChoirSong, compileChoirScore } from './sequencer/ChoirScheduler';
 import { DEMO_SONGS } from './sequencer/demoSongs';
+import { HarmonyMode, applyHarmonyMode } from './sequencer/harmonyModes';
 import { importMidiToChoirSong } from './sequencer/midiImporter';
 import { StageViewMode } from './visualizer/HeadCanvasRenderer';
 
@@ -83,6 +84,7 @@ export const App: React.FC = () => {
   const [masterGain, setMasterGain] = useState<number>(0.85);
   const [dictionClarity, setDictionClarity] = useState<number>(0.75);
   const [globalPitchSemitones, setGlobalPitchSemitones] = useState<number>(0);
+  const [harmonyMode, setHarmonyMode] = useState<HarmonyMode>('original');
 
   const [voiceConfigs, setVoiceConfigs] = useState(activeSong.tracks.map((t) => ({ ...t.config })));
   const [isPlaying, setIsPlaying] = useState(false);
@@ -101,8 +103,13 @@ export const App: React.FC = () => {
   const [exportError, setExportError] = useState<string | null>(null);
   const exportAbortRef = useRef<AbortController | null>(null);
 
+  const effectiveSong = useMemo(
+    () => applyHarmonyMode(activeSong, harmonyMode),
+    [activeSong, harmonyMode],
+  );
+
   const compiledScore = useMemo(() => {
-    const score = compileChoirScore(activeSong, bpm, lyrics, audioSampleRate, language);
+    const score = compileChoirScore(effectiveSong, bpm, lyrics, audioSampleRate, language);
     // Preserve user voice rack overrides onto compiled score tracks
     score.tracks.forEach((tr, idx) => {
       if (voiceConfigs[idx]) {
@@ -110,7 +117,7 @@ export const App: React.FC = () => {
       }
     });
     return score;
-  }, [activeSong, bpm, lyrics, voiceConfigs, audioSampleRate, language]);
+  }, [effectiveSong, bpm, lyrics, voiceConfigs, audioSampleRate, language]);
 
   // Sync local UI controls when a built-in song definition updates via Vite HMR
   const prevActiveSongRef = useRef<ChoirSong>(activeSong);
@@ -491,11 +498,18 @@ export const App: React.FC = () => {
   );
 
   const voiceRackItems: VoiceRackItemState[] = useMemo(() => {
-    const unify = 1.0 - dictionClarity * 0.20;
-    return voiceConfigs.map((v) => ({
-      ...v,
-      effectiveScale: clamp(1.0 + (v.tractLengthScale - 1.0) * formantSpread * unify + genderShift, 0.72, 1.35),
-    }));
+    return voiceConfigs.map((v) => {
+      const isBass = v.role === 'BASS' || v.role === 'SUB';
+      const unify = 1.0 - dictionClarity * (isBass ? 0.08 : 0.20);
+      return {
+        ...v,
+        effectiveScale: clamp(
+          1.0 + (v.tractLengthScale - 1.0) * formantSpread * unify + genderShift,
+          0.72,
+          1.50,
+        ),
+      };
+    });
   }, [voiceConfigs, formantSpread, genderShift, dictionClarity]);
 
   const handleStartExport = useCallback(async () => {
@@ -689,6 +703,8 @@ export const App: React.FC = () => {
             <div className={`lg:col-span-7 ${mobileTab === 'voices' ? 'block' : 'hidden sm:block'}`}>
               <VoiceRack
                 voices={voiceRackItems}
+                harmonyMode={harmonyMode}
+                onChangeHarmonyMode={setHarmonyMode}
                 onToggleMute={handleToggleMute}
                 onToggleSolo={handleToggleSolo}
                 onChangeTractScale={handleChangeTractScale}

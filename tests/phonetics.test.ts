@@ -13,6 +13,11 @@ import { compileChoirScore } from '../src/sequencer/ChoirScheduler';
 import { DEMO_SONGS } from '../src/sequencer/demoSongs';
 import { importMidiToChoirSong, parseImportedLyricsText } from '../src/sequencer/midiImporter';
 import { autoFormatLyricsForSong, hyphenateWord } from '../src/sequencer/lyricsFormatter';
+import {
+  applyHarmonyMode,
+  detectSongDiatonicScale,
+  transposeDiatonicSteps,
+} from '../src/sequencer/harmonyModes';
 
 describe('Embedded ARPABET Dictionary & G2P', () => {
   it('contains at least 2,000 English words with 100% valid ARPABET codes', () => {
@@ -912,5 +917,67 @@ describe('MIDI Importer', () => {
     const second = autoFormatLyricsForSong(res.formatted, song, 60, 'en');
     expect(second.changed).toBe(false);
     expect(second.formatted).toBe(res.formatted);
+  });
+
+  it('transforms choir arrangements cleanly into Unison, Diatonic Thirds, Open Fifths, and Multi-Octaves', () => {
+    const loch = DEMO_SONGS.find((s) => s.id === 'loch-lomond')!;
+    expect(applyHarmonyMode(loch, 'original')).toBe(loch);
+
+    const gMajorScale = detectSongDiatonicScale(loch);
+    // G Major pitch classes: G(7), A(9), B(11), C(0), D(2), E(4), F#(6)
+    expect(gMajorScale).toEqual([0, 2, 4, 6, 7, 9, 11]);
+    expect(transposeDiatonicSteps(67, -2, gMajorScale)).toBe(64); // G4 -> E4 (minor 3rd in G Major)
+    expect(transposeDiatonicSteps(64, -2, gMajorScale)).toBe(60); // E4 -> C4 (major 3rd in G Major)
+
+    // Unison: every voice sings identical Lead notes and rhythm
+    const unison = applyHarmonyMode(loch, 'unison');
+    const leadNotes = unison.tracks[unison.tracks.length - 1].notes;
+    for (const tr of unison.tracks) {
+      expect(tr.notes).toHaveLength(leadNotes.length);
+      for (let i = 0; i < leadNotes.length; i++) {
+        expect(tr.notes[i].midiNote).toBe(leadNotes[i].midiNote);
+        expect(tr.notes[i].startBeat).toBe(leadNotes[i].startBeat);
+      }
+    }
+
+    // Thirds: Tenor sings a diatonic 3rd below Lead (3 or 4 semitones) strictly inside G Major
+    const thirds = applyHarmonyMode(loch, 'thirds');
+    const gMajorSet = new Set(gMajorScale);
+    const tIdx = thirds.tracks.length - 2;
+    for (let i = 0; i < leadNotes.length; i++) {
+      const lMidi = thirds.tracks[thirds.tracks.length - 1].notes[i].midiNote;
+      const tMidi = thirds.tracks[tIdx].notes[i].midiNote;
+      const bMidi = thirds.tracks[0].notes[i].midiNote;
+      expect(lMidi - tMidi).toBeGreaterThanOrEqual(3);
+      expect(lMidi - tMidi).toBeLessThanOrEqual(4);
+      expect(gMajorSet.has(((tMidi % 12) + 12) % 12)).toBe(true);
+      expect(bMidi).toBeGreaterThanOrEqual(31);
+      expect(bMidi).toBeLessThanOrEqual(46);
+    }
+
+    // Fifths: Tenor sits at Lead - 5 (perfect 5th above lower-octave root), Bass on melody pitch class in 31..46
+    const fifths = applyHarmonyMode(loch, 'fifths');
+    for (let i = 0; i < leadNotes.length; i++) {
+      const lMidi = fifths.tracks[fifths.tracks.length - 1].notes[i].midiNote;
+      const tMidi = fifths.tracks[tIdx].notes[i].midiNote;
+      const bMidi = fifths.tracks[0].notes[i].midiNote;
+      expect(lMidi - tMidi).toBe(5);
+      expect(((bMidi % 12) + 12) % 12).toBe(((lMidi % 12) + 12) % 12);
+      expect(bMidi).toBeGreaterThanOrEqual(31);
+      expect(bMidi).toBeLessThanOrEqual(46);
+    }
+
+    // Octaves: every voice matches Lead pitch class, with Bass 1-2 octaves below in 31..46
+    const octaves = applyHarmonyMode(loch, 'octaves');
+    for (const tr of octaves.tracks) {
+      for (let i = 0; i < leadNotes.length; i++) {
+        const lMidi = octaves.tracks[octaves.tracks.length - 1].notes[i].midiNote;
+        expect(((tr.notes[i].midiNote % 12) + 12) % 12).toBe(((lMidi % 12) + 12) % 12);
+      }
+    }
+    for (const bNote of octaves.tracks[0].notes) {
+      expect(bNote.midiNote).toBeGreaterThanOrEqual(31);
+      expect(bNote.midiNote).toBeLessThanOrEqual(46);
+    }
   });
 });

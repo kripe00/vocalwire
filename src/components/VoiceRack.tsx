@@ -1,5 +1,6 @@
 import React from 'react';
 import { VoiceConfig } from '../dsp/types';
+import { HARMONY_MODE_OPTIONS, HarmonyMode } from '../sequencer/harmonyModes';
 
 export interface VoiceRackItemState extends VoiceConfig {
   effectiveScale: number;
@@ -7,6 +8,8 @@ export interface VoiceRackItemState extends VoiceConfig {
 
 interface VoiceRackProps {
   voices: VoiceRackItemState[];
+  harmonyMode?: HarmonyMode;
+  onChangeHarmonyMode?: (mode: HarmonyMode) => void;
   onToggleMute: (index: number) => void;
   onToggleSolo: (index: number) => void;
   onChangeTractScale: (index: number, scale: number) => void;
@@ -22,6 +25,8 @@ function formatPan(pan: number): string {
 
 export const VoiceRack: React.FC<VoiceRackProps> = ({
   voices,
+  harmonyMode = 'original',
+  onChangeHarmonyMode,
   onToggleMute,
   onToggleSolo,
   onChangeTractScale,
@@ -34,13 +39,44 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
       aria-label="Per-Voice Vocal Tract Mixer"
       className="studio-surface rounded-xl p-3 sm:p-4 flex flex-col gap-3"
     >
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <h2 className="text-sm font-semibold tracking-wide text-[#eef5ff]">
-          Choir Voice Architecture
-        </h2>
-        <span className="hidden sm:inline font-mono text-[11px] text-[#7f8fa8]">
-          TRACT LENGTH · PITCH · STEREO FIELD · GLOTTAL TENSENESS
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col">
+          <h2 className="text-sm font-semibold tracking-wide text-[#eef5ff]">
+            Choir Voice Architecture
+          </h2>
+          <span className="hidden sm:inline font-mono text-[10px] text-[#7f8fa8]">
+            TRACT LENGTH · PITCH · STEREO FIELD · GLOTTAL TENSENESS
+          </span>
+        </div>
+
+        {onChangeHarmonyMode && (
+          <div
+            role="group"
+            aria-label="Choir Harmony Mode"
+            className="flex flex-wrap items-center gap-1 rounded-lg bg-[#0b1018] border border-white/10 p-1"
+          >
+            {HARMONY_MODE_OPTIONS.map((opt) => {
+              const active = harmonyMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  id={`btn-harmony-${opt.id}`}
+                  type="button"
+                  title={opt.description}
+                  aria-pressed={active}
+                  onClick={() => onChangeHarmonyMode(opt.id)}
+                  className={`px-2.5 py-1 rounded text-[11px] font-mono border transition cursor-pointer ${
+                    active
+                      ? 'bg-[#5b9bd5]/20 text-[#9ac7ee] border-[#5b9bd5]/45 font-semibold'
+                      : 'bg-transparent text-[#8fa1bc] border-transparent hover:text-[#eef5ff] hover:bg-white/5'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
