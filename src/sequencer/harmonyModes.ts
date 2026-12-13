@@ -1,7 +1,15 @@
 import { clamp } from '../dsp/types';
 import { ChoirSong, NoteEvent } from './ChoirScheduler';
 
-export type HarmonyMode = 'original' | 'unison' | 'thirds' | 'fifths' | 'octaves' | 'drone';
+export type HarmonyMode =
+  | 'original'
+  | 'unison'
+  | 'thirds'
+  | 'fifths'
+  | 'octaves'
+  | 'drone'
+  | 'canon'
+  | 'key-flip';
 
 export const HARMONY_MODE_OPTIONS: ReadonlyArray<{
   id: HarmonyMode;
@@ -14,6 +22,8 @@ export const HARMONY_MODE_OPTIONS: ReadonlyArray<{
   { id: 'fifths', label: 'Fifths', description: 'Open power-fifth / organum stack rooted on the melody' },
   { id: 'octaves', label: 'Octaves', description: 'Multi-octave choir doubling across Lead, Tenor, Baritone, and Bass' },
   { id: 'drone', label: 'Drone', description: 'Continuous deep tonic drone on Bass while upper voices sing melody & lyrics' },
+  { id: 'canon', label: 'Canon', description: 'Polyphonic choral round where upper voices echo Lead 2 and 4 beats later over a tonic bass drone' },
+  { id: 'key-flip', label: 'Key Flip', description: 'Flip Major <-> Minor key (flattens or raises 3rd, 6th, and 7th degrees) for an instant dark/bright mood change' },
 ];
 
 const MAJOR_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
@@ -30,7 +40,11 @@ function foldIntoRange(midi: number, minMidi: number, maxMidi: number): number {
  * Detects the most probable tonic pitch class (0..11) and 7-note Major or Natural Minor scale
  * using duration-weighted pitch histogram plus final Lead/Bass cadence roots.
  */
-export function detectSongKey(song: ChoirSong): { tonicPc: number; scalePcs: number[] } {
+export function detectSongKey(song: ChoirSong): {
+  tonicPc: number;
+  scalePcs: number[];
+  isMinor: boolean;
+} {
   const weights = new Float64Array(12);
   const trackCount = song.tracks.length;
 
@@ -57,6 +71,7 @@ export function detectSongKey(song: ChoirSong): { tonicPc: number; scalePcs: num
   let bestScore = -Infinity;
   let bestRoot = 0;
   let bestScale = MAJOR_INTERVALS;
+  let bestIsMinor = false;
 
   for (let root = 0; root < 12; root++) {
     for (const intervals of [MAJOR_INTERVALS, MINOR_INTERVALS]) {
@@ -76,11 +91,12 @@ export function detectSongKey(song: ChoirSong): { tonicPc: number; scalePcs: num
         bestScore = score;
         bestRoot = root;
         bestScale = [...pcs].sort((a, b) => a - b);
+        bestIsMinor = intervals === MINOR_INTERVALS;
       }
     }
   }
 
-  return { tonicPc: bestRoot, scalePcs: bestScale };
+  return { tonicPc: bestRoot, scalePcs: bestScale, isMinor: bestIsMinor };
 }
 
 /**
@@ -176,6 +192,100 @@ export function applyHarmonyMode(song: ChoirSong, mode: HarmonyMode): ChoirSong 
   if (leadNotes.length === 0) return song;
 
   const hasSubAtZero = N >= 5 && song.tracks[0].config.role === 'SUB';
+
+  if (mode === 'key-flip') {
+    const { tonicPc, isMinor } = detectSongKey(song);
+    const updatedTracks = song.tracks.map((track) => ({
+      ...track,
+      notes: track.notes.map((note) => {
+        const rounded = Math.round(note.midiNote);
+        const rel = (((rounded - tonicPc) % 12) + 12) % 12;
+        let shifted = rounded;
+        if (!isMinor) {
+          if (rel === 4 || rel === 9 || rel === 11) shifted = rounded - 1;
+        } else {
+          if (rel === 3 || rel === 8 || rel === 10) shifted = rounded + 1;
+        }
+        return buildVoiceNote(note, clamp(shifted, 31, 84));
+      }),
+    }));
+
+    return {
+      ...song,
+      tracks: updatedTracks,
+    };
+  }
+
+  if (mode === 'canon') {
+    const { tonicPc } = detectSongKey(song);
+    const sortedLead = [...leadNotes].sort((a, b) => a.startBeat - b.startBeat);
+    const songStartBeat = sortedLead[0].startBeat;
+    const lastLead = sortedLead[sortedLead.length - 1];
+    const songEndBeat = lastLead.startBeat + Math.max(0.5, lastLead.durationBeats);
+    const droneBassMidi = 31 + ((tonicPc - 7 + 12) % 12);
+    const doubleSubBass = hasSubAtZero && song.tracks[1].config.role === 'BASS';
+    const maxDelay = N >= 4 ? 4 : 2;
+
+    const updatedTracks = song.tracks.map((track, idx) => {
+      const role = track.config.role;
+      if (idx === 0) {
+        return {
+          config: track.config,
+          notes: buildDroneNotes(songStartBeat, songEndBeat + maxDelay, droneBassMidi),
+          drone: true,
+        };
+      }
+      if (doubleSubBass && idx === 1) {
+        return {
+          config: track.config,
+          notes: buildDroneNotes(
+            songStartBeat,
+            songEndBeat + maxDelay,
+            foldIntoRange(droneBassMidi + 7, 38, 50),
+          ),
+          drone: true,
+        };
+      }
+      if (idx === N - 1) {
+        return {
+          ...track,
+          canonDelayBeats: 0,
+        };
+      }
+      if (idx === N - 2) {
+        const delayBeats = 2;
+        const notes = leadNotes.map((n) => ({
+          ...buildVoiceNote(
+            n,
+            role === 'ALTO'
+              ? clamp(Math.round(n.midiNote), 48, 76)
+              : foldIntoRange(n.midiNote - 12, 46, 67),
+          ),
+          startBeat: n.startBeat + delayBeats,
+        }));
+        return {
+          config: track.config,
+          notes,
+          canonDelayBeats: delayBeats,
+        };
+      }
+      const delayBeats = 4;
+      const notes = leadNotes.map((n) => ({
+        ...buildVoiceNote(n, foldIntoRange(n.midiNote - 12, 42, 62)),
+        startBeat: n.startBeat + delayBeats,
+      }));
+      return {
+        config: track.config,
+        notes,
+        canonDelayBeats: delayBeats,
+      };
+    });
+
+    return {
+      ...song,
+      tracks: updatedTracks,
+    };
+  }
 
   if (mode === 'drone') {
     const { tonicPc } = detectSongKey(song);

@@ -214,9 +214,15 @@ export interface EngineGlobalParams {
   formantSpread: number;
   genderShift: number;
   reverbMix: number;
+  reverbDecay?: number;
+  reverbDamping?: number;
   masterGain: number;
   dictionClarity: number;
   globalPitchSemitones?: number;
+  vibratoDepth?: number;
+  jitterDepth?: number;
+  breathiness?: number;
+  pitchGlideSpeed?: number;
 }
 
 export function clamp(val: number, min: number, max: number): number {

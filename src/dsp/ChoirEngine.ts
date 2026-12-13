@@ -58,9 +58,15 @@ export class ChoirEngine {
     formantSpread: 1.0,
     genderShift: 0.0,
     reverbMix: 0.36,
+    reverbDecay: 0.855,
+    reverbDamping: 0.36,
     masterGain: 0.85,
     dictionClarity: 0.75,
     globalPitchSemitones: 0,
+    vibratoDepth: 1.0,
+    jitterDepth: 1.0,
+    breathiness: 1.0,
+    pitchGlideSpeed: 78,
   };
 
   // Singer's formant subtle presence peaking biquad (~2800 Hz, +2.5 dB, Q=1.4)
@@ -110,8 +116,10 @@ export class ChoirEngine {
   public loadScore(score: CompiledChoirScore, preservePlaybackState = false): void {
     this.score = score;
     this.activeVoiceCount = Math.min(MAX_VOICES, score.tracks.length);
-    this.params.reverbMix = score.reverbMix;
-    this.reverb.wetMix = score.reverbMix;
+    if (!preservePlaybackState) {
+      this.params.reverbMix = score.reverbMix;
+      this.reverb.wetMix = score.reverbMix;
+    }
 
     for (let i = 0; i < this.activeVoiceCount; i++) {
       const cfg = score.tracks[i].config;
@@ -119,6 +127,7 @@ export class ChoirEngine {
       this.voices[i].isLeadVoice = i === this.activeVoiceCount - 1 || cfg.role === 'LEAD';
       this.voices[i].dictionClarity = this.params.dictionClarity;
       this.voices[i].setGlobalPitchShift(this.params.globalPitchSemitones ?? 0);
+      this.applyVoiceStyleParams(i);
       this.updateVoiceEffectiveScale(i);
       if (!preservePlaybackState) {
         this.voices[i].reset();
@@ -211,6 +220,14 @@ export class ChoirEngine {
     }
   }
 
+  private applyVoiceStyleParams(index: number): void {
+    const voice = this.voices[index];
+    voice.glottis.vibratoDepth = this.params.vibratoDepth ?? 1.0;
+    voice.glottis.jitterDepth = this.params.jitterDepth ?? 1.0;
+    voice.glottis.breathinessScale = this.params.breathiness ?? 1.0;
+    voice.articulators.pitchOmega = this.params.pitchGlideSpeed ?? 78;
+  }
+
   public setParams(partial: Partial<EngineGlobalParams>): void {
     if (partial.formantSpread !== undefined) {
       this.params.formantSpread = clamp(partial.formantSpread, 0.25, 2.0);
@@ -222,6 +239,14 @@ export class ChoirEngine {
       this.params.reverbMix = clamp(partial.reverbMix, 0, 0.8);
       this.reverb.wetMix = this.params.reverbMix;
     }
+    if (partial.reverbDecay !== undefined) {
+      this.params.reverbDecay = clamp(partial.reverbDecay, 0.4, 0.94);
+      this.reverb.decay = this.params.reverbDecay;
+    }
+    if (partial.reverbDamping !== undefined) {
+      this.params.reverbDamping = clamp(partial.reverbDamping, 0.05, 0.85);
+      this.reverb.damping = this.params.reverbDamping;
+    }
     if (partial.masterGain !== undefined) {
       this.params.masterGain = clamp(partial.masterGain, 0, 1.5);
     }
@@ -231,9 +256,22 @@ export class ChoirEngine {
     if (partial.globalPitchSemitones !== undefined) {
       this.params.globalPitchSemitones = clamp(Math.round(partial.globalPitchSemitones), -12, 12);
     }
+    if (partial.vibratoDepth !== undefined) {
+      this.params.vibratoDepth = clamp(partial.vibratoDepth, 0, 3.0);
+    }
+    if (partial.jitterDepth !== undefined) {
+      this.params.jitterDepth = clamp(partial.jitterDepth, 0, 2.5);
+    }
+    if (partial.breathiness !== undefined) {
+      this.params.breathiness = clamp(partial.breathiness, 0, 4.0);
+    }
+    if (partial.pitchGlideSpeed !== undefined) {
+      this.params.pitchGlideSpeed = clamp(partial.pitchGlideSpeed, 12, 420);
+    }
     for (let i = 0; i < this.activeVoiceCount; i++) {
       this.voices[i].dictionClarity = this.params.dictionClarity;
       this.voices[i].setGlobalPitchShift(this.params.globalPitchSemitones ?? 0);
+      this.applyVoiceStyleParams(i);
       this.updateVoiceEffectiveScale(i);
     }
   }

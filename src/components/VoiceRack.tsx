@@ -1,6 +1,14 @@
 import React from 'react';
+import { RotateCcw, Shuffle } from 'lucide-react';
 import { VoiceConfig } from '../dsp/types';
-import { CHOIR_PRESET_OPTIONS, ChoirPresetId } from '../sequencer/choirPresets';
+import {
+  CHOIR_PRESET_OPTIONS,
+  ChoirPresetId,
+  SPACE_PRESET_OPTIONS,
+  STYLE_PRESET_OPTIONS,
+  SpacePresetId,
+  StylePresetId,
+} from '../sequencer/choirPresets';
 import { HARMONY_MODE_OPTIONS, HarmonyMode } from '../sequencer/harmonyModes';
 
 export interface VoiceRackItemState extends VoiceConfig {
@@ -13,6 +21,13 @@ interface VoiceRackProps {
   onChangeHarmonyMode?: (mode: HarmonyMode) => void;
   choirPreset?: ChoirPresetId;
   onSelectChoirPreset?: (preset: ChoirPresetId) => void;
+  spacePreset?: SpacePresetId;
+  onSelectSpacePreset?: (space: SpacePresetId) => void;
+  stylePreset?: StylePresetId;
+  onSelectStylePreset?: (style: StylePresetId) => void;
+  activeSurpriseName?: string | null;
+  onTriggerSurprise?: () => void;
+  onResetPerformance?: () => void;
   onToggleMute: (index: number) => void;
   onToggleSolo: (index: number) => void;
   onChangeTractScale: (index: number, scale: number) => void;
@@ -32,6 +47,13 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
   onChangeHarmonyMode,
   choirPreset = 'standard',
   onSelectChoirPreset,
+  spacePreset = 'hall',
+  onSelectSpacePreset,
+  stylePreset = 'natural',
+  onSelectStylePreset,
+  activeSurpriseName = null,
+  onTriggerSurprise,
+  onResetPerformance,
   onToggleMute,
   onToggleSolo,
   onChangeTractScale,
@@ -55,38 +77,73 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
             </span>
           </div>
 
-          {onChangeHarmonyMode && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[10px] tracking-wider text-[#7f8fa8]">HARMONY</span>
-              <div
-                role="group"
-                aria-label="Choir Harmony Mode"
-                className="flex flex-wrap items-center gap-1 rounded-lg bg-[#0b1018] border border-white/10 p-1"
+          <div className="flex flex-wrap items-center gap-1.5">
+            {activeSurpriseName && (
+              <span
+                id="badge-surprise-combo"
+                className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#c9964c]/18 text-[#e4bf82] border border-[#c9964c]/35"
               >
-                {HARMONY_MODE_OPTIONS.map((opt) => {
-                  const active = harmonyMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      id={`btn-harmony-${opt.id}`}
-                      type="button"
-                      title={opt.description}
-                      aria-pressed={active}
-                      onClick={() => onChangeHarmonyMode(opt.id)}
-                      className={`px-2 py-1 rounded text-[11px] font-mono border transition cursor-pointer ${
-                        active
-                          ? 'bg-[#5b9bd5]/20 text-[#9ac7ee] border-[#5b9bd5]/45 font-semibold'
-                          : 'bg-transparent text-[#8fa1bc] border-transparent hover:text-[#eef5ff] hover:bg-white/5'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+                {activeSurpriseName}
+              </span>
+            )}
+            {onTriggerSurprise && (
+              <button
+                id="btn-surprise-combo"
+                type="button"
+                title="Cycle curated dramatic choir combinations (Preset + Harmony + Space + Style + Vocalise)"
+                onClick={onTriggerSurprise}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-[#c9964c]/18 hover:bg-[#c9964c]/28 text-[#e4bf82] border border-[#c9964c]/40 transition cursor-pointer"
+              >
+                <Shuffle className="w-3 h-3" />
+                Surprise
+              </button>
+            )}
+            {onResetPerformance && (
+              <button
+                id="btn-reset-performance"
+                type="button"
+                title="Reset harmony, preset, acoustic space, singing style, and vocalise to defaults"
+                onClick={onResetPerformance}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono text-[#9fb1ca] hover:text-[#eef5ff] bg-[#111824] hover:bg-[#192334] border border-white/10 transition cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset
+              </button>
+            )}
+          </div>
         </div>
+
+        {onChangeHarmonyMode && (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <span className="font-mono text-[10px] tracking-wider text-[#7f8fa8]">HARMONY</span>
+            <div
+              role="group"
+              aria-label="Choir Harmony Mode"
+              className="flex flex-wrap items-center gap-1 rounded-lg bg-[#0b1018] border border-white/10 p-1"
+            >
+              {HARMONY_MODE_OPTIONS.map((opt) => {
+                const active = harmonyMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    id={`btn-harmony-${opt.id}`}
+                    type="button"
+                    title={opt.description}
+                    aria-pressed={active}
+                    onClick={() => onChangeHarmonyMode(opt.id)}
+                    className={`px-2 py-1 rounded text-[11px] font-mono border transition cursor-pointer ${
+                      active
+                        ? 'bg-[#5b9bd5]/20 text-[#9ac7ee] border-[#5b9bd5]/45 font-semibold'
+                        : 'bg-transparent text-[#8fa1bc] border-transparent hover:text-[#eef5ff] hover:bg-white/5'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {onSelectChoirPreset && (
           <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -117,6 +174,74 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {(onSelectSpacePreset || onSelectStylePreset) && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {onSelectSpacePreset && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[10px] tracking-wider text-[#7f8fa8]">SPACE</span>
+                <div
+                  role="group"
+                  aria-label="Acoustic Space Preset"
+                  className="flex flex-wrap items-center gap-1 rounded-lg bg-[#0b1018] border border-white/10 p-1"
+                >
+                  {SPACE_PRESET_OPTIONS.map((opt) => {
+                    const active = spacePreset === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        id={`btn-space-${opt.id}`}
+                        type="button"
+                        title={opt.description}
+                        aria-pressed={active}
+                        onClick={() => onSelectSpacePreset(opt.id)}
+                        className={`px-2 py-1 rounded text-[11px] font-mono border transition cursor-pointer ${
+                          active
+                            ? 'bg-[#7c8ce0]/20 text-[#b7c3f8] border-[#7c8ce0]/45 font-semibold'
+                            : 'bg-transparent text-[#8fa1bc] border-transparent hover:text-[#eef5ff] hover:bg-white/5'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {onSelectStylePreset && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[10px] tracking-wider text-[#7f8fa8]">STYLE</span>
+                <div
+                  role="group"
+                  aria-label="Choir Singing Style"
+                  className="flex flex-wrap items-center gap-1 rounded-lg bg-[#0b1018] border border-white/10 p-1"
+                >
+                  {STYLE_PRESET_OPTIONS.map((opt) => {
+                    const active = stylePreset === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        id={`btn-style-${opt.id}`}
+                        type="button"
+                        title={opt.description}
+                        aria-pressed={active}
+                        onClick={() => onSelectStylePreset(opt.id)}
+                        className={`px-2 py-1 rounded text-[11px] font-mono border transition cursor-pointer ${
+                          active
+                            ? 'bg-[#c4687a]/20 text-[#e6a0ae] border-[#c4687a]/45 font-semibold'
+                            : 'bg-transparent text-[#8fa1bc] border-transparent hover:text-[#eef5ff] hover:bg-white/5'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

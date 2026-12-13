@@ -14,12 +14,21 @@ import { DEMO_SONGS } from '../src/sequencer/demoSongs';
 import { importMidiToChoirSong, parseImportedLyricsText } from '../src/sequencer/midiImporter';
 import { autoFormatLyricsForSong, hyphenateWord } from '../src/sequencer/lyricsFormatter';
 import {
+  HARMONY_MODE_OPTIONS,
   applyHarmonyMode,
   detectSongDiatonicScale,
   detectSongKey,
   transposeDiatonicSteps,
 } from '../src/sequencer/harmonyModes';
-import { buildChoirPresetState } from '../src/sequencer/choirPresets';
+import {
+  CHOIR_PRESET_OPTIONS,
+  SPACE_PRESET_OPTIONS,
+  STYLE_PRESET_OPTIONS,
+  SURPRISE_COMBOS,
+  buildChoirPresetState,
+  getSpacePresetParams,
+  getStylePresetParams,
+} from '../src/sequencer/choirPresets';
 
 describe('Embedded ARPABET Dictionary & G2P', () => {
   it('contains at least 2,000 English words with 100% valid ARPABET codes', () => {
@@ -1017,7 +1026,7 @@ describe('MIDI Importer', () => {
     expect(cathedral.reverbMix).toBeCloseTo(0.68, 2);
     expect(bright.globalPitchSemitones).toBe(4);
     expect(bright.genderShift).toBeLessThan(0);
-    expect(whisper.voiceConfigs.every((v) => v.baseTenseness === 0.28)).toBe(true);
+    expect(whisper.voiceConfigs.every((v) => v.baseTenseness === 0.22)).toBe(true);
     expect(buildChoirPresetState(loch, 'male')).toEqual(male);
 
     // Vocalise modes: Ooh, Aah, Hmm, and Backing Ooh
@@ -1053,5 +1062,98 @@ describe('MIDI Importer', () => {
     expect(
       backingOohScore.tracks[backingOohScore.tracks.length - 1].spans.some((s) => s.isOnset),
     ).toBe(true);
+  });
+
+  it('keeps UI option labels in English and supports Canon, Key Flip, Spaces, Styles, and Surprise combos', () => {
+    const forbiddenNorwegian = ['Mannekor', 'Katedral', 'Lyst kor', 'Hviskende'];
+    const allLabels = [
+      ...CHOIR_PRESET_OPTIONS.map((o) => o.label),
+      ...SPACE_PRESET_OPTIONS.map((o) => o.label),
+      ...STYLE_PRESET_OPTIONS.map((o) => o.label),
+      ...HARMONY_MODE_OPTIONS.map((o) => o.label),
+    ];
+    for (const label of allLabels) {
+      expect(forbiddenNorwegian).not.toContain(label);
+      expect(/[æøåÆØÅ]/.test(label)).toBe(false);
+    }
+
+    expect(CHOIR_PRESET_OPTIONS).toHaveLength(8);
+    expect(SPACE_PRESET_OPTIONS).toHaveLength(5);
+    expect(STYLE_PRESET_OPTIONS).toHaveLength(6);
+    expect(HARMONY_MODE_OPTIONS).toHaveLength(8);
+    expect(SURPRISE_COMBOS).toHaveLength(8);
+
+    const loch = DEMO_SONGS.find((s) => s.id === 'loch-lomond')!;
+    const keyInfo = detectSongKey(loch);
+    expect(keyInfo.tonicPc).toBe(7);
+    expect(keyInfo.isMinor).toBe(false);
+
+    // Key Flip: G Major -> G Minor (B->Bb, E->Eb, F#->F)
+    const flipped = applyHarmonyMode(loch, 'key-flip');
+    const origLead = loch.tracks[loch.tracks.length - 1].notes;
+    const flippedLead = flipped.tracks[flipped.tracks.length - 1].notes;
+    const majorCharacteristicCount = origLead.filter((n) => {
+      const rel = (((Math.round(n.midiNote) - 7) % 12) + 12) % 12;
+      return rel === 4 || rel === 9 || rel === 11;
+    }).length;
+    expect(majorCharacteristicCount).toBeGreaterThan(0);
+    for (let i = 0; i < origLead.length; i++) {
+      const rel = (((Math.round(origLead[i].midiNote) - 7) % 12) + 12) % 12;
+      const expectedShift = rel === 4 || rel === 9 || rel === 11 ? -1 : 0;
+      expect(flippedLead[i].midiNote).toBe(origLead[i].midiNote + expectedShift);
+    }
+
+    // Flipping back Minor -> Major restores original Lead pitches
+    expect(detectSongKey(flipped).isMinor).toBe(true);
+    const flippedBack = applyHarmonyMode(flipped, 'key-flip');
+    for (let i = 0; i < origLead.length; i++) {
+      expect(flippedBack.tracks[flippedBack.tracks.length - 1].notes[i].midiNote).toBe(
+        origLead[i].midiNote,
+      );
+    }
+
+    // Canon: Bass drones through lastLead + 4, Lead unshifted, Tenor +2, Baritone +4
+    const canon = applyHarmonyMode(loch, 'canon');
+    const sortedOrigLead = [...origLead].sort((a, b) => a.startBeat - b.startBeat);
+    const lastOrigLead = sortedOrigLead[sortedOrigLead.length - 1];
+    const origEndBeat = lastOrigLead.startBeat + Math.max(0.5, lastOrigLead.durationBeats);
+    const canonBassLast = canon.tracks[0].notes[canon.tracks[0].notes.length - 1];
+    expect(canon.tracks[0].drone).toBe(true);
+    expect(canonBassLast.startBeat + canonBassLast.durationBeats).toBeCloseTo(origEndBeat + 4, 1);
+
+    const N = canon.tracks.length;
+    expect(canon.tracks[N - 1].canonDelayBeats).toBe(0);
+    expect(canon.tracks[N - 2].canonDelayBeats).toBe(2);
+    expect(canon.tracks[N - 2].notes[0].startBeat).toBe(origLead[0].startBeat + 2);
+    if (N >= 4) {
+      expect(canon.tracks[N - 3].canonDelayBeats).toBe(4);
+      expect(canon.tracks[N - 3].notes[0].startBeat).toBe(origLead[0].startBeat + 4);
+    }
+
+    const canonScore = compileChoirScore(canon, loch.bpm, loch.lyrics, 48000, 'en');
+    expect(canonScore.tracks.length).toBe(loch.tracks.length);
+
+    // Every preset & combo resolves deterministically to valid options
+    for (const opt of CHOIR_PRESET_OPTIONS) {
+      const state = buildChoirPresetState(loch, opt.id);
+      expect(state.voiceConfigs).toHaveLength(loch.tracks.length);
+      expect(SPACE_PRESET_OPTIONS.some((s) => s.id === state.spacePreset)).toBe(true);
+      expect(STYLE_PRESET_OPTIONS.some((s) => s.id === state.stylePreset)).toBe(true);
+    }
+    for (const opt of SPACE_PRESET_OPTIONS) {
+      const p = getSpacePresetParams(opt.id);
+      expect(p.reverbMix).toBeGreaterThan(0);
+      expect(p.reverbDecay).toBeGreaterThan(0.4);
+    }
+    for (const opt of STYLE_PRESET_OPTIONS) {
+      const p = getStylePresetParams(opt.id);
+      expect(p.pitchGlideSpeed).toBeGreaterThanOrEqual(12);
+    }
+    for (const combo of SURPRISE_COMBOS) {
+      expect(CHOIR_PRESET_OPTIONS.some((o) => o.id === combo.preset)).toBe(true);
+      expect(HARMONY_MODE_OPTIONS.some((o) => o.id === combo.harmony)).toBe(true);
+      expect(SPACE_PRESET_OPTIONS.some((o) => o.id === combo.space)).toBe(true);
+      expect(STYLE_PRESET_OPTIONS.some((o) => o.id === combo.style)).toBe(true);
+    }
   });
 });

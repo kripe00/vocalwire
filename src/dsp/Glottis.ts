@@ -42,6 +42,9 @@ export class Glottis {
   private aspY2 = 0;
 
   public lastEnergy = 0;
+  public vibratoDepth = 1.0;
+  public jitterDepth = 1.0;
+  public breathinessScale = 1.0;
 
   constructor(sampleRate: number, seed = 1337, vibratoRateOffset = 0) {
     this.sampleRate = sampleRate;
@@ -196,10 +199,16 @@ export class Glottis {
     const jitterNorm = this.sampleSmoothNoise(this.jitterPhase);
     const slowDriftNorm = this.sampleSmoothNoise(this.vibratoPhase * 0.23 + 0.37);
 
-    const vibratoMod = Math.sin(6.283185307179586 * this.vibratoPhase) * 0.0085 * this.vibratoOnset;
-    const jitterMod = jitterNorm * 0.0028 + slowDriftNorm * 0.0023;
+    const vibratoMod =
+      Math.sin(6.283185307179586 * this.vibratoPhase) *
+      0.0085 *
+      this.vibratoOnset *
+      this.vibratoDepth;
+    const jitterMod =
+      (jitterNorm * 0.0028 + slowDriftNorm * 0.0023) * this.jitterDepth;
 
-    const fryAmount = safeF0 < 95 ? Math.min(0.40, (95 - safeF0) / 70) : 0;
+    const rawFryAmount = safeF0 < 95 ? Math.min(0.40, (95 - safeF0) / 70) : 0;
+    const fryAmount = rawFryAmount * Math.min(1.0, this.jitterDepth);
     const fryPeriodSkew = fryAmount * (this.cycleParity === 0 ? 0.03 : -0.03);
     const fryAmpMod = 1.0 - fryAmount * (this.cycleParity === 1 ? 0.20 : 0.0);
 
@@ -216,7 +225,11 @@ export class Glottis {
 
     const sqrtTen = Math.sqrt(safeTen);
     const loudness = Math.sqrt(sqrtTen) * 0.85 + 0.15;
-    const voiceSignal = rawPulse * loudness * safeVoicing * fryAmpMod;
+    const breathAtten =
+      this.breathinessScale > 1.2
+        ? Math.max(0.45, 1.0 - (this.breathinessScale - 1.2) * 0.20)
+        : 1.0;
+    const voiceSignal = rawPulse * loudness * safeVoicing * fryAmpMod * breathAtten;
 
     // Inline xorshift32 PRNG
     let rx = this.rngState;
@@ -241,7 +254,8 @@ export class Glottis {
     const openPhaseMod =
       this.phase < this.Te ? 0.65 + 0.35 * Math.sin((Math.PI * this.phase) / this.Te) : 0.22;
     const breathiness = (1.0 - sqrtTen) * 0.06 + 0.004;
-    const aspiration = bp * breathiness * openPhaseMod * safeVoicing;
+    const rawAsp = bp * breathiness * this.breathinessScale * openPhaseMod * safeVoicing;
+    const aspiration = clamp(rawAsp, -0.85, 0.85);
 
     let out = voiceSignal * 0.85 + aspiration * 0.25;
     if (out > -1e-20 && out < 1e-20) out = 0;

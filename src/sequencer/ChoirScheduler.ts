@@ -97,6 +97,7 @@ export interface VoiceTrackDefinition {
   config: VoiceConfig;
   notes: NoteEvent[];
   drone?: boolean;
+  canonDelayBeats?: number;
 }
 
 export interface ChoirSong {
@@ -466,6 +467,7 @@ export function compileChoirScore(
     let activeLrcLineIdx = -1;
     let syllInLrcLine = -1;
     const isTrackDrone = Boolean(track.drone);
+    const canonDelaySec = (track.canonDelayBeats ?? 0) * (60.0 / bpm);
     const trackForcedVocalise: Syllable | null = isTrackDrone
       ? vocaliseMode === 'hmm'
         ? HMM_SYLLABLE
@@ -492,7 +494,7 @@ export function compileChoirScore(
         isMelisma = isTrackDrone ? nIdx > 0 : nb.melisma && nIdx > 0;
         prevSyll = null;
       } else if (timedLrc) {
-        const noteSec = nb.start / sampleRate;
+        const noteSec = Math.max(0, nb.start / sampleRate - canonDelaySec);
         let lineIdx = -1;
         for (let i = 0; i < effectiveLrcLines.length; i++) {
           if (effectiveLrcLines[i].startSec <= noteSec + LRC_LOOKAHEAD_SEC) {

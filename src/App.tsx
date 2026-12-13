@@ -17,7 +17,12 @@ import {
 import { ChoirSong, VocaliseMode, compileChoirScore } from './sequencer/ChoirScheduler';
 import {
   ChoirPresetId,
+  SURPRISE_COMBOS,
+  SpacePresetId,
+  StylePresetId,
   buildChoirPresetState,
+  getSpacePresetParams,
+  getStylePresetParams,
 } from './sequencer/choirPresets';
 import { DEMO_SONGS } from './sequencer/demoSongs';
 import { HarmonyMode, applyHarmonyMode } from './sequencer/harmonyModes';
@@ -90,7 +95,11 @@ export const App: React.FC = () => {
   const [globalPitchSemitones, setGlobalPitchSemitones] = useState<number>(0);
   const [harmonyMode, setHarmonyMode] = useState<HarmonyMode>('original');
   const [choirPreset, setChoirPreset] = useState<ChoirPresetId>('standard');
+  const [spacePreset, setSpacePreset] = useState<SpacePresetId>('hall');
+  const [stylePreset, setStylePreset] = useState<StylePresetId>('natural');
   const [vocaliseMode, setVocaliseMode] = useState<VocaliseMode>('text');
+  const [activeSurpriseName, setActiveSurpriseName] = useState<string | null>(null);
+  const surpriseIndexRef = useRef<number>(0);
 
   const [voiceConfigs, setVoiceConfigs] = useState(activeSong.tracks.map((t) => ({ ...t.config })));
   const [isPlaying, setIsPlaying] = useState(false);
@@ -205,16 +214,35 @@ export const App: React.FC = () => {
   }, [controller, compiledScore, activeSong]);
 
   // Sync global DSP params
+  const spaceParams = useMemo(() => getSpacePresetParams(spacePreset), [spacePreset]);
+  const styleParams = useMemo(() => getStylePresetParams(stylePreset), [stylePreset]);
+
   useEffect(() => {
     controller.setParams({
       formantSpread,
       genderShift,
       reverbMix,
+      reverbDecay: spaceParams.reverbDecay,
+      reverbDamping: spaceParams.reverbDamping,
       masterGain,
       dictionClarity,
       globalPitchSemitones,
+      vibratoDepth: styleParams.vibratoDepth,
+      jitterDepth: styleParams.jitterDepth,
+      breathiness: styleParams.breathiness,
+      pitchGlideSpeed: styleParams.pitchGlideSpeed,
     });
-  }, [controller, formantSpread, genderShift, reverbMix, masterGain, dictionClarity, globalPitchSemitones]);
+  }, [
+    controller,
+    formantSpread,
+    genderShift,
+    reverbMix,
+    spaceParams,
+    styleParams,
+    masterGain,
+    dictionClarity,
+    globalPitchSemitones,
+  ]);
 
   // Poll UI playback timecode & backend mode smoothly (throttled ~15Hz for samplePosition on mobile)
   useEffect(() => {
@@ -277,6 +305,9 @@ export const App: React.FC = () => {
       setReverbMix(found.reverbMix);
       setVoiceConfigs(found.tracks.map((t) => ({ ...t.config })));
       setChoirPreset('standard');
+      setSpacePreset('hall');
+      setStylePreset('natural');
+      setActiveSurpriseName(null);
       setIsPlaying(false);
       setSamplePosition(0);
     },
@@ -346,6 +377,9 @@ export const App: React.FC = () => {
         setReverbMix(storedSong.reverbMix);
         setVoiceConfigs(storedSong.tracks.map((t) => ({ ...t.config })));
         setChoirPreset('standard');
+        setSpacePreset('hall');
+        setStylePreset('natural');
+        setActiveSurpriseName(null);
         setIsPlaying(false);
         setSamplePosition(0);
       } catch (err) {
@@ -512,10 +546,33 @@ export const App: React.FC = () => {
     [controller],
   );
 
-  const handleSelectChoirPreset = useCallback(
+  const handleChangeHarmonyMode = useCallback((mode: HarmonyMode) => {
+    setHarmonyMode(mode);
+    setActiveSurpriseName(null);
+  }, []);
+
+  const handleChangeVocaliseMode = useCallback((mode: VocaliseMode) => {
+    setVocaliseMode(mode);
+    setActiveSurpriseName(null);
+  }, []);
+
+  const handleSelectSpacePreset = useCallback((space: SpacePresetId) => {
+    setSpacePreset(space);
+    setReverbMix(getSpacePresetParams(space).reverbMix);
+    setActiveSurpriseName(null);
+  }, []);
+
+  const handleSelectStylePreset = useCallback((style: StylePresetId) => {
+    setStylePreset(style);
+    setActiveSurpriseName(null);
+  }, []);
+
+  const applyPresetToState = useCallback(
     (presetId: ChoirPresetId) => {
       const nextState = buildChoirPresetState(activeSong, presetId);
       setChoirPreset(presetId);
+      setSpacePreset(nextState.spacePreset);
+      setStylePreset(nextState.stylePreset);
       setFormantSpread(nextState.formantSpread);
       setGenderShift(nextState.genderShift);
       setReverbMix(nextState.reverbMix);
@@ -533,6 +590,33 @@ export const App: React.FC = () => {
     },
     [activeSong, controller],
   );
+
+  const handleSelectChoirPreset = useCallback(
+    (presetId: ChoirPresetId) => {
+      applyPresetToState(presetId);
+      setActiveSurpriseName(null);
+    },
+    [applyPresetToState],
+  );
+
+  const handleTriggerSurprise = useCallback(() => {
+    const combo = SURPRISE_COMBOS[surpriseIndexRef.current % SURPRISE_COMBOS.length];
+    surpriseIndexRef.current += 1;
+    applyPresetToState(combo.preset);
+    setHarmonyMode(combo.harmony);
+    setSpacePreset(combo.space);
+    setReverbMix(getSpacePresetParams(combo.space).reverbMix);
+    setStylePreset(combo.style);
+    setVocaliseMode(combo.vocalise);
+    setActiveSurpriseName(combo.name);
+  }, [applyPresetToState]);
+
+  const handleResetPerformance = useCallback(() => {
+    setHarmonyMode('original');
+    setVocaliseMode('text');
+    applyPresetToState('standard');
+    setActiveSurpriseName(null);
+  }, [applyPresetToState]);
 
   const voiceRackItems: VoiceRackItemState[] = useMemo(() => {
     return voiceConfigs.map((v) => {
@@ -581,9 +665,15 @@ export const App: React.FC = () => {
           formantSpread,
           genderShift,
           reverbMix,
+          reverbDecay: spaceParams.reverbDecay,
+          reverbDamping: spaceParams.reverbDamping,
           masterGain,
           dictionClarity,
           globalPitchSemitones,
+          vibratoDepth: styleParams.vibratoDepth,
+          jitterDepth: styleParams.jitterDepth,
+          breathiness: styleParams.breathiness,
+          pitchGlideSpeed: styleParams.pitchGlideSpeed,
         },
         voiceOverrides: voiceConfigs.map((v) => ({
           muted: v.muted,
@@ -616,6 +706,8 @@ export const App: React.FC = () => {
     formantSpread,
     genderShift,
     reverbMix,
+    spaceParams,
+    styleParams,
     masterGain,
     dictionClarity,
     globalPitchSemitones,
@@ -726,7 +818,7 @@ export const App: React.FC = () => {
                 lyrics={lyrics}
                 language={language}
                 vocaliseMode={vocaliseMode}
-                onChangeVocaliseMode={setVocaliseMode}
+                onChangeVocaliseMode={handleChangeVocaliseMode}
                 onChangeLanguage={handleChangeLanguage}
                 onChangeLyrics={setLyrics}
                 onResetLyrics={() =>
@@ -743,9 +835,16 @@ export const App: React.FC = () => {
               <VoiceRack
                 voices={voiceRackItems}
                 harmonyMode={harmonyMode}
-                onChangeHarmonyMode={setHarmonyMode}
+                onChangeHarmonyMode={handleChangeHarmonyMode}
                 choirPreset={choirPreset}
                 onSelectChoirPreset={handleSelectChoirPreset}
+                spacePreset={spacePreset}
+                onSelectSpacePreset={handleSelectSpacePreset}
+                stylePreset={stylePreset}
+                onSelectStylePreset={handleSelectStylePreset}
+                activeSurpriseName={activeSurpriseName}
+                onTriggerSurprise={handleTriggerSurprise}
+                onResetPerformance={handleResetPerformance}
                 onToggleMute={handleToggleMute}
                 onToggleSolo={handleToggleSolo}
                 onChangeTractScale={handleChangeTractScale}

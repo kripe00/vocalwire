@@ -21,7 +21,9 @@ export class ArticulatorController {
   private vPlosiveBurst = 0;
   private vPitchHz = 0;
 
+  public pitchOmega = 78.0;
   private lastDt = -1;
+  private lastPitchOmega = 78.0;
   private eTongue = 1;
   private eJaw = 1;
   private eLip = 1;
@@ -38,8 +40,9 @@ export class ArticulatorController {
   }
 
   private ensureDecayCache(dt: number): void {
-    if (dt === this.lastDt) return;
+    if (dt === this.lastDt && this.pitchOmega === this.lastPitchOmega) return;
     this.lastDt = dt;
+    this.lastPitchOmega = this.pitchOmega;
     this.eTongue = Math.exp(-58.0 * dt);
     this.eJaw = Math.exp(-52.0 * dt);
     this.eLip = Math.exp(-88.0 * dt);
@@ -49,7 +52,7 @@ export class ArticulatorController {
     this.eTen = Math.exp(-55.0 * dt);
     this.eFric = Math.exp(-160.0 * dt);
     this.eBurst = Math.exp(-185.0 * dt);
-    this.ePitch = Math.exp(-78.0 * dt);
+    this.ePitch = Math.exp(-this.pitchOmega * dt);
   }
 
   public snapTo(target: ArticulatorTarget): void {
@@ -197,7 +200,7 @@ export class ArticulatorController {
 
     // Pitch glide
     {
-      const wPitch = 78.0;
+      const wPitch = this.pitchOmega;
       const ePitch = this.ePitch;
       const dx = this.current.pitchHz - target.pitchHz;
       const v = this.vPitchHz;

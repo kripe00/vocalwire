@@ -1191,4 +1191,68 @@ describe('ChoirEngine Deterministic Block Rendering', () => {
     expect(peak).toBeGreaterThan(0.05);
     expect(peak).toBeLessThanOrEqual(1.0);
   });
+
+  it('applies Robotic, Breathy, and Abyss/Dry Space DSP styles deterministically with bounded output', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const score = compileChoirScore(DEMO_SONGS[0], 96, DEMO_SONGS[0].lyrics, sr, 'en');
+
+    const renderMode = (params: Record<string, number>): { bufL: Float32Array; maxAbs: number; rms: number } => {
+      const engine = new ChoirEngine(sr);
+      engine.loadScore(score);
+      engine.setParams(params);
+      engine.seek(Math.round(sr * 1.5));
+      engine.play();
+      const total = 800 * 12;
+      const bufL = new Float32Array(total);
+      const tmpL = new Float32Array(800);
+      const tmpR = new Float32Array(800);
+      let maxAbs = 0;
+      let sq = 0;
+      for (let blk = 0; blk < 12; blk++) {
+        engine.processBlock(tmpL, tmpR, 800);
+        for (let i = 0; i < 800; i++) {
+          const l = tmpL[i];
+          const r = tmpR[i];
+          expect(Number.isFinite(l)).toBe(true);
+          expect(Number.isFinite(r)).toBe(true);
+          maxAbs = Math.max(maxAbs, Math.abs(l), Math.abs(r));
+          sq += l * l;
+          bufL[blk * 800 + i] = l;
+        }
+      }
+      return { bufL, maxAbs, rms: Math.sqrt(sq / total) };
+    };
+
+    const robotic = renderMode({
+      vibratoDepth: 0,
+      jitterDepth: 0,
+      pitchGlideSpeed: 380,
+      breathiness: 0.35,
+      reverbMix: 0.08,
+      reverbDecay: 0.48,
+      reverbDamping: 0.62,
+    });
+
+    const breathyAbyss = renderMode({
+      vibratoDepth: 0.65,
+      jitterDepth: 1.15,
+      pitchGlideSpeed: 64,
+      breathiness: 3.2,
+      reverbMix: 0.78,
+      reverbDecay: 0.94,
+      reverbDamping: 0.14,
+    });
+
+    expect(robotic.rms).toBeGreaterThan(0.01);
+    expect(breathyAbyss.rms).toBeGreaterThan(0.01);
+    expect(robotic.maxAbs).toBeLessThanOrEqual(1.0);
+    expect(breathyAbyss.maxAbs).toBeLessThanOrEqual(1.0);
+
+    // Robotic Dry vs Breathy Abyss must yield distinctly different waveforms
+    let maxDiff = 0;
+    for (let i = 0; i < robotic.bufL.length; i++) {
+      maxDiff = Math.max(maxDiff, Math.abs(robotic.bufL[i] - breathyAbyss.bufL[i]));
+    }
+    expect(maxDiff).toBeGreaterThan(0.02);
+  });
 });

@@ -54,9 +54,15 @@ export class AudioEngineController {
     formantSpread: 1.0,
     genderShift: 0.0,
     reverbMix: 0.36,
+    reverbDecay: 0.855,
+    reverbDamping: 0.36,
     masterGain: 0.85,
     dictionClarity: 0.75,
     globalPitchSemitones: 0,
+    vibratoDepth: 1.0,
+    jitterDepth: 1.0,
+    breathiness: 1.0,
+    pitchGlideSpeed: 78,
   };
 
   private readonly telemetryList: VoiceTelemetry[] = Array.from(

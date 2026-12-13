@@ -270,7 +270,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
         onPaste={handlePaste}
         placeholder={
           language === 'no'
-            ? 'Skriv valgfri norsk sangtekst (valgfrie bindestreker som stjer-ne-lys)...'
+            ? 'Type any Norwegian lyrics (optional hyphens like stjer-ne-lys)...'
             : 'Type any English lyrics (optional hyphens like hal-le-lu-jah)...'
         }
         className="studio-inset w-full rounded-lg px-3 py-2 text-base sm:text-sm text-[#eef5ff] placeholder:text-[#56657d] font-mono leading-relaxed focus:outline-none focus:border-[#5b9bd5]/50 resize-y"
