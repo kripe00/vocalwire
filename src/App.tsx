@@ -28,6 +28,7 @@ import { DEMO_SONGS } from './sequencer/demoSongs';
 import { HarmonyMode, applyHarmonyMode } from './sequencer/harmonyModes';
 import { importMidiToChoirSong } from './sequencer/midiImporter';
 import { StageViewMode } from './visualizer/HeadCanvasRenderer';
+import { OutfitThemeId, resolveOutfitTheme } from './visualizer/blobOutfits';
 
 const IMPORTED_SONGS_STORAGE_KEY = 'vocalwire:imported-songs:v1';
 
@@ -108,6 +109,7 @@ export const App: React.FC = () => {
   const [audioSampleRate, setAudioSampleRate] = useState<number>(DEFAULT_SAMPLE_RATE);
   const [midiError, setMidiError] = useState<string | null>(null);
   const [stageViewMode, setStageViewMode] = useState<StageViewMode>('3d');
+  const [outfitTheme, setOutfitTheme] = useState<OutfitThemeId>('auto');
   const [mobileTab, setMobileTab] = useState<'lyrics' | 'voices'>('lyrics');
 
   // Export modal state
@@ -611,9 +613,15 @@ export const App: React.FC = () => {
     setActiveSurpriseName(combo.name);
   }, [applyPresetToState]);
 
+  const resolvedOutfitTheme = useMemo(
+    () => resolveOutfitTheme(activeSong.id, activeSong.title, outfitTheme),
+    [activeSong.id, activeSong.title, outfitTheme],
+  );
+
   const handleResetPerformance = useCallback(() => {
     setHarmonyMode('original');
     setVocaliseMode('text');
+    setOutfitTheme('auto');
     applyPresetToState('standard');
     setActiveSurpriseName(null);
   }, [applyPresetToState]);
@@ -685,6 +693,7 @@ export const App: React.FC = () => {
           pitchShiftSemitones: v.pitchShiftSemitones ?? 0,
         })),
         viewMode: stageViewMode,
+        outfitTheme,
         onProgress: setExportProgress,
         signal: abortCtrl.signal,
       });
@@ -713,6 +722,7 @@ export const App: React.FC = () => {
     globalPitchSemitones,
     voiceConfigs,
     stageViewMode,
+    outfitTheme,
   ]);
 
   const handleCancelExport = useCallback(() => {
@@ -744,6 +754,7 @@ export const App: React.FC = () => {
             score={compiledScore}
             isPlaying={isPlaying}
             viewMode={stageViewMode}
+            outfitTheme={outfitTheme}
             onChangeViewMode={setStageViewMode}
             onToggleMute={handleToggleMute}
             onToggleSolo={handleToggleSolo}
@@ -842,6 +853,9 @@ export const App: React.FC = () => {
                 onSelectSpacePreset={handleSelectSpacePreset}
                 stylePreset={stylePreset}
                 onSelectStylePreset={handleSelectStylePreset}
+                outfitTheme={outfitTheme}
+                resolvedOutfitTheme={resolvedOutfitTheme}
+                onSelectOutfitTheme={setOutfitTheme}
                 activeSurpriseName={activeSurpriseName}
                 onTriggerSurprise={handleTriggerSurprise}
                 onResetPerformance={handleResetPerformance}

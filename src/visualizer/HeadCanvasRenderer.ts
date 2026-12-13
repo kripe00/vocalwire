@@ -7,6 +7,7 @@ import {
 } from '../dsp/types';
 import { midiToNoteName } from '../sequencer/ChoirScheduler';
 import { HeadCellRect, Point2D, computeSagittalGeometry } from './anatomyGeometry';
+import { OutfitThemeId } from './blobOutfits';
 
 export type StageViewMode = '3d' | '2d';
 
@@ -44,6 +45,9 @@ export interface StageRenderState {
   forExport?: boolean;
   bpm?: number;
   pointerHover?: { x: number; y: number; active: boolean } | null;
+  songId?: string;
+  songTitle?: string;
+  outfitTheme?: OutfitThemeId;
 }
 
 export function computeHeadGridRects(

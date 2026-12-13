@@ -10,9 +10,20 @@ import {
   createBlobSpringState,
   deformBlobBody,
   deformBlobLips,
+  evaluateBlobSpineAnchor,
   evaluateBlobSurfaceAnchor,
   stepBlobSpring,
 } from '../src/visualizer/blobGeometry';
+import {
+  DisposableAsset,
+  OUTFIT_THEME_OPTIONS,
+  ResolvedOutfitTheme,
+  buildBlobOutfitMeshes,
+  buildPersonalityFaceMeshes,
+  getBlobPersonality,
+  getThemeStageAtmosphere,
+  resolveOutfitTheme,
+} from '../src/visualizer/blobOutfits';
 
 describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
   it('computes distinct Bass vs Lead pear proportions and velvet colors', () => {
@@ -347,5 +358,95 @@ describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
       expect(Number.isFinite(browNorm[i])).toBe(true);
     }
     browGeo.dispose();
+  });
+
+  it('tracks crown and chest spine anchors cleanly under stretch and bend', () => {
+    const profile = computeBlobProfile(1.0, 'TENOR', 2, 4);
+    const crownRest = evaluateBlobSpineAnchor(profile, 0.94, 1.0, 0, 0);
+    const crownStretched = evaluateBlobSpineAnchor(profile, 0.94, 1.35, 0.16, 0.06);
+    const chestStretched = evaluateBlobSpineAnchor(profile, 0.36, 1.35, 0.16, 0.06);
+
+    expect(Number.isFinite(crownStretched.x)).toBe(true);
+    expect(Number.isFinite(crownStretched.y)).toBe(true);
+    expect(Number.isFinite(crownStretched.radialScale)).toBe(true);
+    expect(crownStretched.y).toBeGreaterThan(crownRest.y * 1.30);
+    expect(crownStretched.x).toBeGreaterThan(chestStretched.x);
+    expect(crownStretched.radialScale).toBeLessThan(1.0);
+  });
+
+  it('resolves built-in and imported MIDI outfit themes, blob personalities, and builds clean 3D meshes', () => {
+    // 100% English UI labels
+    expect(OUTFIT_THEME_OPTIONS).toHaveLength(10);
+    for (const opt of OUTFIT_THEME_OPTIONS) {
+      expect(/[æøåÆØÅ]/.test(opt.label)).toBe(false);
+    }
+
+    // Built-in demo songs
+    expect(resolveOutfitTheme('loch-lomond', 'Loch Lomond')).toBe('highland');
+    expect(resolveOutfitTheme('auld-lang-syne', 'Auld Lang Syne')).toBe('highland');
+    expect(resolveOutfitTheme('wild-rover', 'The Wild Rover')).toBe('tavern');
+    expect(resolveOutfitTheme('parting-glass', 'The Parting Glass')).toBe('tavern');
+    expect(resolveOutfitTheme('whiskey-in-the-jar', 'Whiskey in the Jar')).toBe('tavern');
+    expect(resolveOutfitTheme('leave-her-johnny', 'Leave Her, Johnny')).toBe('shanty');
+    expect(resolveOutfitTheme('shenandoah', 'Shenandoah')).toBe('western');
+    expect(resolveOutfitTheme('amazing-grace', 'Amazing Grace')).toBe('sacred');
+    expect(resolveOutfitTheme('deilig-er-jorden', 'Deilig er jorden')).toBe('sacred');
+    expect(resolveOutfitTheme('mellom-bakkar-og-berg', 'Mellom bakkar og berg')).toBe('nordic');
+    expect(resolveOutfitTheme('krakevisa', 'Kråkevisa')).toBe('nordic');
+    expect(resolveOutfitTheme('per-spelmann', 'Per Spelmann')).toBe('nordic');
+    expect(resolveOutfitTheme('vem-kan-segla', 'Hvem kan seile foruten vind')).toBe('nordic');
+    expect(resolveOutfitTheme('greensleeves', 'Greensleeves')).toBe('tudor');
+    expect(resolveOutfitTheme('daisy-bell', 'Daisy Bell')).toBe('retro');
+
+    // Imported MIDI smart keyword detection + manual override
+    expect(resolveOutfitTheme('midi-custom-1', 'John Denver - Take Me Home Country Roads')).toBe('western');
+    expect(resolveOutfitTheme('midi-custom-2', 'Wellerman Sea Shanty')).toBe('shanty');
+    expect(resolveOutfitTheme('midi-custom-3', 'Ave Maria')).toBe('sacred');
+    expect(resolveOutfitTheme('shenandoah', 'Shenandoah', 'retro')).toBe('retro');
+    expect(resolveOutfitTheme('shenandoah', 'Shenandoah', 'none')).toBe('none');
+
+    // Distinct role personalities
+    const roles = ['SUB', 'BASS', 'BARI', 'TENOR', 'ALTO', 'LEAD'];
+    const traits = roles.map((r, i) => getBlobPersonality(r, i).trait);
+    expect(new Set(traits).size).toBe(6);
+
+    // Headless 3D mesh builders across all 6 personalities and 9 resolved themes
+    const disposables: DisposableAsset[] = [];
+    const themes: ResolvedOutfitTheme[] = [
+      'highland',
+      'tavern',
+      'shanty',
+      'western',
+      'sacred',
+      'nordic',
+      'tudor',
+      'retro',
+      'none',
+    ];
+
+    for (let i = 0; i < roles.length; i++) {
+      const role = roles[i];
+      const profile = computeBlobProfile(1.0, role, i, 6);
+      const pers = getBlobPersonality(role, i);
+      const faceBuilt = buildPersonalityFaceMeshes(pers, profile, undefined, undefined, disposables);
+      expect(faceBuilt.eyeAnchorGroup.children.length + faceBuilt.mouthAnchorGroup.children.length).toBeGreaterThan(0);
+
+      for (const theme of themes) {
+        const built = buildBlobOutfitMeshes(theme, role, i, profile, undefined, undefined, disposables);
+        const atmos = getThemeStageAtmosphere(theme);
+        expect(atmos.hemiSky).toBeGreaterThan(0);
+        if (theme === 'none') {
+          expect(built.hatGroup.children).toHaveLength(0);
+          expect(built.collarGroup.children).toHaveLength(0);
+        } else {
+          expect(built.hatGroup.children.length).toBeGreaterThan(0);
+          expect(built.collarGroup.children.length).toBeGreaterThan(0);
+        }
+      }
+    }
+
+    for (const d of disposables) {
+      d.dispose();
+    }
   });
 });

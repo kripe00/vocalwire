@@ -17,9 +17,20 @@ import {
   deformBlobBody,
   deformBlobLips,
   evaluateBlobRadiusAtHeight,
+  evaluateBlobSpineAnchor,
   evaluateBlobSurfaceAnchor,
   stepBlobSpring,
 } from './blobGeometry';
+import {
+  BlobPersonality,
+  DisposableAsset,
+  ResolvedOutfitTheme,
+  buildBlobOutfitMeshes,
+  buildPersonalityFaceMeshes,
+  getBlobPersonality,
+  getThemeStageAtmosphere,
+  resolveOutfitTheme,
+} from './blobOutfits';
 
 interface BlobSmoothState {
   jawOpening: number;
@@ -107,6 +118,17 @@ interface ChoirBlobRig {
   floorPoolMat: THREE.MeshBasicMaterial;
   rimLight: THREE.PointLight;
   baseArcPos: THREE.Vector3;
+  personality: BlobPersonality;
+  personalityGroup: THREE.Group;
+  personalityEyeAnchor: THREE.Group;
+  personalityMouthAnchor: THREE.Group;
+  personalityDisposables: DisposableAsset[];
+  hatGroup: THREE.Group;
+  collarGroup: THREE.Group;
+  outfitDisposables: DisposableAsset[];
+  hatCrownYRatio: number;
+  collarYRatio: number;
+  animatedHalo: THREE.Object3D | null;
   smooth: BlobSmoothState;
   idle: BlobIdleState;
 }
@@ -259,6 +281,9 @@ export class ChoirBust3DRenderer {
   private readonly harmonyAuraGeo: THREE.BufferGeometry;
   private readonly harmonyAuraMat: THREE.MeshBasicMaterial;
   private readonly harmonyAuraMesh: THREE.Mesh;
+  private readonly hemiLight: THREE.HemisphereLight;
+  private readonly warmStageBounce: THREE.DirectionalLight;
+  private readonly backHaloLight: THREE.DirectionalLight;
   private readonly focusSpot: THREE.SpotLight;
   private readonly focusSpotTarget: THREE.Object3D;
   private readonly backdropGeo: THREE.BufferGeometry;
@@ -309,6 +334,10 @@ export class ChoirBust3DRenderer {
   private prngSeed = 0x51a9c3;
   private hoveredVoiceIndex = -1;
   private readonly isMobile: boolean;
+  private activeResolvedTheme: ResolvedOutfitTheme = 'none';
+  private outfitsNeedRebuild = true;
+  private readonly activeMoteTint = new THREE.Color(0xfff3d8);
+  private readonly tmpAtmosColor = new THREE.Color();
 
   private readonly tmpTop = new THREE.Vector3();
   private readonly tmpBottom = new THREE.Vector3();
@@ -362,6 +391,7 @@ export class ChoirBust3DRenderer {
 
     // Warm overhead theater spotlight + cool sanctuary sky fill + back rim
     const hemi = new THREE.HemisphereLight(0x7da2d4, 0x181312, 0.78);
+    this.hemiLight = hemi;
     this.scene.add(hemi);
 
     const spotKey = new THREE.DirectionalLight(0xfff0d8, 2.15);
@@ -390,10 +420,12 @@ export class ChoirBust3DRenderer {
 
     const warmStageBounce = new THREE.DirectionalLight(0xffb48a, 0.65);
     warmStageBounce.position.set(3.2, -0.4, 3.6);
+    this.warmStageBounce = warmStageBounce;
     this.scene.add(warmStageBounce);
 
     const backHaloLight = new THREE.DirectionalLight(0xbad4f5, 0.68);
     backHaloLight.position.set(0, 3.8, -4.4);
+    this.backHaloLight = backHaloLight;
     this.scene.add(backHaloLight);
 
     // Dark matte theater stage floor
@@ -532,9 +564,9 @@ export class ChoirBust3DRenderer {
     this.moteVelocities[p3 + 1] = (0.34 + this.nextRand() * 0.36) * speedScale;
     this.moteVelocities[p3 + 2] = (this.nextRand() - 0.5) * 0.14 * speedScale;
 
-    this.moteBaseColors[p3] = Math.min(1, color.r * 0.85 + 0.35);
-    this.moteBaseColors[p3 + 1] = Math.min(1, color.g * 0.85 + 0.35);
-    this.moteBaseColors[p3 + 2] = Math.min(1, color.b * 0.85 + 0.35);
+    this.moteBaseColors[p3] = Math.min(1, (color.r * 0.68 + this.activeMoteTint.r * 0.32) * 0.85 + 0.25);
+    this.moteBaseColors[p3 + 1] = Math.min(1, (color.g * 0.68 + this.activeMoteTint.g * 0.32) * 0.85 + 0.25);
+    this.moteBaseColors[p3 + 2] = Math.min(1, (color.b * 0.68 + this.activeMoteTint.b * 0.32) * 0.85 + 0.25);
 
     this.moteAges[idx] = 0;
     this.moteLifetimes[idx] = 1.05 + this.nextRand() * 0.75;
@@ -601,8 +633,53 @@ export class ChoirBust3DRenderer {
       rig.cavityMat.dispose();
       rig.floorRingMat.dispose();
       rig.floorPoolMat.dispose();
+      for (const item of rig.personalityDisposables) {
+        item.dispose();
+      }
+      for (const item of rig.outfitDisposables) {
+        item.dispose();
+      }
     }
     this.rigs = [];
+    this.outfitsNeedRebuild = true;
+  }
+
+  private syncOutfitTheme(theme: ResolvedOutfitTheme): void {
+    if (!this.outfitsNeedRebuild && this.activeResolvedTheme === theme) {
+      return;
+    }
+    this.activeResolvedTheme = theme;
+    this.outfitsNeedRebuild = false;
+
+    for (let i = 0; i < this.rigs.length; i++) {
+      const rig = this.rigs[i];
+      for (const item of rig.outfitDisposables) {
+        item.dispose();
+      }
+      rig.outfitDisposables.length = 0;
+      rig.hatGroup.clear();
+      rig.collarGroup.clear();
+      rig.animatedHalo = null;
+
+      const built = buildBlobOutfitMeshes(
+        theme,
+        rig.role,
+        rig.voiceIndex,
+        rig.profile,
+        this.bumpMap,
+        this.roughnessMap,
+        rig.outfitDisposables,
+      );
+      for (const child of [...built.hatGroup.children]) {
+        rig.hatGroup.add(child);
+      }
+      for (const child of [...built.collarGroup.children]) {
+        rig.collarGroup.add(child);
+      }
+      rig.hatCrownYRatio = built.crownYRatio;
+      rig.collarYRatio = built.collarYRatio;
+      rig.animatedHalo = built.animatedHalo;
+    }
   }
 
   private needsRebuild(voices: VoiceTelemetry[], count: number): boolean {
@@ -635,6 +712,7 @@ export class ChoirBust3DRenderer {
       const tractScale = v?.tractLengthScale ?? 1.0;
       const voiceColor = new THREE.Color(v?.color ?? '#00f0ff');
       const profile = computeBlobProfile(tractScale, role, i, count);
+      const personality = getBlobPersonality(role, i);
 
       const norm = count > 1 ? ((i / (count - 1)) * 2 - 1) : 0;
       const posX = norm * halfSpan;
@@ -828,6 +906,23 @@ export class ChoirBust3DRenderer {
       tongueMesh.position.set(0, -0.18, 0.002);
       mouthGroup.add(tongueMesh);
 
+      // Sculpted matte-clay facial personality traits (beard, monocle & stache, glasses, lashes, freckles)
+      const personalityDisposables: DisposableAsset[] = [];
+      const personalityBuilt = buildPersonalityFaceMeshes(
+        personality,
+        profile,
+        this.bumpMap,
+        this.roughnessMap,
+        personalityDisposables,
+      );
+      faceGroup.add(personalityBuilt.group);
+
+      // Anchored outfit containers locked dynamically onto body crown and chest spine
+      const hatGroup = new THREE.Group();
+      rootGroup.add(hatGroup);
+      const collarGroup = new THREE.Group();
+      rootGroup.add(collarGroup);
+
       // Subtle voice-colored rim light behind each blob to separate clay silhouette against dark stage
       const rimLight = new THREE.PointLight(voiceColor, 1.4, 3.2, 1.6);
       rimLight.position.set(norm * 0.32, profile.baseHeight * 0.72, -0.82);
@@ -892,6 +987,17 @@ export class ChoirBust3DRenderer {
         floorPoolMat,
         rimLight,
         baseArcPos: new THREE.Vector3(posX, FLOOR_Y, posZ),
+        personality,
+        personalityGroup: personalityBuilt.group,
+        personalityEyeAnchor: personalityBuilt.eyeAnchorGroup,
+        personalityMouthAnchor: personalityBuilt.mouthAnchorGroup,
+        personalityDisposables,
+        hatGroup,
+        collarGroup,
+        outfitDisposables: [],
+        hatCrownYRatio: 0.94,
+        collarYRatio: 0.35,
+        animatedHalo: null,
         smooth: {
           jawOpening: 0,
           lipAperture: 0.15,
@@ -1022,6 +1128,12 @@ export class ChoirBust3DRenderer {
     const count = clamp(state.voiceCount, 1, 6);
     const voices = state.voices;
     this.syncVoiceRigs(voices, count);
+    const resolvedTheme = resolveOutfitTheme(
+      state.songId,
+      state.songTitle,
+      state.outfitTheme ?? 'auto',
+    );
+    this.syncOutfitTheme(resolvedTheme);
     this.updateCameraFraming(width, stageH, count, Boolean(state.forExport));
 
     const nowMs = state.timeSeconds * 1000;
@@ -1275,13 +1387,18 @@ export class ChoirBust3DRenderer {
         }
       }
 
-      // Expressive Stretch, Lean & Torso Y-Twist Targets
+      // Expressive Stretch, Lean & Torso Y-Twist Targets shaped by each blob's personality
+      const pers = rig.personality;
       const swayPhase = t * 1.55 + i * 1.45;
       let targetStretchY = 1.0 + Math.sin(t * 2.1 + i * 1.1) * 0.008;
-      let targetBendX = Math.sin(swayPhase) * (isSinging ? 0.088 : 0.014) + grooveSway * (0.75 + 0.25 * Math.cos(i * 1.2));
+      let targetBendX =
+        Math.sin(swayPhase) * (isSinging ? 0.088 : 0.014) * pers.swayScale +
+        grooveSway * pers.swayScale * (0.75 + 0.25 * Math.cos(i * 1.2));
       let targetBendZ = isSinging
-        ? clamp(-relSemis * 0.016, -0.10, 0.10) + 0.04 * sm.glottalEnergy - grooveNod * 0.65
-        : -grooveNod * 0.35;
+        ? clamp(-relSemis * 0.016 * pers.leanScale, -0.12, 0.12) +
+          0.04 * sm.glottalEnergy * pers.leanScale -
+          grooveNod * 0.65 * pers.nodWeight
+        : -grooveNod * 0.35 * pers.nodWeight;
       let targetTwistY = 0;
 
       if (isDragged && state.manualIndicator) {
@@ -1292,9 +1409,9 @@ export class ChoirBust3DRenderer {
         targetTwistY = clamp(targetBendX * 0.45, -0.22, 0.22);
       } else if (isSinging) {
         const vibratoPulse = Math.sin(t * 28 + i * 1.3) * 0.024 * sm.glottalEnergy;
-        const soloPride = v.solo ? 0.06 : 0;
+        const soloPride = (v.solo ? 0.06 : 0) + pers.prideBoost;
         targetStretchY = clamp(
-          1.02 + relSemis * 0.085 + sm.glottalEnergy * 0.10 + vibratoPulse + soloPride - grooveNod,
+          1.02 + relSemis * 0.085 + sm.glottalEnergy * 0.10 + vibratoPulse + soloPride - grooveNod * pers.nodWeight,
           0.62,
           1.78,
         );
@@ -1318,12 +1435,12 @@ export class ChoirBust3DRenderer {
         targetBendX += clamp(dx * 0.032, -0.09, 0.09);
         targetStretchY += isHovered ? 0.045 : clamp(dy * 0.025, -0.03, 0.04);
       } else if (!isAudible && !isSleeping) {
-        // Unmuted non-soloist listens attentively to the soloist
+        // Unmuted non-soloist listens attentively to the soloist with a personality head-cock
         targetStretchY = 0.94;
         if (focusVoice >= 0 && focusVoice !== i && this.rigs[focusVoice]) {
           const dxFocus = this.rigs[focusVoice].baseArcPos.x - rig.baseArcPos.x;
           targetTwistY = clamp(dxFocus * 0.11, -0.30, 0.30);
-          targetBendX += clamp(dxFocus * 0.028, -0.10, 0.10);
+          targetBendX += clamp(dxFocus * 0.028, -0.10, 0.10) + Math.sign(dxFocus || 1) * pers.cockTilt * 0.12;
         }
       } else if (!isSleeping) {
         targetTwistY = clamp(idle.glanceTargetX * 0.36, -0.18, 0.18);
@@ -1484,7 +1601,8 @@ export class ChoirBust3DRenderer {
       const blinkPulse = idle.blinkProgress >= 0 ? Math.sin(idle.blinkProgress * Math.PI) : 0;
       const surpriseOpen = idle.boopTimer > 0.34 ? 0.18 : 0;
       const highNoteWide = isSinging ? clamp(relSemis * 0.018, -0.05, 0.12) : 0;
-      const awakeUpper = -0.84 - surpriseOpen - highNoteWide + blinkPulse * 1.65;
+      const awakeUpper =
+        -0.84 + (!isSinging ? pers.idleLidDrop : 0) - surpriseOpen - highNoteWide + blinkPulse * 1.65;
       const yawnUpper = idle.yawnTimer > 0 ? Math.sin((1 - idle.yawnTimer / 1.65) * Math.PI) * 1.15 : 0;
 
       const targetSquint =
@@ -1554,16 +1672,57 @@ export class ChoirBust3DRenderer {
 
       rig.rightBrowPivot.position.set(
         rig.profile.eyeSpacing * invRoot,
-        browBaseY,
+        browBaseY + pers.asymBrow * 0.08,
         browBaseZ,
       );
-      rig.rightBrowPivot.rotation.set(-0.08, 0.14, -(sm.browTilt - curiousAsym * 0.7));
+      rig.rightBrowPivot.rotation.set(
+        -0.08,
+        0.14,
+        -(sm.browTilt - curiousAsym * 0.7 - pers.asymBrow * 0.45),
+      );
 
-      // Cheek blush glow with singing energy, harmony & boops
+      // Keep sculpted eye/mouth personality traits locked onto stretched eye & mouth offsets
+      rig.personalityEyeAnchor.position.set(0, halfFaceSpan, 0);
+      rig.personalityMouthAnchor.position.set(0, -halfFaceSpan, mouthPose.protrusion * 0.45);
+
+      // Anchor sculpted hat onto crown & scarf/collar onto chest spine
+      const crownAnchor = evaluateBlobSpineAnchor(
+        rig.profile,
+        rig.hatCrownYRatio,
+        rig.spring.stretchY,
+        rig.spring.bendX,
+        rig.spring.bendZ,
+        breathRadiusScale,
+        deformExtras,
+      );
+      rig.hatGroup.position.set(crownAnchor.x, crownAnchor.y, crownAnchor.z);
+      rig.hatGroup.rotation.set(crownAnchor.tiltX, crownAnchor.yawY, crownAnchor.tiltZ);
+      const hatRadScale = clamp(crownAnchor.radialScale, 0.72, 1.32);
+      rig.hatGroup.scale.set(hatRadScale, 1, hatRadScale);
+      if (rig.animatedHalo) {
+        const rCrown = evaluateBlobRadiusAtHeight(rig.profile, rig.hatCrownYRatio);
+        rig.animatedHalo.position.y = rCrown * 0.56 + Math.sin(t * 2.4 + i * 1.2) * 0.025;
+      }
+
+      const collarAnchor = evaluateBlobSpineAnchor(
+        rig.profile,
+        rig.collarYRatio,
+        rig.spring.stretchY,
+        rig.spring.bendX,
+        rig.spring.bendZ,
+        breathRadiusScale,
+        deformExtras,
+      );
+      rig.collarGroup.position.set(collarAnchor.x, collarAnchor.y, collarAnchor.z);
+      rig.collarGroup.rotation.set(collarAnchor.tiltX * 0.5, collarAnchor.yawY, collarAnchor.tiltZ * 0.5);
+      const collarRadScale = clamp(collarAnchor.radialScale, 0.72, 1.32);
+      rig.collarGroup.scale.set(collarRadScale, clamp(rig.spring.stretchY, 0.85, 1.18), collarRadScale);
+
+      // Cheek blush glow with singing energy, personality boost, harmony & boops
       const boopBlush = idle.boopTimer > 0 ? 0.32 * (idle.boopTimer / 0.78) : 0;
       rig.blushMat.opacity = isAudible
-        ? clamp(0.14 + sm.glottalEnergy * 0.36 + harmonyLevel * 0.12 + boopBlush, 0, 0.62)
-        : clamp(0.05 + boopBlush * 0.5, 0, 0.3);
+        ? clamp(0.14 + pers.blushBoost + sm.glottalEnergy * 0.36 + harmonyLevel * 0.12 + boopBlush, 0, 0.65)
+        : clamp(0.05 + pers.blushBoost * 0.4 + boopBlush * 0.5, 0, 0.3);
 
       // Curved deformable 3D clay lips + inner oral cavity
       rig.mouthGroup.position.set(0, -halfFaceSpan, zDiffMouth - 0.008 + mouthPose.protrusion);
@@ -1680,6 +1839,21 @@ export class ChoirBust3DRenderer {
     const targetAuraOpacity = harmonyLevel > 0 ? clamp(harmonyLevel * 0.42, 0, 0.48) : 0;
     this.harmonyAuraMat.opacity += (targetAuraOpacity - this.harmonyAuraMat.opacity) * slowAlpha;
     this.harmonyAuraMat.color.lerp(this.tmpHarmonyColor, slowAlpha);
+
+    // Smoothly blend stage atmosphere lighting & ambient motes to match the active song outfit theme
+    const atmos = getThemeStageAtmosphere(resolvedTheme);
+    this.tmpAtmosColor.setHex(atmos.hemiSky);
+    this.hemiLight.color.lerp(this.tmpAtmosColor, slowAlpha);
+    this.tmpAtmosColor.setHex(atmos.hemiGround);
+    this.hemiLight.groundColor.lerp(this.tmpAtmosColor, slowAlpha);
+    this.tmpAtmosColor.setHex(atmos.bounceColor);
+    this.warmStageBounce.color.lerp(this.tmpAtmosColor, slowAlpha);
+    this.tmpAtmosColor.setHex(atmos.haloColor);
+    this.backHaloLight.color.lerp(this.tmpAtmosColor, slowAlpha);
+    this.tmpAtmosColor.setHex(atmos.backdropColor);
+    this.backdropMat.color.lerp(this.tmpAtmosColor, slowAlpha);
+    this.tmpAtmosColor.setHex(atmos.moteTint);
+    this.activeMoteTint.lerp(this.tmpAtmosColor, slowAlpha);
 
     this.updateMotes(dt, t);
 

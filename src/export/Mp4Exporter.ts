@@ -8,6 +8,7 @@ import {
   renderStage3DHudOverlay,
   renderStageFrame,
 } from '../visualizer/HeadCanvasRenderer';
+import { OutfitThemeId } from '../visualizer/blobOutfits';
 
 export interface ExportProgress {
   frame: number;
@@ -46,6 +47,7 @@ export interface ExportOptions {
     pitchShiftSemitones?: number;
   }>;
   viewMode?: StageViewMode;
+  outfitTheme?: OutfitThemeId;
   onProgress?: (progress: ExportProgress) => void;
   signal?: AbortSignal;
 }
@@ -374,6 +376,9 @@ async function exportWithWebCodecs(
           timeSeconds: frame / fps,
           bpm: score.bpm,
           forExport: true,
+          songId: score.songId,
+          songTitle: score.title,
+          outfitTheme: options.outfitTheme,
         },
         width,
         height,
@@ -580,6 +585,9 @@ async function exportWithMediaRecorderFallback(
           timeSeconds: f / fps,
           bpm: score.bpm,
           forExport: true,
+          songId: score.songId,
+          songTitle: score.title,
+          outfitTheme: options.outfitTheme,
         },
         width,
         height,

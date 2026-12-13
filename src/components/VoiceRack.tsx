@@ -10,6 +10,11 @@ import {
   StylePresetId,
 } from '../sequencer/choirPresets';
 import { HARMONY_MODE_OPTIONS, HarmonyMode } from '../sequencer/harmonyModes';
+import {
+  OUTFIT_THEME_OPTIONS,
+  OutfitThemeId,
+  ResolvedOutfitTheme,
+} from '../visualizer/blobOutfits';
 
 export interface VoiceRackItemState extends VoiceConfig {
   effectiveScale: number;
@@ -25,6 +30,9 @@ interface VoiceRackProps {
   onSelectSpacePreset?: (space: SpacePresetId) => void;
   stylePreset?: StylePresetId;
   onSelectStylePreset?: (style: StylePresetId) => void;
+  outfitTheme?: OutfitThemeId;
+  resolvedOutfitTheme?: ResolvedOutfitTheme;
+  onSelectOutfitTheme?: (theme: OutfitThemeId) => void;
   activeSurpriseName?: string | null;
   onTriggerSurprise?: () => void;
   onResetPerformance?: () => void;
@@ -51,6 +59,9 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
   onSelectSpacePreset,
   stylePreset = 'natural',
   onSelectStylePreset,
+  outfitTheme = 'auto',
+  resolvedOutfitTheme,
+  onSelectOutfitTheme,
   activeSurpriseName = null,
   onTriggerSurprise,
   onResetPerformance,
@@ -242,6 +253,42 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {onSelectOutfitTheme && (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <span className="font-mono text-[10px] tracking-wider text-[#7f8fa8]">OUTFIT</span>
+            <div
+              role="group"
+              aria-label="Choir Costume Theme"
+              className="flex flex-wrap items-center gap-1 rounded-lg bg-[#0b1018] border border-white/10 p-1"
+            >
+              {OUTFIT_THEME_OPTIONS.map((opt) => {
+                const active = outfitTheme === opt.id;
+                const resolvedLabel =
+                  opt.id === 'auto' && resolvedOutfitTheme && resolvedOutfitTheme !== 'none'
+                    ? `Auto (${resolvedOutfitTheme.charAt(0).toUpperCase()}${resolvedOutfitTheme.slice(1)})`
+                    : opt.label;
+                return (
+                  <button
+                    key={opt.id}
+                    id={`btn-outfit-${opt.id}`}
+                    type="button"
+                    title={opt.description}
+                    aria-pressed={active}
+                    onClick={() => onSelectOutfitTheme(opt.id)}
+                    className={`px-2 py-1 rounded text-[11px] font-mono border transition cursor-pointer ${
+                      active
+                        ? 'bg-[#c9964c]/22 text-[#e4bf82] border-[#c9964c]/45 font-semibold'
+                        : 'bg-transparent text-[#8fa1bc] border-transparent hover:text-[#eef5ff] hover:bg-white/5'
+                    }`}
+                  >
+                    {resolvedLabel}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>

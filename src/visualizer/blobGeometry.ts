@@ -86,6 +86,16 @@ export interface BlobSurfaceAnchor {
   yawY: number;
 }
 
+export interface BlobSpineAnchor {
+  x: number;
+  y: number;
+  z: number;
+  tiltX: number;
+  tiltZ: number;
+  yawY: number;
+  radialScale: number;
+}
+
 export interface BlobLipData {
   geometry: THREE.BufferGeometry;
   uAngles: Float32Array;
@@ -675,6 +685,44 @@ export function evaluateBlobSurfaceAnchor(
   const tiltZ = -Math.atan2(dx, Math.max(0.01, dy)) * 0.85;
 
   return { x, y, z, tiltX, tiltZ, yawY };
+}
+
+/**
+ * Evaluates the centerline spine anchor (x, y, z, tilt, yaw, radialScale) at normalized height `yRatio`
+ * so sculpted matte-clay hats lock onto the crown and collars/scarves lock onto the chest without floating.
+ */
+export function evaluateBlobSpineAnchor(
+  profile: BlobProfile,
+  yRatio: number,
+  stretchY: number,
+  bendX: number,
+  bendZ: number,
+  breathRadiusScale = 1.0,
+  extras?: BlobDeformExtras,
+): BlobSpineAnchor {
+  const h = clamp(yRatio, 0.05, 1.0);
+  const sy = clamp(stretchY, 0.56, 1.85);
+  const invRoot = 1 / Math.sqrt(sy);
+  const jiggle = extras?.jiggle ?? 0;
+  const jigglePhase = extras?.jigglePhase ?? 0;
+  const twistY = extras?.twistY ?? 0;
+
+  const jiggleWave = jiggle * Math.sin(h * Math.PI * 1.85 - jigglePhase) * Math.pow(h, 0.75);
+  const radialScale =
+    invRoot * breathRadiusScale * (1 + (1 - h) * (1 - invRoot) * 0.25) * (1 + jiggleWave * 0.28);
+
+  const localX = jiggle * Math.sin(h * Math.PI * 1.4) * 0.05;
+  const yawY = twistY * Math.pow(h, 1.15);
+  const cTw = Math.cos(yawY);
+
+  const x = localX * cTw + bendX * h * h;
+  const y = profile.baseHeight * h * sy;
+  const z = -localX * Math.sin(yawY) + bendZ * h * h;
+
+  const tiltZ = -Math.atan2(2 * bendX * h, Math.max(0.25, profile.baseHeight * sy));
+  const tiltX = Math.atan2(2 * bendZ * h, Math.max(0.25, profile.baseHeight * sy));
+
+  return { x, y, z, tiltX, tiltZ, yawY, radialScale };
 }
 
 const LIP_SEG_U = 36;

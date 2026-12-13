@@ -12,12 +12,14 @@ import {
   renderStage3DHudOverlay,
   renderStageFrame,
 } from '../visualizer/HeadCanvasRenderer';
+import { OutfitThemeId } from '../visualizer/blobOutfits';
 
 interface ChoirStageProps {
   controller: AudioEngineController;
   score: CompiledChoirScore;
   isPlaying: boolean;
   viewMode: StageViewMode;
+  outfitTheme?: OutfitThemeId;
   onChangeViewMode: (mode: StageViewMode) => void;
   onToggleMute: (voiceIndex: number) => void;
   onToggleSolo: (voiceIndex: number) => void;
@@ -34,6 +36,7 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
   score,
   isPlaying,
   viewMode,
+  outfitTheme = 'auto',
   onChangeViewMode,
   onToggleMute,
   onToggleSolo,
@@ -137,6 +140,9 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
             timeSeconds: nowMs * 0.001,
             bpm: score.bpm,
             pointerHover: pointerHoverRef.current,
+            songId: score.songId,
+            songTitle: score.title,
+            outfitTheme,
           };
 
           ctx.save();
@@ -173,7 +179,7 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
     };
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [controller, score, stageSize.width, stageSize.height, stageH, viewMode]);
+  }, [controller, score, stageSize.width, stageSize.height, stageH, viewMode, outfitTheme]);
 
   const { rects } = computeHeadGridRects(
     stageSize.width,
