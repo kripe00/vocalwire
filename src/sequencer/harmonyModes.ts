@@ -1,7 +1,7 @@
 import { clamp } from '../dsp/types';
 import { ChoirSong, NoteEvent } from './ChoirScheduler';
 
-export type HarmonyMode = 'original' | 'unison' | 'thirds' | 'fifths' | 'octaves';
+export type HarmonyMode = 'original' | 'unison' | 'thirds' | 'fifths' | 'octaves' | 'drone';
 
 export const HARMONY_MODE_OPTIONS: ReadonlyArray<{
   id: HarmonyMode;
@@ -13,6 +13,7 @@ export const HARMONY_MODE_OPTIONS: ReadonlyArray<{
   { id: 'thirds', label: 'Thirds', description: 'Diatonic thirds below Lead anchored over deep melody Bass' },
   { id: 'fifths', label: 'Fifths', description: 'Open power-fifth / organum stack rooted on the melody' },
   { id: 'octaves', label: 'Octaves', description: 'Multi-octave choir doubling across Lead, Tenor, Baritone, and Bass' },
+  { id: 'drone', label: 'Drone', description: 'Continuous deep tonic drone on Bass while upper voices sing melody & lyrics' },
 ];
 
 const MAJOR_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
@@ -26,10 +27,10 @@ function foldIntoRange(midi: number, minMidi: number, maxMidi: number): number {
 }
 
 /**
- * Detects the most probable 7-note Major or Natural Minor pitch-class set for a song
+ * Detects the most probable tonic pitch class (0..11) and 7-note Major or Natural Minor scale
  * using duration-weighted pitch histogram plus final Lead/Bass cadence roots.
  */
-export function detectSongDiatonicScale(song: ChoirSong): number[] {
+export function detectSongKey(song: ChoirSong): { tonicPc: number; scalePcs: number[] } {
   const weights = new Float64Array(12);
   const trackCount = song.tracks.length;
 
@@ -54,6 +55,7 @@ export function detectSongDiatonicScale(song: ChoirSong): number[] {
     bassNotes.length > 0 ? ((Math.round(bassNotes[bassNotes.length - 1].midiNote) % 12) + 12) % 12 : -1;
 
   let bestScore = -Infinity;
+  let bestRoot = 0;
   let bestScale = MAJOR_INTERVALS;
 
   for (let root = 0; root < 12; root++) {
@@ -65,18 +67,27 @@ export function detectSongDiatonicScale(song: ChoirSong): number[] {
         score += pcSet.has(pc) ? weights[pc] : -weights[pc] * 1.4;
       }
       const fifth = (root + 7) % 12;
-      if (lastLeadPc === root) score += weights.reduce((a, b) => a + b, 0) * 0.14;
-      else if (lastLeadPc === fifth) score += weights.reduce((a, b) => a + b, 0) * 0.06;
-      if (lastBassPc === root) score += weights.reduce((a, b) => a + b, 0) * 0.16;
+      const totalWeight = weights.reduce((a, b) => a + b, 0);
+      if (lastLeadPc === root) score += totalWeight * 0.14;
+      else if (lastLeadPc === fifth) score += totalWeight * 0.06;
+      if (lastBassPc === root) score += totalWeight * 0.16;
 
       if (score > bestScore) {
         bestScore = score;
+        bestRoot = root;
         bestScale = [...pcs].sort((a, b) => a - b);
       }
     }
   }
 
-  return bestScale;
+  return { tonicPc: bestRoot, scalePcs: bestScale };
+}
+
+/**
+ * Detects the most probable 7-note Major or Natural Minor pitch-class set for a song.
+ */
+export function detectSongDiatonicScale(song: ChoirSong): number[] {
+  return detectSongKey(song).scalePcs;
 }
 
 /**
@@ -131,9 +142,29 @@ function buildVoiceNote(template: NoteEvent, midiNote: number): NoteEvent {
   };
 }
 
+function buildDroneNotes(
+  startBeat: number,
+  endBeat: number,
+  midiNote: number,
+): NoteEvent[] {
+  const chunkBeats = 16;
+  const notes: NoteEvent[] = [];
+  let cursor = startBeat;
+  while (cursor < endBeat - 0.05) {
+    const dur = Math.min(chunkBeats, endBeat - cursor);
+    notes.push({
+      startBeat: cursor,
+      durationBeats: Math.max(0.25, dur),
+      midiNote,
+      ...(notes.length > 0 ? { melisma: true } : {}),
+    });
+    cursor += dur;
+  }
+  return notes;
+}
+
 /**
- * Generates synchronized Unison, Diatonic Thirds, Open Fifths, or Multi-Octave choir voicings
- * using the Lead track as the rhythmic & melodic source.
+ * Generates synchronized Unison, Diatonic Thirds, Open Fifths, Multi-Octave, or Drone choir voicings.
  */
 export function applyHarmonyMode(song: ChoirSong, mode: HarmonyMode): ChoirSong {
   if (mode === 'original' || song.tracks.length <= 1) {
@@ -142,8 +173,48 @@ export function applyHarmonyMode(song: ChoirSong, mode: HarmonyMode): ChoirSong 
 
   const N = song.tracks.length;
   const leadNotes = song.tracks[N - 1].notes;
-  const scalePcs = mode === 'thirds' ? detectSongDiatonicScale(song) : MAJOR_INTERVALS;
+  if (leadNotes.length === 0) return song;
+
   const hasSubAtZero = N >= 5 && song.tracks[0].config.role === 'SUB';
+
+  if (mode === 'drone') {
+    const { tonicPc } = detectSongKey(song);
+    const sortedLead = [...leadNotes].sort((a, b) => a.startBeat - b.startBeat);
+    const songStartBeat = sortedLead[0].startBeat;
+    const lastLead = sortedLead[sortedLead.length - 1];
+    const songEndBeat = lastLead.startBeat + Math.max(0.5, lastLead.durationBeats);
+    const droneBassMidi = 31 + ((tonicPc - 7 + 12) % 12);
+    const doubleSubBass = hasSubAtZero && song.tracks[1].config.role === 'BASS';
+
+    const updatedTracks = song.tracks.map((track, idx) => {
+      if (idx === 0) {
+        return {
+          config: track.config,
+          notes: buildDroneNotes(songStartBeat, songEndBeat, droneBassMidi),
+          drone: true,
+        };
+      }
+      if (doubleSubBass && idx === 1) {
+        return {
+          config: track.config,
+          notes: buildDroneNotes(
+            songStartBeat,
+            songEndBeat,
+            foldIntoRange(droneBassMidi + 7, 38, 50),
+          ),
+          drone: true,
+        };
+      }
+      return track;
+    });
+
+    return {
+      ...song,
+      tracks: updatedTracks,
+    };
+  }
+
+  const scalePcs = mode === 'thirds' ? detectSongDiatonicScale(song) : MAJOR_INTERVALS;
 
   const updatedTracks = song.tracks.map((track, idx) => {
     const role = track.config.role;

@@ -27,6 +27,59 @@ const PAD_SYLLABLE: Syllable = {
   source: 'dict',
 };
 
+const OOH_SYLLABLE: Syllable = {
+  text: 'ooh',
+  word: 'Ooh',
+  onset: [],
+  nucleus: 'UW',
+  coda: [],
+  isWordStart: true,
+  isWordEnd: true,
+  phraseIndex: -1,
+  wordIndexInPhrase: -1,
+  source: 'dict',
+};
+
+const AAH_SYLLABLE: Syllable = {
+  text: 'aah',
+  word: 'Aah',
+  onset: [],
+  nucleus: 'AA',
+  coda: [],
+  isWordStart: true,
+  isWordEnd: true,
+  phraseIndex: -1,
+  wordIndexInPhrase: -1,
+  source: 'dict',
+};
+
+const HMM_SYLLABLE: Syllable = {
+  text: 'hmm',
+  word: 'Hmm',
+  onset: [],
+  nucleus: 'M',
+  coda: [],
+  isWordStart: true,
+  isWordEnd: true,
+  phraseIndex: -1,
+  wordIndexInPhrase: -1,
+  source: 'dict',
+};
+
+export type VocaliseMode = 'text' | 'ooh' | 'aah' | 'hmm' | 'backing-ooh';
+
+export const VOCALISE_MODE_OPTIONS: ReadonlyArray<{
+  id: VocaliseMode;
+  label: string;
+  description: string;
+}> = [
+  { id: 'text', label: 'Text', description: 'All choir voices sing the written lyrics' },
+  { id: 'ooh', label: 'Ooh', description: 'Whole choir sings pure warm /ooh/ vowels without lyrics' },
+  { id: 'aah', label: 'Aah', description: 'Whole choir sings open resonant /aah/ vowels without lyrics' },
+  { id: 'hmm', label: 'Hmm', description: 'Soft closed-lip nasal hum across the choir' },
+  { id: 'backing-ooh', label: 'Backing Ooh', description: 'Backing choir sustains /ooh/ while Lead sings the lyrics' },
+];
+
 const UNSTRESSED_WORDS = new Set([
   'the', 'a', 'an', 'of', 'in', 'to', 'for', 'and', 'or', 'at', 'by', 'on',
   'og', 'i', 'på', 'til', 'av', 'om', 'en', 'et', 'ei', 'det', 'den', 'de', 'er', 'som', 'med',
@@ -43,6 +96,7 @@ export interface NoteEvent {
 export interface VoiceTrackDefinition {
   config: VoiceConfig;
   notes: NoteEvent[];
+  drone?: boolean;
 }
 
 export interface ChoirSong {
@@ -354,6 +408,7 @@ export function compileChoirScore(
   lyricsOverride?: string,
   sampleRate = DEFAULT_SAMPLE_RATE,
   language: LanguageCode = 'en',
+  vocaliseMode: VocaliseMode = 'text',
 ): CompiledChoirScore {
   const bpm = clamp(bpmOverride ?? song.bpm, 40, 220);
   const samplesPerBeat = (60.0 / bpm) * sampleRate;
@@ -410,12 +465,33 @@ export function compileChoirScore(
     let syllCursor = -1;
     let activeLrcLineIdx = -1;
     let syllInLrcLine = -1;
+    const isTrackDrone = Boolean(track.drone);
+    const trackForcedVocalise: Syllable | null = isTrackDrone
+      ? vocaliseMode === 'hmm'
+        ? HMM_SYLLABLE
+        : vocaliseMode === 'aah'
+          ? AAH_SYLLABLE
+          : OOH_SYLLABLE
+      : vocaliseMode === 'ooh'
+        ? OOH_SYLLABLE
+        : vocaliseMode === 'aah'
+          ? AAH_SYLLABLE
+          : vocaliseMode === 'hmm'
+            ? HMM_SYLLABLE
+            : vocaliseMode === 'backing-ooh' && tIdx !== leadTrackIndex
+              ? OOH_SYLLABLE
+              : null;
+
     const noteMeta = noteBounds.map((nb, nIdx) => {
       let isMelisma = nb.melisma && syllCursor >= 0;
       let syll: Syllable;
       let prevSyll: Syllable | null = null;
 
-      if (timedLrc) {
+      if (trackForcedVocalise !== null) {
+        syll = trackForcedVocalise;
+        isMelisma = isTrackDrone ? nIdx > 0 : nb.melisma && nIdx > 0;
+        prevSyll = null;
+      } else if (timedLrc) {
         const noteSec = nb.start / sampleRate;
         let lineIdx = -1;
         for (let i = 0; i < effectiveLrcLines.length; i++) {
@@ -467,15 +543,17 @@ export function compileChoirScore(
         }
       }
 
-      const nextSyllIsHold = timedLrc
-        ? Boolean(
-            activeLrcLineIdx >= 0 &&
-              activeLrcLineIdx < effectiveLrcLines.length &&
-              syllInLrcLine + 1 >= 0 &&
-              syllInLrcLine + 1 < effectiveLrcLines[activeLrcLineIdx].syllables.length &&
-              effectiveLrcLines[activeLrcLineIdx].syllables[syllInLrcLine + 1].isMelismaHold,
-          )
-        : Boolean(syllables[(syllCursor + 1) % syllables.length]?.isMelismaHold);
+      const nextSyllIsHold = trackForcedVocalise !== null
+        ? isTrackDrone && nIdx + 1 < noteBounds.length
+        : timedLrc
+          ? Boolean(
+              activeLrcLineIdx >= 0 &&
+                activeLrcLineIdx < effectiveLrcLines.length &&
+                syllInLrcLine + 1 >= 0 &&
+                syllInLrcLine + 1 < effectiveLrcLines[activeLrcLineIdx].syllables.length &&
+                effectiveLrcLines[activeLrcLineIdx].syllables[syllInLrcLine + 1].isMelismaHold,
+            )
+          : Boolean(syllables[(syllCursor + 1) % syllables.length]?.isMelismaHold);
       const nextIsMelisma =
         (nIdx + 1 < noteBounds.length && noteBounds[nIdx + 1].melisma) || nextSyllIsHold;
       const prevEnd = nIdx > 0 ? noteBounds[nIdx - 1].end : 0;

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, RotateCcw, Sparkles, Undo2, Wand2 } from 'lucide-react';
 import { LanguageCode } from '../dsp/types';
-import { ChoirSong } from '../sequencer/ChoirScheduler';
+import { ChoirSong, VOCALISE_MODE_OPTIONS, VocaliseMode } from '../sequencer/ChoirScheduler';
 import { parseLyricsToSyllables, parseTimedLrcLyrics } from '../sequencer/g2p';
 import { analyzeLyricsAlignment, autoFormatLyricsForSong } from '../sequencer/lyricsFormatter';
 
@@ -10,6 +10,8 @@ interface LyricsPanelProps {
   bpm?: number;
   lyrics: string;
   language: LanguageCode;
+  vocaliseMode?: VocaliseMode;
+  onChangeVocaliseMode?: (mode: VocaliseMode) => void;
   onChangeLanguage: (lang: LanguageCode) => void;
   onChangeLyrics: (lyrics: string) => void;
   onResetLyrics: () => void;
@@ -20,6 +22,8 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
   bpm = 96,
   lyrics,
   language,
+  vocaliseMode = 'text',
+  onChangeVocaliseMode,
   onChangeLanguage,
   onChangeLyrics,
   onResetLyrics,
@@ -201,6 +205,47 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
           </button>
         </div>
       </div>
+
+      {onChangeVocaliseMode && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="font-mono text-[10px] tracking-wider text-[#7f8fa8]">VOCALISE</span>
+            <div
+              role="group"
+              aria-label="Choir Vocalise Mode"
+              className="flex flex-wrap items-center gap-1 rounded-lg bg-[#0b1018] border border-white/10 p-1"
+            >
+              {VOCALISE_MODE_OPTIONS.map((opt) => {
+                const active = vocaliseMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    id={`btn-vocalise-${opt.id}`}
+                    type="button"
+                    title={opt.description}
+                    aria-pressed={active}
+                    onClick={() => onChangeVocaliseMode(opt.id)}
+                    className={`px-2 py-0.5 rounded text-[11px] font-mono border transition cursor-pointer ${
+                      active
+                        ? 'bg-[#c9964c]/20 text-[#e4bf82] border-[#c9964c]/45 font-semibold'
+                        : 'bg-transparent text-[#8fa1bc] border-transparent hover:text-[#eef5ff] hover:bg-white/5'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {vocaliseMode !== 'text' && (
+            <span className="font-mono text-[10px] text-[#e4bf82]">
+              {vocaliseMode === 'backing-ooh'
+                ? 'BACKING /OOH/ · LEAD LYRICS'
+                : `ALL VOICES SINGING ${vocaliseMode.toUpperCase()}`}
+            </span>
+          )}
+        </div>
+      )}
 
       {alignment.isTimedLrc && alignment.mismatches.length > 0 && (
         <div

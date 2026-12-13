@@ -16,8 +16,10 @@ import { autoFormatLyricsForSong, hyphenateWord } from '../src/sequencer/lyricsF
 import {
   applyHarmonyMode,
   detectSongDiatonicScale,
+  detectSongKey,
   transposeDiatonicSteps,
 } from '../src/sequencer/harmonyModes';
+import { buildChoirPresetState } from '../src/sequencer/choirPresets';
 
 describe('Embedded ARPABET Dictionary & G2P', () => {
   it('contains at least 2,000 English words with 100% valid ARPABET codes', () => {
@@ -979,5 +981,77 @@ describe('MIDI Importer', () => {
       expect(bNote.midiNote).toBeGreaterThanOrEqual(31);
       expect(bNote.midiNote).toBeLessThanOrEqual(46);
     }
+  });
+
+  it('supports continuous Drone mode, Choir Ensemble Presets, and Vocalise modes (Ooh/Aah/Hmm/Backing Ooh)', () => {
+    const loch = DEMO_SONGS.find((s) => s.id === 'loch-lomond')!;
+    const keyInfo = detectSongKey(loch);
+    expect(keyInfo.tonicPc).toBe(7); // G Major
+
+    // Drone mode: Bass holds unbroken tonic G1 (MIDI 31) drone across the song while Lead keeps original melody
+    const droneSong = applyHarmonyMode(loch, 'drone');
+    expect(droneSong.tracks[0].drone).toBe(true);
+    expect(droneSong.tracks[0].notes.every((n) => n.midiNote === 31)).toBe(true);
+    expect(droneSong.tracks[0].notes.slice(1).every((n) => n.melisma === true)).toBe(true);
+    expect(droneSong.tracks[droneSong.tracks.length - 1].notes).toEqual(
+      loch.tracks[loch.tracks.length - 1].notes,
+    );
+
+    const droneScore = compileChoirScore(droneSong, loch.bpm, loch.lyrics, 48000, 'en');
+    const bassSpans = droneScore.tracks[0].spans.filter((s) => s.phoneme !== 'SIL');
+    expect(bassSpans.length).toBeGreaterThan(0);
+    expect(bassSpans.every((s) => s.phoneme === 'UW' && !s.isOnset && !s.isCoda)).toBe(true);
+
+    // Choir Presets: deterministic from baseline across all 5 presets
+    const std = buildChoirPresetState(loch, 'standard');
+    const male = buildChoirPresetState(loch, 'male');
+    const cathedral = buildChoirPresetState(loch, 'cathedral');
+    const bright = buildChoirPresetState(loch, 'bright');
+    const whisper = buildChoirPresetState(loch, 'whisper');
+
+    expect(std.globalPitchSemitones).toBe(0);
+    expect(std.reverbMix).toBe(loch.reverbMix);
+    expect(male.globalPitchSemitones).toBe(-3);
+    expect(male.genderShift).toBeGreaterThan(0);
+    expect(male.voiceConfigs[0].tractLengthScale).toBeGreaterThanOrEqual(1.32);
+    expect(cathedral.reverbMix).toBeCloseTo(0.68, 2);
+    expect(bright.globalPitchSemitones).toBe(4);
+    expect(bright.genderShift).toBeLessThan(0);
+    expect(whisper.voiceConfigs.every((v) => v.baseTenseness === 0.28)).toBe(true);
+    expect(buildChoirPresetState(loch, 'male')).toEqual(male);
+
+    // Vocalise modes: Ooh, Aah, Hmm, and Backing Ooh
+    const oohScore = compileChoirScore(loch, loch.bpm, loch.lyrics, 48000, 'en', 'ooh');
+    expect(oohScore.lyricEvents).toHaveLength(0);
+    expect(
+      oohScore.tracks[oohScore.tracks.length - 1].spans
+        .filter((s) => s.phoneme !== 'SIL')
+        .every((s) => s.phoneme === 'UW' && !s.isOnset),
+    ).toBe(true);
+
+    const aahScore = compileChoirScore(loch, loch.bpm, loch.lyrics, 48000, 'en', 'aah');
+    expect(
+      aahScore.tracks[0].spans
+        .filter((s) => s.phoneme !== 'SIL')
+        .every((s) => s.phoneme === 'AA' && !s.isOnset),
+    ).toBe(true);
+
+    const hmmScore = compileChoirScore(loch, loch.bpm, loch.lyrics, 48000, 'en', 'hmm');
+    expect(
+      hmmScore.tracks[0].spans
+        .filter((s) => s.phoneme !== 'SIL')
+        .every((s) => s.phoneme === 'M' && !s.isOnset),
+    ).toBe(true);
+
+    const backingOohScore = compileChoirScore(loch, loch.bpm, loch.lyrics, 48000, 'en', 'backing-ooh');
+    expect(
+      backingOohScore.tracks[0].spans
+        .filter((s) => s.phoneme !== 'SIL')
+        .every((s) => s.phoneme === 'UW' && !s.isOnset && !s.isCoda),
+    ).toBe(true);
+    expect(backingOohScore.lyricEvents.length).toBeGreaterThan(20);
+    expect(
+      backingOohScore.tracks[backingOohScore.tracks.length - 1].spans.some((s) => s.isOnset),
+    ).toBe(true);
   });
 });

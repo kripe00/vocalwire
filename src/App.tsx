@@ -14,7 +14,11 @@ import {
   getExportVideoProfile,
   triggerBlobDownload,
 } from './export/Mp4Exporter';
-import { ChoirSong, compileChoirScore } from './sequencer/ChoirScheduler';
+import { ChoirSong, VocaliseMode, compileChoirScore } from './sequencer/ChoirScheduler';
+import {
+  ChoirPresetId,
+  buildChoirPresetState,
+} from './sequencer/choirPresets';
 import { DEMO_SONGS } from './sequencer/demoSongs';
 import { HarmonyMode, applyHarmonyMode } from './sequencer/harmonyModes';
 import { importMidiToChoirSong } from './sequencer/midiImporter';
@@ -85,6 +89,8 @@ export const App: React.FC = () => {
   const [dictionClarity, setDictionClarity] = useState<number>(0.75);
   const [globalPitchSemitones, setGlobalPitchSemitones] = useState<number>(0);
   const [harmonyMode, setHarmonyMode] = useState<HarmonyMode>('original');
+  const [choirPreset, setChoirPreset] = useState<ChoirPresetId>('standard');
+  const [vocaliseMode, setVocaliseMode] = useState<VocaliseMode>('text');
 
   const [voiceConfigs, setVoiceConfigs] = useState(activeSong.tracks.map((t) => ({ ...t.config })));
   const [isPlaying, setIsPlaying] = useState(false);
@@ -109,7 +115,14 @@ export const App: React.FC = () => {
   );
 
   const compiledScore = useMemo(() => {
-    const score = compileChoirScore(effectiveSong, bpm, lyrics, audioSampleRate, language);
+    const score = compileChoirScore(
+      effectiveSong,
+      bpm,
+      lyrics,
+      audioSampleRate,
+      language,
+      vocaliseMode,
+    );
     // Preserve user voice rack overrides onto compiled score tracks
     score.tracks.forEach((tr, idx) => {
       if (voiceConfigs[idx]) {
@@ -117,7 +130,7 @@ export const App: React.FC = () => {
       }
     });
     return score;
-  }, [effectiveSong, bpm, lyrics, voiceConfigs, audioSampleRate, language]);
+  }, [effectiveSong, bpm, lyrics, voiceConfigs, audioSampleRate, language, vocaliseMode]);
 
   // Sync local UI controls when a built-in song definition updates via Vite HMR
   const prevActiveSongRef = useRef<ChoirSong>(activeSong);
@@ -263,6 +276,7 @@ export const App: React.FC = () => {
       setLyrics(nextLang === 'no' && found.norwegianLyrics ? found.norwegianLyrics : found.lyrics);
       setReverbMix(found.reverbMix);
       setVoiceConfigs(found.tracks.map((t) => ({ ...t.config })));
+      setChoirPreset('standard');
       setIsPlaying(false);
       setSamplePosition(0);
     },
@@ -331,6 +345,7 @@ export const App: React.FC = () => {
         setLyrics(storedSong.lyrics);
         setReverbMix(storedSong.reverbMix);
         setVoiceConfigs(storedSong.tracks.map((t) => ({ ...t.config })));
+        setChoirPreset('standard');
         setIsPlaying(false);
         setSamplePosition(0);
       } catch (err) {
@@ -495,6 +510,28 @@ export const App: React.FC = () => {
       );
     },
     [controller],
+  );
+
+  const handleSelectChoirPreset = useCallback(
+    (presetId: ChoirPresetId) => {
+      const nextState = buildChoirPresetState(activeSong, presetId);
+      setChoirPreset(presetId);
+      setFormantSpread(nextState.formantSpread);
+      setGenderShift(nextState.genderShift);
+      setReverbMix(nextState.reverbMix);
+      setDictionClarity(nextState.dictionClarity);
+      setGlobalPitchSemitones(nextState.globalPitchSemitones);
+      setVoiceConfigs(nextState.voiceConfigs);
+      nextState.voiceConfigs.forEach((cfg, idx) => {
+        controller.setVoiceControl({
+          voiceIndex: idx,
+          tractLengthScale: cfg.tractLengthScale,
+          baseTenseness: cfg.baseTenseness,
+          pitchShiftSemitones: cfg.pitchShiftSemitones ?? 0,
+        });
+      });
+    },
+    [activeSong, controller],
   );
 
   const voiceRackItems: VoiceRackItemState[] = useMemo(() => {
@@ -688,6 +725,8 @@ export const App: React.FC = () => {
                 bpm={bpm}
                 lyrics={lyrics}
                 language={language}
+                vocaliseMode={vocaliseMode}
+                onChangeVocaliseMode={setVocaliseMode}
                 onChangeLanguage={handleChangeLanguage}
                 onChangeLyrics={setLyrics}
                 onResetLyrics={() =>
@@ -705,6 +744,8 @@ export const App: React.FC = () => {
                 voices={voiceRackItems}
                 harmonyMode={harmonyMode}
                 onChangeHarmonyMode={setHarmonyMode}
+                choirPreset={choirPreset}
+                onSelectChoirPreset={handleSelectChoirPreset}
                 onToggleMute={handleToggleMute}
                 onToggleSolo={handleToggleSolo}
                 onChangeTractScale={handleChangeTractScale}
