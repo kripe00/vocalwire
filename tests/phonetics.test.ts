@@ -416,6 +416,21 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(gstqLead.slice(0, 6).map((n) => n.midiNote)).toEqual([65, 65, 67, 64, 65, 67]);
     // Final "God (_) save the Queen" cadence hits D5 (74) -> Bb4 (70) -> A4 (69) -> G4 (67) -> F4 (65)
     expect(gstqLead.slice(-5).map((n) => n.midiNote)).toEqual([74, 70, 69, 67, 65]);
+
+    const silentNight = DEMO_SONGS.find((s) => s.id === 'silent-night')!;
+    expect(silentNight.tracks).toHaveLength(5);
+    const snLead = silentNight.tracks[4].notes;
+    expect(snLead).toHaveLength(92);
+    expect(snLead.filter((n) => !n.melisma)).toHaveLength(80);
+    expect(snLead.reduce((sum, n) => sum + n.durationBeats, 0)).toBe(72);
+    // Bar 1 "Si- (_) lent night" = F4 (65) -> melisma G4 (67) -> F4 (65) -> D4 (62)
+    expect(snLead.slice(0, 4).map((n) => n.midiNote)).toEqual([65, 67, 65, 62]);
+    expect(snLead[1].melisma).toBe(true);
+    expect(snLead[3].melisma).toBeUndefined();
+    // Final "peace" holds tonic Bb3 (58) for 3.0 beats
+    expect(snLead[snLead.length - 1].midiNote).toBe(58);
+    expect(snLead[snLead.length - 1].durationBeats).toBe(3);
+    expect(snLead[snLead.length - 1].melisma).toBeUndefined();
   });
 
   it('preserves authentic G Major Lead melody & melisma alignment for The Wild Rover', () => {
