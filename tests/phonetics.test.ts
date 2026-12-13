@@ -182,11 +182,14 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(wordToPhonemes('braes', 'en').phonemes).toEqual(['B', 'R', 'EY', 'Z']);
     expect(DEMO_SONGS.some((s) => s.id === 'loch-lomond')).toBe(true);
     expect(DEMO_SONGS.some((s) => s.id === 'wild-rover')).toBe(true);
-    expect(DEMO_SONGS).toHaveLength(18);
+    expect(DEMO_SONGS).toHaveLength(21);
     expect(DEMO_SONGS.find((s) => s.id === 'silent-night')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'o-come-all-ye-faithful')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'deilig-er-den-himmel-bla')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'deilig-er-den-himmel-bla')!.defaultLanguage).toBe('no');
+    expect(DEMO_SONGS.find((s) => s.id === 'state-anthem-ussr')!.tracks).toHaveLength(5);
+    expect(DEMO_SONGS.find((s) => s.id === 'star-spangled-banner')!.tracks).toHaveLength(5);
+    expect(DEMO_SONGS.find((s) => s.id === 'god-save-the-queen')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.some((s) => s.id === 'midnight-barbershop')).toBe(false);
     expect(DEMO_SONGS.some((s) => s.id === 'solaris-awakening')).toBe(false);
     expect(wordToPhonemes('nay', 'en').phonemes).toEqual(['N', 'EY']);
@@ -370,6 +373,49 @@ describe('ChoirScheduler & Demo Songs', () => {
       expect(acc).toBe(52);
       expect([...barEnds]).toEqual([4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52]);
     }
+  });
+
+  it('preserves authentic A Major Alexandrov Lead melody & pickup alignment for State Anthem of the USSR', () => {
+    const anthem = DEMO_SONGS.find((s) => s.id === 'state-anthem-ussr')!;
+    expect(anthem.tracks).toHaveLength(5);
+    const lead = anthem.tracks[4].notes;
+    expect(lead).toHaveLength(98);
+    expect(lead.filter((n) => !n.melisma)).toHaveLength(98);
+
+    const totalBeats = lead.reduce((sum, n) => sum + n.durationBeats, 0);
+    expect(totalBeats).toBe(84.5);
+
+    // Pickup (E4) + Bar 1 ("U-ni-ted for-e-ver in")
+    expect(lead.slice(0, 7).map((n) => n.midiNote)).toEqual([64, 69, 64, 66, 68, 61, 61]);
+    // Chorus entry ("Long live our So-viet Mo-ther-land", index 46..53)
+    expect(lead.slice(46, 54).map((n) => n.midiNote)).toEqual([73, 71, 69, 68, 69, 71, 64, 64]);
+    // Final cadence ends on tonic A4 (69) for 4 beats
+    expect(lead[lead.length - 1].midiNote).toBe(69);
+    expect(lead[lead.length - 1].durationBeats).toBe(4);
+  });
+
+  it('preserves authentic Lead melodies & 3/4 alignment for The Star-Spangled Banner and God Save the Queen', () => {
+    const ssb = DEMO_SONGS.find((s) => s.id === 'star-spangled-banner')!;
+    expect(ssb.tracks).toHaveLength(5);
+    const ssbLead = ssb.tracks[4].notes;
+    expect(ssbLead).toHaveLength(101);
+    expect(ssbLead.filter((n) => !n.melisma)).toHaveLength(95);
+    expect(ssbLead.reduce((sum, n) => sum + n.durationBeats, 0)).toBe(97);
+    // Pickup + "Oh say can you see"
+    expect(ssbLead.slice(0, 6).map((n) => n.midiNote)).toEqual([62, 59, 55, 59, 62, 67]);
+    // "rock-ets' red glare" hits D5 (74)
+    expect(Math.max(...ssbLead.map((n) => n.midiNote))).toBe(74);
+
+    const gstq = DEMO_SONGS.find((s) => s.id === 'god-save-the-queen')!;
+    expect(gstq.tracks).toHaveLength(5);
+    const gstqLead = gstq.tracks[4].notes;
+    expect(gstqLead).toHaveLength(80);
+    expect(gstqLead.filter((n) => !n.melisma)).toHaveLength(76);
+    expect(gstqLead.reduce((sum, n) => sum + n.durationBeats, 0)).toBe(84);
+    // Opening "God save our gra-cious Queen"
+    expect(gstqLead.slice(0, 6).map((n) => n.midiNote)).toEqual([65, 65, 67, 64, 65, 67]);
+    // Final "God save the Queen" cadence
+    expect(gstqLead.slice(-4).map((n) => n.midiNote)).toEqual([70, 69, 67, 65]);
   });
 
   it('preserves authentic G Major Lead melody & melisma alignment for The Wild Rover', () => {

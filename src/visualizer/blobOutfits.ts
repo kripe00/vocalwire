@@ -8,6 +8,9 @@ export type ResolvedOutfitTheme =
   | 'western'
   | 'sacred'
   | 'winter'
+  | 'red-army'
+  | 'patriot'
+  | 'royal'
   | 'nordic'
   | 'tudor'
   | 'retro'
@@ -31,6 +34,9 @@ export const OUTFIT_THEME_OPTIONS: ReadonlyArray<{
   { id: 'western', label: 'Western', description: 'Curved-brim cowboy hats with leather bands and knotted trail bandanas' },
   { id: 'sacred', label: 'Sacred', description: 'Luminous golden floating halos with velvet choir stoles and collars' },
   { id: 'winter', label: 'Winter', description: 'Festive crimson winter Santa caps, golden choir collars, and snowy starlight' },
+  { id: 'red-army', label: 'Red Army', description: 'Olive-green winter ushanka fur caps with crimson star badges, gold epaulettes, and ceremonial crimson lighting' },
+  { id: 'patriot', label: 'Patriot', description: 'Ceremonial navy top hats with crimson ribbons, golden stars, and red-white-blue stage light' },
+  { id: 'royal', label: 'Royal', description: "Tall black King's Guard bearskin hats with brass chinstraps and scarlet ceremonial collars" },
   { id: 'nordic', label: 'Nordic', description: 'Norwegian wool caps, Viking iron-band helms, and bunad silver brooches' },
   { id: 'tudor', label: 'Tudor', description: 'Velvet Tudor berets with plumes, golden circlet, and Elizabethan neck ruffs' },
   { id: 'retro', label: 'Retro', description: '1961 Bell Labs studio headphones, sci-fi antennas, and crisp bowties' },
@@ -49,6 +55,9 @@ const SONG_THEME_MAP: Record<string, ResolvedOutfitTheme> = {
   'deilig-er-den-himmel-bla': 'winter',
   'silent-night': 'winter',
   'o-come-all-ye-faithful': 'winter',
+  'state-anthem-ussr': 'red-army',
+  'star-spangled-banner': 'patriot',
+  'god-save-the-queen': 'royal',
   'deilig-er-jorden': 'sacred',
   'vem-kan-segla': 'nordic',
   'mellom-bakkar-og-berg': 'nordic',
@@ -88,6 +97,15 @@ export function resolveOutfitTheme(
   }
   if (/silent night|glade jul|christmas|jingle|winter|snow|noel|faithful|adeste|bethlehem|jul\b/i.test(title)) {
     return 'winter';
+  }
+  if (/soviet|ussr|red army|katyusha|kalinka|polyushko|moscow|russian|kremlin/i.test(title)) {
+    return 'red-army';
+  }
+  if (/star[- ]spangled|america|yankee|patriot|liberty|freedom|banner/i.test(title)) {
+    return 'patriot';
+  }
+  if (/god save|queen|king|royal|britannia|british|london|crown|westminster/i.test(title)) {
+    return 'royal';
   }
   if (/grace|hallelujah|alleluia|ave|maria|kyrie|gloria|requiem|hymn|holy|psalm|amen|jorden/i.test(title)) {
     return 'sacred';
@@ -169,6 +187,30 @@ const THEME_ATMOSPHERES: Record<ResolvedOutfitTheme, StageAtmosphere> = {
     haloColor: 0xc8e8ff,
     backdropColor: 0x111d30,
     moteTint: 0xf0f8ff,
+  },
+  'red-army': {
+    hemiSky: 0xd47864,
+    hemiGround: 0x220d0d,
+    bounceColor: 0xffb85c,
+    haloColor: 0xff6e54,
+    backdropColor: 0x240c10,
+    moteTint: 0xffd27a,
+  },
+  patriot: {
+    hemiSky: 0x5c8ad6,
+    hemiGround: 0x201018,
+    bounceColor: 0xffd89c,
+    haloColor: 0x9ec4ff,
+    backdropColor: 0x0f182c,
+    moteTint: 0xffe6b8,
+  },
+  royal: {
+    hemiSky: 0xc88476,
+    hemiGround: 0x220d14,
+    bounceColor: 0xffcf78,
+    haloColor: 0xffe098,
+    backdropColor: 0x220e16,
+    moteTint: 0xffe8a8,
   },
   nordic: {
     hemiSky: 0x6ca8c8,
@@ -1002,6 +1044,187 @@ export function buildBlobOutfitMeshes(
     clasp.scale.set(1, 1, 0.55);
     clasp.position.set(0, -rCollar * 0.02, rCollar * 1.05);
     collarGroup.add(clasp);
+  } else if (theme === 'red-army') {
+    const oliveMat = makeMat(0x4b5838, { roughness: 0.84 });
+    const furMat = makeMat(0x2c2a28, { roughness: 0.94 });
+    const crimsonMat = makeMat(0xba1e28, { roughness: 0.62 });
+    const brassMat = makeMat(0xe2b74c, { roughness: 0.28, metalness: 0.78 });
+
+    // Sculpted olive-drab Ushanka wool crown + rounded dome
+    const crownGeo = trackGeo(new THREE.CylinderGeometry(rCrown * 0.88, rCrown * 0.98, rCrown * 0.56, 24), disposables);
+    const crown = new THREE.Mesh(crownGeo, oliveMat);
+    crown.position.y = rCrown * 0.28;
+    crown.castShadow = true;
+    hatGroup.add(crown);
+
+    const domeGeo = trackGeo(
+      new THREE.SphereGeometry(rCrown * 0.88, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      disposables,
+    );
+    const dome = new THREE.Mesh(domeGeo, oliveMat);
+    dome.position.y = rCrown * 0.54;
+    dome.scale.set(1, 0.38, 1);
+    hatGroup.add(dome);
+
+    // Plush dark-charcoal fur front visor flap
+    const visorGeo = trackGeo(new THREE.BoxGeometry(rCrown * 1.18, rCrown * 0.48, rCrown * 0.24), disposables);
+    const visor = new THREE.Mesh(visorGeo, furMat);
+    visor.position.set(0, rCrown * 0.24, rCrown * 0.88);
+    visor.rotation.x = -0.10;
+    visor.castShadow = true;
+    hatGroup.add(visor);
+
+    // Sculpted fur ear-flaps on left & right angled slightly outward
+    const flapGeo = trackGeo(new THREE.CapsuleGeometry(rCrown * 0.24, rCrown * 0.54, 6, 12), disposables);
+    for (const side of [-1, 1]) {
+      const flap = new THREE.Mesh(flapGeo, furMat);
+      flap.position.set(side * rCrown * 0.98, rCrown * 0.14, -rCrown * 0.04);
+      flap.scale.set(0.55, 1.0, 0.95);
+      flap.rotation.z = -side * 0.22;
+      flap.castShadow = true;
+      hatGroup.add(flap);
+    }
+
+    // Crimson & brass-gold star/cockade medallion centered on the front visor
+    const discGeo = trackGeo(new THREE.CylinderGeometry(rCrown * 0.19, rCrown * 0.19, rCrown * 0.07, 16), disposables);
+    discGeo.rotateX(Math.PI * 0.5);
+    const brassRim = new THREE.Mesh(discGeo, brassMat);
+    brassRim.position.set(0, rCrown * 0.28, rCrown * 1.01);
+    hatGroup.add(brassRim);
+
+    const starGeo = trackGeo(new THREE.OctahedronGeometry(rCrown * 0.13, 0), disposables);
+    const star = new THREE.Mesh(starGeo, crimsonMat);
+    star.scale.set(1.0, 1.0, 0.42);
+    star.position.set(0, rCrown * 0.28, rCrown * 1.05);
+    hatGroup.add(star);
+
+    // Olive-green military greatcoat collar + brass button + gold shoulder epaulettes
+    const collarGeo = trackGeo(new THREE.TorusGeometry(rCollar * 1.01, rCollar * 0.10, 10, 26), disposables);
+    collarGeo.rotateX(Math.PI * 0.5);
+    const collar = new THREE.Mesh(collarGeo, oliveMat);
+    collarGroup.add(collar);
+
+    const epauletteGeo = trackGeo(new THREE.BoxGeometry(rCollar * 0.32, rCollar * 0.08, rCollar * 0.18), disposables);
+    for (const side of [-1, 1]) {
+      const ep = new THREE.Mesh(epauletteGeo, brassMat);
+      ep.position.set(side * rCollar * 0.88, rCollar * 0.06, 0.02);
+      ep.rotation.z = -side * 0.24;
+      collarGroup.add(ep);
+    }
+
+    const btnGeo = trackGeo(new THREE.SphereGeometry(rCollar * 0.08, 12, 10), disposables);
+    const btn = new THREE.Mesh(btnGeo, brassMat);
+    btn.scale.set(1, 1, 0.5);
+    btn.position.set(0, -rCollar * 0.02, rCollar * 1.05);
+    collarGroup.add(btn);
+  } else if (theme === 'patriot') {
+    const navyMat = makeMat(0x1f3664, { roughness: 0.78 });
+    const crimsonMat = makeMat(0xc42834, { roughness: 0.72 });
+    const ivoryMat = makeMat(0xf4f0e8, { roughness: 0.85 });
+    const goldMat = makeMat(0xebd168, { roughness: 0.28, metalness: 0.72 });
+
+    // Ceremonial navy top hat brim + tall crown + crimson ribbon band + gold star crest
+    const brimGeo = trackGeo(new THREE.CylinderGeometry(rCrown * 1.32, rCrown * 1.32, rCrown * 0.08, 28), disposables);
+    const brim = new THREE.Mesh(brimGeo, navyMat);
+    brim.position.y = rCrown * 0.06;
+    brim.castShadow = true;
+    hatGroup.add(brim);
+
+    const crownGeo = trackGeo(new THREE.CylinderGeometry(rCrown * 0.96, rCrown * 0.88, rCrown * 0.92, 24), disposables);
+    const crown = new THREE.Mesh(crownGeo, navyMat);
+    crown.position.y = rCrown * 0.54;
+    crown.castShadow = true;
+    hatGroup.add(crown);
+
+    const bandGeo = trackGeo(new THREE.TorusGeometry(rCrown * 0.89, rCrown * 0.09, 10, 26), disposables);
+    bandGeo.rotateX(Math.PI * 0.5);
+    const band = new THREE.Mesh(bandGeo, crimsonMat);
+    band.position.y = rCrown * 0.20;
+    hatGroup.add(band);
+
+    const starGeo = trackGeo(new THREE.OctahedronGeometry(rCrown * 0.16, 0), disposables);
+    const star = new THREE.Mesh(starGeo, goldMat);
+    star.scale.set(1.0, 1.0, 0.42);
+    star.position.set(0, rCrown * 0.34, rCrown * 0.92);
+    hatGroup.add(star);
+
+    // Ceremonial navy collar + ivory lapel clasp + golden stars
+    const collarGeo = trackGeo(new THREE.TorusGeometry(rCollar * 1.01, rCollar * 0.095, 10, 26), disposables);
+    collarGeo.rotateX(Math.PI * 0.5);
+    const collar = new THREE.Mesh(collarGeo, navyMat);
+    collarGroup.add(collar);
+
+    const tieGeo = trackGeo(new THREE.BoxGeometry(rCollar * 0.18, rCollar * 0.22, rCollar * 0.08), disposables);
+    const tie = new THREE.Mesh(tieGeo, crimsonMat);
+    tie.position.set(0, -rCollar * 0.06, rCollar * 1.03);
+    collarGroup.add(tie);
+
+    const claspGeo = trackGeo(new THREE.SphereGeometry(rCollar * 0.075, 10, 8), disposables);
+    const clasp = new THREE.Mesh(claspGeo, ivoryMat);
+    clasp.scale.set(1, 1, 0.55);
+    clasp.position.set(0, rCollar * 0.02, rCollar * 1.06);
+    collarGroup.add(clasp);
+
+    for (const side of [-1, 1]) {
+      const shStar = new THREE.Mesh(starGeo, goldMat);
+      shStar.scale.set(0.7, 0.7, 0.35);
+      shStar.position.set(side * rCollar * 0.85, rCollar * 0.08, 0.02);
+      collarGroup.add(shStar);
+    }
+  } else if (theme === 'royal') {
+    const bearskinMat = makeMat(0x18171a, { roughness: 0.96 });
+    const scarletMat = makeMat(0xbd1d2c, { roughness: 0.74 });
+    const brassMat = makeMat(0xe6be54, { roughness: 0.26, metalness: 0.78 });
+
+    // Tall King's Guard bearskin hat + domed crown + side scarlet plume + brass chinstrap
+    const furBodyGeo = trackGeo(new THREE.CylinderGeometry(rCrown * 0.94, rCrown * 1.02, rCrown * 1.15, 24), disposables);
+    const furBody = new THREE.Mesh(furBodyGeo, bearskinMat);
+    furBody.position.y = rCrown * 0.52;
+    furBody.castShadow = true;
+    hatGroup.add(furBody);
+
+    const furDomeGeo = trackGeo(
+      new THREE.SphereGeometry(rCrown * 0.94, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      disposables,
+    );
+    const furDome = new THREE.Mesh(furDomeGeo, bearskinMat);
+    furDome.position.y = rCrown * 1.08;
+    furDome.scale.set(1, 0.52, 1);
+    hatGroup.add(furDome);
+
+    const chinGeo = trackGeo(new THREE.TorusGeometry(rCrown * 0.96, rCrown * 0.045, 8, 22, Math.PI * 0.85), disposables);
+    const chin = new THREE.Mesh(chinGeo, brassMat);
+    chin.position.set(0, rCrown * 0.05, rCrown * 0.28);
+    chin.rotation.x = Math.PI * 0.65;
+    chin.rotation.z = Math.PI * 0.075;
+    hatGroup.add(chin);
+
+    const plumeGeo = trackGeo(new THREE.CapsuleGeometry(rCrown * 0.11, rCrown * 0.54, 6, 10), disposables);
+    const plume = new THREE.Mesh(plumeGeo, scarletMat);
+    plume.position.set(-rCrown * 0.98, rCrown * 0.56, rCrown * 0.08);
+    hatGroup.add(plume);
+
+    // Scarlet ceremonial tunic collar + twin brass buttons + gold epaulettes
+    const collarGeo = trackGeo(new THREE.TorusGeometry(rCollar * 1.01, rCollar * 0.10, 10, 26), disposables);
+    collarGeo.rotateX(Math.PI * 0.5);
+    const collar = new THREE.Mesh(collarGeo, scarletMat);
+    collarGroup.add(collar);
+
+    const epGeo = trackGeo(new THREE.BoxGeometry(rCollar * 0.30, rCollar * 0.075, rCollar * 0.17), disposables);
+    for (const side of [-1, 1]) {
+      const ep = new THREE.Mesh(epGeo, brassMat);
+      ep.position.set(side * rCollar * 0.88, rCollar * 0.06, 0.02);
+      ep.rotation.z = -side * 0.22;
+      collarGroup.add(ep);
+    }
+
+    const btnGeo = trackGeo(new THREE.SphereGeometry(rCollar * 0.068, 10, 8), disposables);
+    for (const yOff of [0.02, -0.14]) {
+      const btn = new THREE.Mesh(btnGeo, brassMat);
+      btn.scale.set(1, 1, 0.5);
+      btn.position.set(0, rCollar * yOff, rCollar * 1.05);
+      collarGroup.add(btn);
+    }
   }
 
   return { hatGroup, collarGroup, crownYRatio, collarYRatio, animatedHalo };

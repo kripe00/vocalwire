@@ -380,7 +380,7 @@ describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
 
   it('resolves built-in and imported MIDI outfit themes, blob personalities, and builds clean 3D meshes', () => {
     // 100% English UI labels
-    expect(OUTFIT_THEME_OPTIONS).toHaveLength(11);
+    expect(OUTFIT_THEME_OPTIONS).toHaveLength(14);
     for (const opt of OUTFIT_THEME_OPTIONS) {
       expect(/[æøåÆØÅ]/.test(opt.label)).toBe(false);
     }
@@ -404,6 +404,9 @@ describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
     expect(resolveOutfitTheme('silent-night', 'Silent Night')).toBe('winter');
     expect(resolveOutfitTheme('o-come-all-ye-faithful', 'O Come, All Ye Faithful')).toBe('winter');
     expect(resolveOutfitTheme('deilig-er-den-himmel-bla', 'Deilig er den himmel blå')).toBe('winter');
+    expect(resolveOutfitTheme('state-anthem-ussr', 'State Anthem of the USSR')).toBe('red-army');
+    expect(resolveOutfitTheme('star-spangled-banner', 'The Star-Spangled Banner')).toBe('patriot');
+    expect(resolveOutfitTheme('god-save-the-queen', 'God Save the Queen')).toBe('royal');
 
     // Imported MIDI smart keyword detection + manual override
     expect(resolveOutfitTheme('midi-custom-1', 'John Denver - Take Me Home Country Roads')).toBe('western');
@@ -426,6 +429,9 @@ describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
       'western',
       'sacred',
       'winter',
+      'red-army',
+      'patriot',
+      'royal',
       'nordic',
       'tudor',
       'retro',

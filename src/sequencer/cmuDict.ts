@@ -10081,6 +10081,32 @@ owned:OW N D
 felled:F EH L D
 filled:F IH L D
 produced:P R AH D UW S T
+soviet:S OW V Y EH T
+motherland:M AH DH ER L AE N D
+republics:R IH P AH B L IH K S
+united:Y UW N AY T AH D
+friendship:F R EH N D SH IH P
+ages:EY JH AH Z
+spangled:S P AE NG G AH L D
+gleaming:G L IY M IH NG
+stripes:S T R AY P S
+ramparts:R AE M P AA R T S
+gallantly:G AE L AH N T L IY
+streaming:S T R IY M IH NG
+rockets:R AA K AH T S
+bursting:B ER S T IH NG
+victorious:V IH K T AO R IY AH S
+choicest:CH OY S AH S T
+gifts:G IH F T S
+pleased:P L IY Z D
+laws:L AO Z
+o'er:AO R
+hailed:HH EY L D
+watched:W AA CH T
+bombs:B AA M Z
+dawn's:D AO N Z
+twilight's:T W AY L AY T S
+rockets':R AA K AH T S
 `;
 
 let parsedMap: Map<string, PhonemeCode[]> | null = null;

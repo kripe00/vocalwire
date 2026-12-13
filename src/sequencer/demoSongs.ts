@@ -2119,6 +2119,388 @@ const HIMMEL_BLA_CHORDS = [
   ...HIMMEL_BLA_VERSE_CHORDS,
 ];
 
+/**
+ * Demo 19: "State Anthem of the USSR" (A. V. Alexandrov, 1944)
+ * 5-Voice Red Army Oktavist Choir · A Major (4/4), 1 Verse + Chorus (98 syllable events).
+ */
+const USSR_ANTHEM_LYRICS = `U-ni-ted for-e-ver in
+friend-ship and la-bor Our
+migh-ty re-pub-lics will
+e-ver en-dure The
+Great So-viet U-nion will
+live through the a-ges The
+dream of a peo-ple their
+for-tress se-cure
+Long live our So-viet Mo-ther-land
+Built by the peo-ple's migh-ty hand
+Long live our peo-ple u-ni-ted and free
+Strong in our friend-ship tried by fire
+Long may our crim-son flag in-spire
+Shi-ning in glo-ry for all men to see`;
+
+const USSR_ANTHEM_NO_LYRICS = `For-e-net for all-tid i
+venn-skap og ar-beid Vår
+mek-ti-ge ri-ke skal
+all-tid be-stå Det
+sto-re Sov-jet skal få
+le-ve i ti-den En
+drøm for et folk og en
+fest-ning så trygg
+Le-ve vårt sto-re fe-dre-land
+Bygd av vårt fol-kes ster-ke hånd
+Le-ve vårt folk som er sam-let og fri
+Ster-ke i venn-skap prøvd i ild
+Løft opp vår rø-de fa-ne høyt
+Skin-nen-de klar for all ver-den å se`;
+
+const USSR_ANTHEM_CHORDS: Array<[number, number, number, number, number, number]> = [
+  // Pickup: U- (1) — E4
+  [0.5, 40, 52, 56, 59, 64],
+  // Bar 1: ni-ted for-e-ver in (6) — A4 E4. F#4 G#4 C#4 C#4
+  [1.0, 33, 45, 52, 61, 69],
+  [0.75, 44, 56, 59, 64, 64],
+  [0.25, 44, 56, 59, 64, 66],
+  [1.0, 40, 52, 56, 61, 68],
+  [0.5, 37, 49, 52, 56, 61],
+  [0.5, 37, 49, 52, 56, 61],
+  // Bar 2: friend-ship and la-bor Our (6) — F#4 E4. D4 E4 A3 A3
+  [1.0, 38, 50, 54, 57, 66],
+  [0.75, 37, 49, 52, 57, 64],
+  [0.25, 35, 47, 54, 57, 62],
+  [1.0, 40, 52, 56, 59, 64],
+  [0.5, 33, 45, 52, 57, 57],
+  [0.5, 33, 45, 52, 57, 57],
+  // Bar 3: migh-ty re-pub-lics will (6) — B3 B3 C#4 D4 D4 E4
+  [1.0, 35, 47, 54, 57, 59],
+  [0.5, 35, 47, 54, 57, 59],
+  [0.5, 37, 49, 52, 57, 61],
+  [1.0, 38, 50, 54, 57, 62],
+  [0.5, 38, 50, 54, 57, 62],
+  [0.5, 40, 52, 56, 59, 64],
+  // Bar 4: e-ver en-dure The (5) — F#4 G#4 A4 B4. E4
+  [1.0, 42, 54, 57, 61, 66],
+  [0.5, 40, 52, 56, 64, 68],
+  [0.5, 33, 45, 52, 61, 69],
+  [1.5, 40, 52, 56, 64, 71],
+  [0.5, 40, 52, 56, 59, 64],
+  // Bar 5: Great So-viet U-nion will (6) — C#5 B4. A4 B4 G#4 E4
+  [1.0, 33, 45, 57, 64, 73],
+  [0.75, 40, 52, 59, 64, 71],
+  [0.25, 33, 45, 57, 64, 69],
+  [1.0, 40, 52, 56, 64, 71],
+  [0.5, 44, 56, 59, 64, 68],
+  [0.5, 40, 52, 56, 59, 64],
+  // Bar 6: live through the a-ges The (6) — A4 G#4. F#4 G#4 C#4 C#4
+  [1.0, 42, 54, 57, 61, 69],
+  [0.75, 40, 52, 56, 64, 68],
+  [0.25, 42, 54, 57, 61, 66],
+  [1.0, 37, 49, 56, 61, 68],
+  [0.5, 37, 49, 56, 59, 61],
+  [0.5, 37, 49, 56, 59, 61],
+  // Bar 7: dream of a peo-ple their (6) — F#4 E4. D4 E4 A3 A3
+  [1.0, 38, 50, 54, 57, 66],
+  [0.75, 37, 49, 52, 57, 64],
+  [0.25, 35, 47, 54, 57, 62],
+  [1.0, 40, 52, 56, 59, 64],
+  [0.5, 33, 45, 52, 57, 57],
+  [0.5, 33, 45, 52, 57, 57],
+  // Bar 8: for-tress se-cure (4) — A4 G#4. F#4 E4
+  [1.0, 33, 45, 57, 61, 69],
+  [0.75, 35, 47, 56, 62, 68],
+  [0.25, 38, 50, 54, 62, 66],
+  [2.0, 40, 52, 56, 59, 64],
+  // Bar 9–10: Long live our So-viet Mo-ther-land (8) — C#5 B4 A4 G#4 A4 | B4. E4 E4
+  [2.0, 33, 45, 57, 64, 73],
+  [0.5, 40, 52, 59, 64, 71],
+  [0.5, 33, 45, 57, 64, 69],
+  [0.5, 40, 52, 56, 64, 68],
+  [0.5, 33, 45, 57, 64, 69],
+  [1.5, 40, 52, 56, 64, 71],
+  [0.5, 40, 52, 56, 59, 64],
+  [2.0, 40, 52, 56, 59, 64],
+  // Bar 11–12: Built by the peo-ple's migh-ty hand (8) — A4 G#4 F#4 E4 F#4 | G#4. C#4 C#4
+  [2.0, 42, 54, 57, 61, 69],
+  [0.5, 40, 52, 56, 64, 68],
+  [0.5, 42, 54, 57, 61, 66],
+  [0.5, 40, 52, 56, 59, 64],
+  [0.5, 42, 54, 57, 61, 66],
+  [1.5, 37, 49, 56, 61, 68],
+  [0.5, 37, 49, 52, 56, 61],
+  [2.0, 37, 49, 52, 56, 61],
+  // Bar 13–14: Long live our peo-ple u-ni-ted and free (10) — A4 F#4. G#4 A4 F#4. G#4 | A4 F#4. A4 B4
+  [1.0, 33, 45, 57, 61, 69],
+  [0.75, 38, 50, 57, 62, 66],
+  [0.25, 40, 52, 56, 62, 68],
+  [1.0, 33, 45, 57, 61, 69],
+  [0.75, 38, 50, 57, 62, 66],
+  [0.25, 40, 52, 56, 62, 68],
+  [1.0, 33, 45, 57, 61, 69],
+  [0.75, 38, 50, 57, 62, 66],
+  [0.25, 33, 45, 57, 61, 69],
+  [2.0, 40, 52, 56, 64, 71],
+  // Bar 15–16: Strong in our friend-ship tried by fire (8) — D5 C#5 B4 A4 B4 | C#5. A4 A4
+  [2.0, 38, 50, 57, 66, 74],
+  [0.5, 37, 49, 57, 64, 73],
+  [0.5, 35, 47, 57, 62, 71],
+  [0.5, 33, 45, 57, 64, 69],
+  [0.5, 35, 47, 57, 62, 71],
+  [1.5, 33, 45, 57, 64, 73],
+  [0.5, 33, 45, 57, 61, 69],
+  [2.0, 33, 45, 57, 61, 69],
+  // Bar 17–18: Long may our crim-son flag in-spire (8) — B4 A4 G#4 F#4 G#4 | A4. F#4 F#4
+  [2.0, 35, 47, 54, 62, 71],
+  [0.5, 33, 45, 57, 61, 69],
+  [0.5, 44, 56, 59, 64, 68],
+  [0.5, 42, 54, 57, 61, 66],
+  [0.5, 44, 56, 59, 64, 68],
+  [1.5, 33, 45, 57, 61, 69],
+  [0.5, 42, 54, 57, 61, 66],
+  [2.0, 42, 54, 57, 61, 66],
+  // Bar 19–21: Shi-ning in glo-ry for all men to see (10) — A4 G#4. F#4 E4 A3 | F#4 G#4 A4 B4 | A4
+  [1.0, 40, 52, 57, 61, 69],
+  [0.75, 40, 52, 56, 62, 68],
+  [0.25, 42, 54, 57, 61, 66],
+  [1.0, 40, 52, 56, 59, 64],
+  [1.0, 33, 45, 52, 57, 57],
+  [1.0, 38, 50, 54, 62, 66],
+  [1.0, 40, 52, 56, 62, 68],
+  [1.0, 33, 45, 57, 61, 69],
+  [1.0, 40, 52, 59, 64, 71],
+  [4.0, 33, 45, 52, 61, 69],
+];
+
+/**
+ * Demo 20: "The Star-Spangled Banner" (John Stafford Smith / Francis Scott Key, 1814)
+ * 5-Voice Ceremonial Brass-Choir · G Major (3/4), 95 syllables + 6 melismas (101 notes).
+ */
+const STAR_SPANGLED_LYRICS = `Oh say can you see by the dawn's ear-ly light
+What so proud-ly we hailed at the twi-light's last gleam-ing
+Whose broad stripes and bright stars through the per-il-ous fight
+O'er the ram-parts we watched were so gal-lant-ly stream-ing
+And the rock-ets' red glare the bombs burst-ing in air
+Gave proof through the night that our flag was still there
+Oh say does that star span-gled ban-ner yet wave
+O'er the land of the free and the home of the brave`;
+
+const STAR_SPANGLED_NO_LYRICS = `Å si kan du se i det gry-en-de lys
+Hva vi stolt hyl-let frem i den sis-te skum-rings-glød
+Bre-de stri-per stjer-ner gjen-nom fa-re-nes strid
+O-ver vol-le-ne vi så vår fa-ne vai-e frem
+Og ra-ket-te-nes glød og de bom-ber som brast
+Ga be-vis gjen-nom natt at vårt flagg sto fast
+Å si vai-er enn stjer-ne-ban-ne-ret fritt
+O-ver fri-he-tens land og de tap-re sitt hjem`;
+
+const STAR_SPANGLED_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Pickup: Oh (_) (1 + 1 mel) — D4. B3
+  [0.75, 43, 55, 59, 62, 62],
+  [0.25, 43, 55, 59, 62, 59, true],
+  // Bar 1–2: say can you see by the (6) — G3 B3 D4 | G4 B4. A4
+  [1.0, 43, 55, 59, 62, 55],
+  [1.0, 43, 55, 59, 62, 59],
+  [1.0, 43, 55, 59, 62, 62],
+  [2.0, 43, 55, 59, 62, 67],
+  [0.75, 40, 52, 59, 67, 71],
+  [0.25, 38, 50, 57, 66, 69],
+  // Bar 3–4: dawn's ear-ly light What so (6) — G4 B3 C#4 | D4 D4 D4
+  [1.0, 40, 52, 59, 64, 67],
+  [1.0, 33, 45, 55, 61, 59],
+  [1.0, 33, 45, 55, 64, 61],
+  [2.0, 38, 50, 57, 66, 62],
+  [0.5, 38, 50, 57, 66, 62],
+  [0.5, 38, 50, 57, 66, 62],
+  // Bar 5–6: proud-ly we hailed at the (6) — B4. A4 G4 | F#4 E4 F#4
+  [1.5, 43, 55, 59, 67, 71],
+  [0.5, 42, 54, 57, 66, 69],
+  [1.0, 40, 52, 59, 64, 67],
+  [2.0, 38, 50, 57, 62, 66],
+  [0.5, 38, 50, 57, 61, 64],
+  [0.5, 38, 50, 57, 62, 66],
+  // Bar 7–8: twi-light's last gleam-ing Whose broad (7) — G4 G4 D4 | B3 G3 D4. B3
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 40, 52, 59, 64, 67],
+  [1.0, 38, 50, 57, 66, 62],
+  [1.0, 43, 55, 59, 62, 59],
+  [1.0, 43, 55, 59, 62, 55],
+  [0.75, 43, 55, 59, 62, 62],
+  [0.25, 43, 55, 59, 62, 59],
+  // Bar 9–10: stripes and bright stars through the (6) — G3 B3 D4 | G4 B4. A4
+  [1.0, 43, 55, 59, 62, 55],
+  [1.0, 43, 55, 59, 62, 59],
+  [1.0, 43, 55, 59, 62, 62],
+  [2.0, 43, 55, 59, 62, 67],
+  [0.75, 40, 52, 59, 67, 71],
+  [0.25, 38, 50, 57, 66, 69],
+  // Bar 11–12: per-il-ous fight O'er the (6) — G4 B3 C#4 | D4 D4 D4
+  [1.0, 40, 52, 59, 64, 67],
+  [1.0, 33, 45, 55, 61, 59],
+  [1.0, 33, 45, 55, 64, 61],
+  [2.0, 38, 50, 57, 66, 62],
+  [0.5, 38, 50, 57, 66, 62],
+  [0.5, 38, 50, 57, 66, 62],
+  // Bar 13–14: ram-parts we watched were so (6) — B4. A4 G4 | F#4 E4 F#4
+  [1.5, 43, 55, 59, 67, 71],
+  [0.5, 42, 54, 57, 66, 69],
+  [1.0, 40, 52, 59, 64, 67],
+  [2.0, 38, 50, 57, 62, 66],
+  [0.5, 38, 50, 57, 61, 64],
+  [0.5, 38, 50, 57, 62, 66],
+  // Bar 15–16: gal-lant-ly stream-ing And the (7) — G4 G4 D4 | B3 G3 B4 B4
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 40, 52, 59, 64, 67],
+  [1.0, 38, 50, 57, 66, 62],
+  [1.0, 43, 55, 59, 62, 59],
+  [1.0, 43, 55, 59, 62, 55],
+  [0.5, 43, 55, 62, 67, 71],
+  [0.5, 43, 55, 62, 67, 71],
+  // Bar 17–18: rock-ets' red glare the bombs (6) — B4 C5 D5 | D5 C5 B4
+  [1.0, 43, 55, 62, 67, 71],
+  [1.0, 36, 48, 60, 67, 72],
+  [1.0, 38, 50, 62, 66, 74],
+  [2.0, 43, 55, 62, 67, 74],
+  [0.5, 36, 48, 60, 67, 72],
+  [0.5, 43, 55, 62, 67, 71],
+  // Bar 19–20: burst-ing in air Gave (5) — A4 B4 C5 | C5 C5
+  [1.0, 38, 50, 60, 66, 69],
+  [1.0, 43, 55, 62, 67, 71],
+  [1.0, 38, 50, 60, 66, 72],
+  [2.0, 38, 50, 60, 66, 72],
+  [1.0, 38, 50, 60, 66, 72],
+  // Bar 21–22: proof through the night that our (6) — B4. A4 G4 | F#4 E4 F#4
+  [1.5, 43, 55, 59, 67, 71],
+  [0.5, 42, 54, 57, 66, 69],
+  [1.0, 40, 52, 59, 64, 67],
+  [2.0, 38, 50, 57, 62, 66],
+  [0.5, 38, 50, 57, 61, 64],
+  [0.5, 38, 50, 57, 62, 66],
+  // Bar 23–24: flag was still there Oh (5) — G4 B3 C#4 | D4 D4
+  [1.0, 40, 52, 59, 64, 67],
+  [1.0, 33, 45, 55, 61, 59],
+  [1.0, 33, 45, 55, 64, 61],
+  [2.0, 38, 50, 57, 66, 62],
+  [1.0, 38, 50, 57, 66, 62],
+  // Bar 25–26: say does that (_) star span-gled (6 + 1 mel) — G4 G4 G4 F#4 | E4 E4 E4
+  [1.0, 43, 55, 59, 62, 67],
+  [1.0, 43, 55, 59, 62, 67],
+  [0.5, 43, 55, 59, 62, 67],
+  [0.5, 42, 54, 57, 62, 66, true],
+  [1.0, 40, 52, 55, 59, 64],
+  [1.0, 36, 48, 55, 60, 64],
+  [1.0, 33, 45, 55, 60, 64],
+  // Bar 27–28: ban-ner (_) yet (_) wave (_) O'er the (6 + 3 mel) — A4 C5 B4 A4 G4 | G4 F#4 D4 D4
+  [1.0, 33, 45, 57, 64, 69],
+  [0.5, 36, 48, 60, 64, 72],
+  [0.5, 43, 55, 62, 67, 71, true],
+  [0.5, 38, 50, 60, 66, 69],
+  [0.5, 43, 55, 59, 62, 67, true],
+  [1.0, 38, 50, 59, 62, 67],
+  [1.0, 38, 50, 57, 62, 66, true],
+  [0.5, 38, 50, 57, 62, 62],
+  [0.5, 38, 50, 57, 62, 62],
+  // Bar 29–30: land (_) of the free and the (6 + 1 mel) — G4. A4 B4 C5 | D5 G4 A4
+  [1.5, 43, 55, 59, 62, 67],
+  [0.5, 38, 50, 57, 62, 69, true],
+  [0.5, 43, 55, 59, 62, 71],
+  [0.5, 36, 48, 60, 67, 72],
+  [2.0, 38, 50, 62, 66, 74],
+  [0.5, 43, 55, 59, 62, 67],
+  [0.5, 38, 50, 60, 66, 69],
+  // Bar 31–32: home of the brave (4) — B4. C5 A4 | G4
+  [1.5, 38, 50, 59, 67, 71],
+  [0.5, 36, 48, 60, 67, 72],
+  [1.0, 38, 50, 60, 66, 69],
+  [3.0, 43, 55, 59, 62, 67],
+];
+
+/**
+ * Demo 21: "God Save the Queen" (Traditional British Royal Anthem, 1745)
+ * 5-Voice Royal Choir · F Major (3/4), 2 verses (76 syllables + 4 melismas = 80 notes).
+ */
+const GOD_SAVE_QUEEN_LYRICS = `God save our gra-cious Queen
+Long live our no-ble Queen
+God save the Queen
+Send her vic-to-ri-ous
+Hap-py and glo-ri-ous
+Long to reign o-ver us
+God save the Queen
+Thy choi-cest gifts in store
+On her be pleased to pour
+Long may she reign
+May she de-fend our laws
+And e-ver give us cause
+To sing with heart and voice
+God save the Queen`;
+
+const GOD_SAVE_QUEEN_NO_LYRICS = `Gud sign vår nå-di-ge
+Dron-ning så e-del nå
+Gud sign vår mor
+Gi hen-ne sei-ers-glans
+Lyk-ke og æ-res-krans
+Len-ge hun sty-re må
+Gud sign vår mor
+Ga-ver i o-ver-flod
+Skjenk hen-ne mild og god
+Len-ge hun rå
+Må hun vår lov be-stå
+Og gi oss grunn til sang
+Med hjer-te og med røst
+Gud sign vår mor`;
+
+const GOD_SAVE_QUEEN_VERSE_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Bar 1–2: God save our gra-cious Queen (6) — F4 F4 G4 | E4. F4 G4
+  [1.0, 41, 53, 57, 60, 65],
+  [1.0, 41, 53, 57, 60, 65],
+  [1.0, 38, 50, 57, 62, 67],
+  [1.5, 36, 48, 55, 60, 64],
+  [0.5, 36, 48, 55, 60, 65],
+  [1.0, 36, 48, 55, 64, 67],
+  // Bar 3–4: Long live our no-ble Queen (6) — A4 A4 Bb4 | A4. G4 F4
+  [1.0, 41, 53, 60, 65, 69],
+  [1.0, 38, 50, 60, 65, 69],
+  [1.0, 34, 46, 58, 65, 70],
+  [1.5, 36, 48, 60, 65, 69],
+  [0.5, 36, 48, 58, 64, 67],
+  [1.0, 41, 53, 57, 60, 65],
+  // Bar 5–6: God save the Queen (4) — G4 F4 E4 | F4
+  [1.0, 34, 46, 58, 62, 67],
+  [1.0, 36, 48, 57, 60, 65],
+  [1.0, 36, 48, 55, 60, 64],
+  [3.0, 41, 53, 57, 60, 65],
+  // Bar 7–8: Send her vic-to-ri-ous (6) — C5 C5 C5 | C5. Bb4 A4
+  [1.0, 41, 53, 60, 65, 72],
+  [1.0, 41, 53, 60, 65, 72],
+  [1.0, 41, 53, 60, 65, 72],
+  [1.5, 41, 53, 60, 65, 72],
+  [0.5, 34, 46, 58, 65, 70],
+  [1.0, 41, 53, 60, 65, 69],
+  // Bar 9–10: Hap-py and glo-ri-ous (6) — Bb4 Bb4 Bb4 | Bb4. A4 G4
+  [1.0, 34, 46, 58, 65, 70],
+  [1.0, 36, 48, 58, 64, 70],
+  [1.0, 36, 48, 58, 64, 70],
+  [1.5, 36, 48, 58, 64, 70],
+  [0.5, 41, 53, 60, 65, 69],
+  [1.0, 36, 48, 55, 64, 67],
+  // Bar 11–12: Long to (_) reign (_) o-ver us (6 + 2 mel) — A4 Bb4 A4 G4 F4 | A4. Bb4 C5
+  [1.0, 41, 53, 60, 65, 69],
+  [0.5, 34, 46, 58, 65, 70],
+  [0.5, 41, 53, 60, 65, 69, true],
+  [0.5, 36, 48, 58, 64, 67],
+  [0.5, 41, 53, 57, 60, 65, true],
+  [1.5, 41, 53, 60, 65, 69],
+  [0.5, 34, 46, 58, 65, 70],
+  [1.0, 41, 53, 60, 65, 72],
+  // Bar 13–14: God save the Queen (4) — Bb4 A4. G4 | F4
+  [1.0, 34, 46, 58, 62, 70],
+  [1.5, 36, 48, 60, 65, 69],
+  [0.5, 36, 48, 58, 64, 67],
+  [3.0, 41, 53, 57, 60, 65],
+];
+
+const GOD_SAVE_QUEEN_CHORDS = [
+  ...GOD_SAVE_QUEEN_VERSE_CHORDS,
+  ...GOD_SAVE_QUEEN_VERSE_CHORDS,
+];
+
 export const DEMO_SONGS: ChoirSong[] = [
   {
     id: 'auld-lang-syne',
@@ -3523,6 +3905,267 @@ export const DEMO_SONGS: ChoirSong[] = [
           solo: false,
         },
         notes: makeTrackNotes(HIMMEL_BLA_CHORDS.map(([d, , , , , l]) => [d, l])),
+      },
+    ],
+  },
+  {
+    id: 'state-anthem-ussr',
+    title: 'State Anthem of the USSR',
+    subtitle: '5-Voice Red Army Oktavist Choir · A Major (4/4)',
+    bpm: 78,
+    reverbMix: 0.52,
+    defaultLanguage: 'en',
+    lyrics: USSR_ANTHEM_LYRICS,
+    norwegianLyrics: USSR_ANTHEM_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.98,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(USSR_ANTHEM_CHORDS.map(([d, sb]) => [d, sb])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.95,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(USSR_ANTHEM_CHORDS.map(([d, , b]) => [d, b])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(USSR_ANTHEM_CHORDS.map(([d, , , r]) => [d, r])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(USSR_ANTHEM_CHORDS.map(([d, , , , t]) => [d, t])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.00,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(USSR_ANTHEM_CHORDS.map(([d, , , , , l]) => [d, l])),
+      },
+    ],
+  },
+  {
+    id: 'star-spangled-banner',
+    title: 'The Star-Spangled Banner',
+    subtitle: '5-Voice Ceremonial Choir · G Major (3/4)',
+    bpm: 84,
+    reverbMix: 0.48,
+    defaultLanguage: 'en',
+    lyrics: STAR_SPANGLED_LYRICS,
+    norwegianLyrics: STAR_SPANGLED_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(STAR_SPANGLED_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.95,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(STAR_SPANGLED_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(STAR_SPANGLED_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(STAR_SPANGLED_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.00,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(STAR_SPANGLED_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'god-save-the-queen',
+    title: 'God Save the Queen',
+    subtitle: '5-Voice Royal Ceremonial Choir · F Major (3/4)',
+    bpm: 82,
+    reverbMix: 0.50,
+    defaultLanguage: 'en',
+    lyrics: GOD_SAVE_QUEEN_LYRICS,
+    norwegianLyrics: GOD_SAVE_QUEEN_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(GOD_SAVE_QUEEN_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.95,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(GOD_SAVE_QUEEN_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(GOD_SAVE_QUEEN_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(GOD_SAVE_QUEEN_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.00,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(GOD_SAVE_QUEEN_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
       },
     ],
   },
