@@ -1860,21 +1860,21 @@ Christ the Sa-vior is born
 Christ the Sa-vior is born`;
 
 const SILENT_NIGHT_NO_LYRICS = `Gla-de jul
-hel-lig jul
-Eng-ler kom
+hel-li-ge jul
+Eng-ler da-ler
 ned i skjul
-Hit de fly-ver i stil-le natt
-Syng for bar-net så blidt og glatt
-Sov i him-mel-ske fred
-Sov i him-mel-ske fred
-Gla-de jul
-hel-lig jul
-Hyr-der så
-skyn-net seg
-Him-lens eng-ler i stil-le kor
-Syng-er høyt om vår frel-ser stor
-Fred på jor-den i kveld
-Fred på jor-den i kveld`;
+Hit de fly-ver med pa-ra-dis-grønt
+hvor de ser hva for Gud er skjønt
+lønn-lig i-blant oss de går
+lønn-lig i-blant oss de går
+Ju-le-fryd
+e-vi-ge fryd
+hel-lig sang med
+him-melsk lyd
+Det er eng-ler som hyr-de-ne så
+den-gang Her-ren i kryb-ben lå
+e-vig er eng-le-nes sang
+e-vig er eng-le-nes sang`;
 
 // [durationBeats, sub, bass, baritone, tenor, lead, melisma?]
 // Authentic Gruber/Mandyczewski score in Bb Major (6/8, 3 beats per bar, 40 syl + 6 melismas per verse)
@@ -1940,6 +1940,71 @@ const SILENT_NIGHT_CHORDS = [
   ...SILENT_NIGHT_VERSE_CHORDS,
 ];
 
+// Authentic B.S. Ingemann "Glade jul" (45 syllables + 3 melismas per verse = 90 syllables + 6 melismas total)
+const SILENT_NIGHT_NO_VERSE_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Bar 1: Gla- (_) de jul (3 + 1 mel)
+  [0.75, 34, 46, 53, 58, 65],
+  [0.25, 34, 46, 53, 58, 67, true],
+  [0.5, 34, 46, 53, 58, 65],
+  [1.5, 34, 46, 53, 58, 62],
+  // Bar 2: hel-li-ge jul (4)
+  [0.75, 34, 46, 53, 58, 65],
+  [0.25, 34, 46, 53, 58, 67],
+  [0.5, 34, 46, 53, 58, 65],
+  [1.5, 34, 46, 53, 58, 62],
+  // Bar 3: Eng-ler da-ler (4)
+  [0.5, 41, 53, 57, 63, 72],
+  [0.5, 41, 53, 57, 63, 72],
+  [0.5, 41, 53, 57, 63, 72],
+  [1.5, 41, 53, 57, 63, 69],
+  // Bar 4: ned i skjul (3)
+  [1.0, 34, 46, 53, 62, 70],
+  [0.5, 34, 46, 53, 62, 70],
+  [1.5, 34, 46, 53, 58, 65],
+  // Bar 5–6: Hit de fly-ver med pa-ra-dis-grønt (9)
+  [1.0, 39, 51, 55, 63, 67],
+  [0.5, 39, 51, 55, 63, 67],
+  [0.75, 39, 51, 55, 63, 70],
+  [0.25, 39, 51, 55, 63, 69],
+  [0.5, 39, 51, 55, 63, 67],
+  [0.75, 34, 46, 53, 58, 65],
+  [0.25, 34, 46, 53, 58, 67],
+  [0.5, 34, 46, 53, 58, 65],
+  [1.5, 34, 46, 53, 58, 62],
+  // Bar 7–8: hvor de ser hva for Gud (_) er skjønt (8 + 1 mel)
+  [1.0, 39, 51, 55, 63, 67],
+  [0.5, 39, 51, 55, 63, 67],
+  [0.75, 39, 51, 55, 63, 70],
+  [0.25, 39, 51, 55, 63, 69],
+  [0.5, 39, 51, 55, 63, 67],
+  [0.75, 34, 46, 53, 58, 65],
+  [0.25, 34, 46, 53, 58, 67, true],
+  [0.5, 34, 46, 53, 58, 65],
+  [1.5, 34, 46, 53, 58, 62],
+  // Bar 9–10: lønn-lig i-blant oss de går (_) (7 + 1 mel)
+  [0.5, 41, 53, 57, 63, 72],
+  [0.5, 41, 53, 57, 63, 72],
+  [0.5, 41, 53, 57, 63, 72],
+  [0.75, 41, 53, 57, 63, 75],
+  [0.25, 41, 53, 57, 63, 72],
+  [0.5, 41, 53, 57, 63, 69],
+  [1.5, 34, 46, 53, 62, 70],
+  [1.5, 34, 46, 53, 62, 74, true],
+  // Bar 11–12: lønn-lig i-blant oss de går (7)
+  [0.5, 34, 46, 53, 62, 70],
+  [0.5, 34, 46, 53, 58, 65],
+  [0.5, 34, 46, 53, 58, 62],
+  [0.75, 41, 53, 57, 60, 65],
+  [0.25, 41, 53, 57, 60, 63],
+  [0.5, 41, 53, 57, 60, 60],
+  [3.0, 34, 46, 50, 53, 58],
+];
+
+const SILENT_NIGHT_NO_CHORDS = [
+  ...SILENT_NIGHT_NO_VERSE_CHORDS,
+  ...SILENT_NIGHT_NO_VERSE_CHORDS,
+];
+
 /**
  * Demo 17: "O Come, All Ye Faithful" ("Adeste Fideles")
  * 5-Voice Festive Cathedral Choir · G Major (4/4), 57 syllable events + melismas.
@@ -1954,13 +2019,13 @@ O come let us a-dore him
 O come let us a-dore him Christ the Lord`;
 
 const O_COME_FAITHFUL_NO_LYRICS = `Å kom nå med lov-sang
-jub-len-de og gla-de
-Å kom la oss van-dre til Bet-le-hem
-Se ham som fø-des
-kon-ge o-ver eng-ler
-Å kom la oss til-be ham
-Å kom la oss til-be ham
-Å kom la oss til-be ham Her-ren Krist`;
+jor-dens kris-ten-ska-re
+Å kom nå med lov-sang til Bet-le-hem
+Kom for å se ham
+kon-gen i en kryb-be
+Kom til-be ham Guds un-der
+Kom til-be ham Guds un-der
+Kom til-be ham Guds un-der Her-re Krist`;
 
 const O_COME_FAITHFUL_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
   // O come all ye faith-ful (6)
@@ -2041,12 +2106,12 @@ hvor de gyl-ne stjer-ner blin-ker
 hvor de smi-ler hvor de vin-ker
 oss fra jor-den opp til seg
 oss fra jor-den opp til seg
-Stjer-nen led-et vi-se menn
-til det lil-le bar-net hen
-Gyl-ne ga-ver frem de ba-rer
-og i kor de eng-ler sva-rer
-Æ-re væ-re Gud i fred
-Æ-re væ-re Gud i fred`;
+Det var midt i ju-le-natt
+hver en stjer-ne glim-tet matt
+da med ett der ble å sku-e
+en så klar på him-lens bu-e
+som en li-ten stjer-ne-sol
+som en li-ten stjer-ne-sol`;
 
 const HIMMEL_BLA_LYRICS = `Fair and love-ly is the sky
 bright and clear up-on on high
@@ -3732,6 +3797,83 @@ export const DEMO_SONGS: ChoirSong[] = [
           solo: false,
         },
         notes: makeTrackNotes(SILENT_NIGHT_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+    norwegianTracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.70,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SILENT_NIGHT_NO_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.46,
+          color: '#00f0ff',
+          baseTenseness: 0.68,
+          gain: 0.95,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SILENT_NIGHT_NO_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.64,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SILENT_NIGHT_NO_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.04,
+          pan: 0.44,
+          color: '#ffb020',
+          baseTenseness: 0.62,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SILENT_NIGHT_NO_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 0.98,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.66,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(SILENT_NIGHT_NO_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
       },
     ],
   },

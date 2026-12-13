@@ -109,6 +109,7 @@ export interface ChoirSong {
   defaultLanguage?: LanguageCode;
   lyrics: string;
   norwegianLyrics?: string;
+  norwegianTracks?: VoiceTrackDefinition[];
   tracks: VoiceTrackDefinition[];
 }
 
@@ -427,16 +428,17 @@ export function compileChoirScore(
 
   let maxEndSample = 0;
   const compiledTracks: CompiledVoiceTrack[] = [];
-  const leadTrackIndex = Math.max(0, song.tracks.length - 1);
+  const sourceTracks = language === 'no' && song.norwegianTracks ? song.norwegianTracks : song.tracks;
+  const leadTrackIndex = Math.max(0, sourceTracks.length - 1);
   const lyricEvents: LyricWordEvent[] = [];
 
   // Linearly align timed LRC timestamps to the Lead track span to absorb intro trims and BPM drift
   const effectiveLrcLines = timedLrc
-    ? alignLrcLinesToLeadNotes(timedLrc.lines, song.tracks[leadTrackIndex]?.notes ?? [], bpm)
+    ? alignLrcLinesToLeadNotes(timedLrc.lines, sourceTracks[leadTrackIndex]?.notes ?? [], bpm)
     : [];
 
-  for (let tIdx = 0; tIdx < song.tracks.length; tIdx++) {
-    const track = song.tracks[tIdx];
+  for (let tIdx = 0; tIdx < sourceTracks.length; tIdx++) {
+    const track = sourceTracks[tIdx];
     const rand = deterministicRand(9001 + tIdx * 3571);
     const notes = [...track.notes].sort((a, b) => a.startBeat - b.startBeat);
     const spans: PhonemeSpan[] = [];

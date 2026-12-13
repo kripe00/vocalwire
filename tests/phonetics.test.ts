@@ -263,13 +263,14 @@ describe('ChoirScheduler & Demo Songs', () => {
       }
 
       expect(song.norwegianLyrics).toBeTruthy();
+      const expectedNoCount = (song.norwegianTracks ?? song.tracks)[0].notes.filter((n) => !n.melisma).length;
       const parsedNo = parseLyricsToSyllables(song.norwegianLyrics!, 'no');
-      expect(parsedNo.syllables.length).toBe(expectedCount);
+      expect(parsedNo.syllables.length).toBe(expectedNoCount);
 
       const scoreNo = compileChoirScore(song, undefined, song.norwegianLyrics, undefined, 'no');
-      expect(scoreNo.tracks.length).toBe(song.tracks.length);
+      expect(scoreNo.tracks.length).toBe((song.norwegianTracks ?? song.tracks).length);
       for (const track of scoreNo.tracks) {
-        expect(track.spans.length).toBeGreaterThanOrEqual(expectedCount);
+        expect(track.spans.length).toBeGreaterThanOrEqual(expectedNoCount);
         for (let i = 1; i < track.spans.length; i++) {
           expect(track.spans[i].startSample).toBeGreaterThanOrEqual(track.spans[i - 1].endSample);
           expect(track.spans[i].endSample).toBeGreaterThan(track.spans[i].startSample);
@@ -431,6 +432,12 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(snLead[snLead.length - 1].midiNote).toBe(58);
     expect(snLead[snLead.length - 1].durationBeats).toBe(3);
     expect(snLead[snLead.length - 1].melisma).toBeUndefined();
+    // Norwegian "Glade jul" uses dedicated 90-syllable salmebok track alignment
+    expect(silentNight.norwegianTracks).toHaveLength(5);
+    const snNoLead = silentNight.norwegianTracks![4].notes;
+    expect(snNoLead).toHaveLength(96);
+    expect(snNoLead.filter((n) => !n.melisma)).toHaveLength(90);
+    expect(snNoLead.reduce((sum, n) => sum + n.durationBeats, 0)).toBe(72);
   });
 
   it('preserves authentic G Major Lead melody & melisma alignment for The Wild Rover', () => {
