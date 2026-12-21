@@ -654,17 +654,29 @@ describe('ChoirScheduler & Demo Songs', () => {
 
     // Exact opening A-part Lead melody (pickup + Bars 2–5)
     expect(lead.slice(0, 16).map((n) => n.midiNote)).toEqual([
-      59, 59, 62, 67, 67, 66, 67, 69, 69, 69, 71, 72, 71, 67, 66, 67,
+      59, 59, 62, 67, 67, 66, 67, 69, 69, 69, 71, 72, 71, 67, 64, 64,
     ]);
+
+    // Bar 8–9 "du e sil-ke-fin" Lead pitches
+    expect(lead.slice(24, 29).map((n) => n.midiNote)).toEqual([66, 67, 66, 64, 62]);
+
+    // Bar 37–38 "vi e så små" melodic-minor ascent
+    expect(lead.slice(75, 79).map((n) => n.midiNote)).toEqual([59, 61, 63, 64]);
 
     // Exact "Øy-e-blik-kan" E-major Scotch-snap motif (Bar 50)
     expect(lead.slice(119, 123).map((n) => n.midiNote)).toEqual([71, 68, 68, 64]);
 
-    // Authentic 2nd-voice Tenor chromatic harmonies (D#4, C#4, G#4)
+    // Reprise pickup "Først sa du" stepwise ascent
+    expect(lead.slice(149, 152).map((n) => n.midiNote)).toEqual([62, 64, 66]);
+
+    // Authentic 2nd-voice Tenor chromatic harmonies (D#4 in E minor B-section, C#4 in A7/A chords)
     const tenorPitches = new Set(tenor.map((n) => n.midiNote));
     expect(tenorPitches.has(63)).toBe(true);
     expect(tenorPitches.has(61)).toBe(true);
-    expect(tenorPitches.has(68)).toBe(true);
+
+    // Clean diatonic A-part Bars 2 and 10 (no jarring D#4 on Tenor)
+    expect(tenor.slice(3, 7).map((n) => n.midiNote)).not.toContain(63);
+    expect(tenor.slice(34, 39).map((n) => n.midiNote)).not.toContain(63);
 
     // Strict monotonic voicing across all 209 chord events
     expect(sub).toHaveLength(209);

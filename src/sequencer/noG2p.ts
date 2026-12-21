@@ -793,7 +793,7 @@ vårres:V OA RR SCH S
 staskar:S T AA S K AA RR
 silkefin:S IH LL K SCH F IY N
 bruremarsjen:B RR UU RR SCH M AA SH SCH N
-kjæresten:KJ AE RR SCH S T SCH N
+kjæresten:KJ AE RR EH S T SCH N
 først:F OE SH T
 lov:LL OA V
 lett:LL EH T
