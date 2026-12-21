@@ -338,12 +338,153 @@ export function ruleBasedG2P(rawWord: string): PhonemeCode[] {
   return out;
 }
 
+function applyIrishAccent(phonemes: PhonemeCode[]): PhonemeCode[] {
+  let vowelCount = 0;
+  for (let i = 0; i < phonemes.length; i++) {
+    if (isVowelPhoneme(phonemes[i])) vowelCount++;
+  }
+  const out: PhonemeCode[] = [];
+  for (let i = 0; i < phonemes.length; i++) {
+    const ph = phonemes[i];
+    const next = i + 1 < phonemes.length ? phonemes[i + 1] : undefined;
+    if (ph === 'L') {
+      out.push('LL');
+    } else if (ph === 'R') {
+      out.push('RR');
+    } else if (ph === 'ER') {
+      out.push('AH', 'RR');
+    } else if (ph === 'TH') {
+      out.push('T');
+    } else if (ph === 'DH') {
+      out.push('D');
+    } else if (ph === 'AY') {
+      out.push('OY');
+    } else if (ph === 'EY') {
+      out.push('EE');
+    } else if (ph === 'OW') {
+      out.push('OO');
+    } else if (ph === 'AO') {
+      out.push('OA');
+    } else if (ph === 'AH' && vowelCount <= 2 && next !== 'R') {
+      out.push('UH');
+    } else {
+      out.push(ph);
+    }
+  }
+  return out;
+}
+
+function applyScottishAccent(phonemes: PhonemeCode[]): PhonemeCode[] {
+  let vowelCount = 0;
+  for (let i = 0; i < phonemes.length; i++) {
+    if (isVowelPhoneme(phonemes[i])) vowelCount++;
+  }
+  const out: PhonemeCode[] = [];
+  for (let i = 0; i < phonemes.length; i++) {
+    const ph = phonemes[i];
+    const next = i + 1 < phonemes.length ? phonemes[i + 1] : undefined;
+    if (ph === 'R') {
+      out.push('RR');
+    } else if (ph === 'ER') {
+      out.push('EH', 'RR');
+    } else if (ph === 'EY') {
+      out.push('EE');
+    } else if (ph === 'OW') {
+      out.push('OO');
+    } else if (ph === 'UW' || ph === 'UH' || ph === 'AW') {
+      out.push('UU');
+    } else if (ph === 'AO') {
+      out.push('OA');
+    } else if (ph === 'AE') {
+      out.push('AA');
+    } else if (ph === 'IH' && vowelCount <= 2 && next !== 'NG') {
+      out.push('EH');
+    } else if (ph === 'L' && next !== undefined && isVowelPhoneme(next)) {
+      out.push('LL');
+    } else {
+      out.push(ph);
+    }
+  }
+  return out;
+}
+
+function applyRussianAccent(phonemes: PhonemeCode[]): PhonemeCode[] {
+  let vowelCount = 0;
+  for (let i = 0; i < phonemes.length; i++) {
+    if (isVowelPhoneme(phonemes[i])) vowelCount++;
+  }
+  const out: PhonemeCode[] = [];
+  const lastIdx = phonemes.length - 1;
+  const devoice = (ph: PhonemeCode): PhonemeCode =>
+    ph === 'D' ? 'T' : ph === 'G' ? 'K' : ph === 'B' ? 'P' : ph === 'V' ? 'F' : ph === 'Z' ? 'S' : ph;
+  const palatalizePrev = (prev: PhonemeCode | undefined): boolean =>
+    prev === 'N' || prev === 'T' || prev === 'D' || prev === 'P' || prev === 'B' || prev === 'M' || prev === 'V';
+
+  for (let i = 0; i < phonemes.length; i++) {
+    const ph = phonemes[i];
+    const next = i + 1 < phonemes.length ? phonemes[i + 1] : undefined;
+    const isFinal = i === lastIdx;
+    const isPreFinalObstruent =
+      i === lastIdx - 1 && (next === 'S' || next === 'Z' || next === 'T' || next === 'D');
+
+    if (ph === 'W') {
+      out.push('V');
+    } else if (ph === 'TH') {
+      out.push('S');
+    } else if (ph === 'DH') {
+      out.push('Z');
+    } else if (ph === 'HH') {
+      out.push('K');
+    } else if (ph === 'NG' && (isFinal || next === 'S' || next === 'Z')) {
+      out.push('N', 'K');
+    } else if (ph === 'R') {
+      out.push('RR');
+    } else if (ph === 'ER') {
+      if (palatalizePrev(out[out.length - 1])) out.push('Y');
+      out.push('EH', 'RR');
+    } else if (ph === 'IH') {
+      out.push('IY');
+    } else if (ph === 'UH') {
+      out.push('UW');
+    } else if (ph === 'AE' || ph === 'EH') {
+      if (palatalizePrev(out[out.length - 1])) out.push('Y');
+      out.push('EH');
+    } else if (ph === 'EY') {
+      if (palatalizePrev(out[out.length - 1])) out.push('Y');
+      out.push('EE');
+    } else if (ph === 'OW') {
+      out.push('OO');
+    } else if (ph === 'AO') {
+      out.push('OA');
+    } else if (ph === 'AH' && vowelCount <= 2 && i < lastIdx) {
+      out.push('AA');
+    } else if (isFinal || isPreFinalObstruent) {
+      out.push(devoice(ph));
+    } else {
+      out.push(ph);
+    }
+  }
+  return out;
+}
+
 export function wordToPhonemes(
   rawWord: string,
   language: LanguageCode = 'en',
 ): { phonemes: PhonemeCode[]; source: 'dict' | 'rules' } {
   if (language === 'no') {
     return norwegianWordToPhonemes(rawWord);
+  }
+  if (language === 'ie') {
+    const base = wordToPhonemes(rawWord, 'en');
+    return { phonemes: applyIrishAccent(base.phonemes), source: base.source };
+  }
+  if (language === 'sc') {
+    const base = wordToPhonemes(rawWord, 'en');
+    return { phonemes: applyScottishAccent(base.phonemes), source: base.source };
+  }
+  if (language === 'ru') {
+    const base = wordToPhonemes(rawWord, 'en');
+    return { phonemes: applyRussianAccent(base.phonemes), source: base.source };
   }
   const cleaned = rawWord.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/g, '');
   if (!cleaned) return { phonemes: ['AH'], source: 'rules' };

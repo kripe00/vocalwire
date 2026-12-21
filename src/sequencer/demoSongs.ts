@@ -2567,6 +2567,596 @@ const GOD_SAVE_QUEEN_CHORDS = [
   ...GOD_SAVE_QUEEN_VERSE_CHORDS,
 ];
 
+/**
+ * Demo 22: "Battle Hymn of the Republic" (William Steffe / Julia Ward Howe, 1861)
+ * 5-Voice Ceremonial March Choir · C Major (4/4), 2 verses + 2 choruses (161 syllables).
+ */
+const BATTLE_HYMN_LYRICS = `Mine eyes have seen the glo-ry of the com-ing of the Lord
+He is tram-pling out the vin-tage where the grapes of wrath are stored
+He hath loosed the fate-ful light-ning of His ter-ri-ble swift sword
+His truth is march-ing on
+Glo-ry glo-ry hal-le-lu-jah
+Glo-ry glo-ry hal-le-lu-jah
+Glo-ry glo-ry hal-le-lu-jah
+His truth is march-ing on
+In the beau-ty of the li-lies Christ was born a-cross the sea
+With a glo-ry in His bo-som that trans-fig-ures you and me
+As He died to make men ho-ly let us live to make men free
+While God is march-ing on
+Glo-ry glo-ry hal-le-lu-jah
+Glo-ry glo-ry hal-le-lu-jah
+Glo-ry glo-ry hal-le-lu-jah
+His truth is march-ing on`;
+
+const BATTLE_HYMN_NO_LYRICS = `Mitt ø-ye så den her-lig-het da Her-ren skri-der frem
+Han skal knu-se vre-dens dru-er i den sto-re vin-pres-sen
+Han har løst det kla-re ly-net fra sitt fryk-te-li-ge sverd
+Hans sann-het skri-der frem
+Æ-re æ-re hal-le-lu-ja
+Æ-re æ-re hal-le-lu-ja
+Æ-re æ-re hal-le-lu-ja
+Hans sann-het skri-der frem
+Blant de skjøn-ne lil-jer ble vår frel-ser født langt o-ver hav
+Med en her-lig-het i hjer-tet som for-vand-ler deg og meg
+Som Han dø-de for vår fred så la oss kjem-pe fol-ket fri
+Mens Gud selv skri-der frem
+Æ-re æ-re hal-le-lu-ja
+Æ-re æ-re hal-le-lu-ja
+Æ-re æ-re hal-le-lu-ja
+Hans sann-het skri-der frem`;
+
+const BATTLE_HYMN_VERSE_BODY: Array<[number, number, number, number, number, number]> = [
+  // Bar 1 (8 events, 4.0 beats, C)
+  [0.75, 36, 43, 48, 52, 55],
+  [0.25, 36, 43, 48, 52, 55],
+  [0.75, 36, 43, 48, 52, 55],
+  [0.25, 36, 43, 48, 50, 53],
+  [0.75, 36, 43, 48, 52, 52],
+  [0.25, 36, 43, 48, 52, 55],
+  [0.75, 36, 48, 52, 55, 60],
+  [0.25, 36, 48, 52, 55, 62],
+  // Bar 2 (7 events, 4.0 beats, C -> G)
+  [0.75, 36, 48, 55, 60, 64],
+  [0.25, 36, 48, 55, 60, 64],
+  [0.75, 36, 48, 55, 60, 64],
+  [0.25, 36, 48, 55, 60, 62],
+  [1.5, 36, 48, 52, 55, 60],
+  [0.25, 36, 48, 52, 55, 60],
+  [0.25, 43, 47, 50, 55, 59],
+  // Bar 3 (8 events, 4.0 beats, F)
+  [0.75, 41, 45, 48, 53, 57],
+  [0.25, 41, 45, 48, 53, 57],
+  [0.75, 41, 45, 48, 53, 57],
+  [0.25, 41, 48, 53, 55, 59],
+  [0.75, 41, 48, 53, 57, 60],
+  [0.25, 41, 48, 53, 55, 59],
+  [0.75, 41, 45, 48, 53, 57],
+  [0.25, 41, 45, 48, 53, 57],
+  // Bar 4 (7 events, 4.0 beats, C)
+  [0.75, 36, 43, 48, 52, 55],
+  [0.25, 36, 43, 48, 52, 55],
+  [0.75, 36, 43, 48, 52, 52],
+  [0.25, 36, 43, 48, 52, 55],
+  [1.5, 36, 43, 48, 52, 55],
+  [0.25, 36, 43, 48, 52, 55],
+  [0.25, 36, 43, 48, 52, 55],
+  // Bar 5 (8 events, 4.0 beats, C)
+  [0.75, 36, 43, 48, 52, 55],
+  [0.25, 36, 43, 48, 52, 55],
+  [0.75, 36, 43, 48, 52, 55],
+  [0.25, 36, 43, 48, 50, 53],
+  [0.75, 36, 43, 48, 52, 52],
+  [0.25, 36, 43, 48, 52, 55],
+  [0.75, 36, 48, 52, 55, 60],
+  [0.25, 36, 48, 52, 55, 62],
+  // Bar 6 (6 events, 4.0 beats, C -> E7 -> Am)
+  [0.75, 36, 48, 55, 60, 64],
+  [0.25, 36, 48, 55, 60, 64],
+  [0.75, 40, 47, 52, 56, 64],
+  [0.25, 40, 47, 52, 56, 62],
+  [1.5, 33, 45, 52, 57, 60],
+  [0.5, 33, 45, 52, 57, 60],
+  // Bar 7 (4 events, 4.0 beats, Dm -> C/G -> G7)
+  [1.0, 38, 45, 53, 57, 62],
+  [1.0, 38, 45, 53, 57, 62],
+  [1.0, 43, 48, 52, 55, 60],
+  [1.0, 43, 47, 53, 55, 59],
+  // Bar 8 (1 event, 4.0 beats, C)
+  [4.0, 36, 48, 52, 55, 60],
+];
+
+const BATTLE_HYMN_CHORUS_BODY: Array<[number, number, number, number, number, number]> = [
+  // Bar 9 (6 events, 4.0 beats, C)
+  [1.5, 36, 43, 48, 52, 55],
+  [0.5, 36, 43, 48, 50, 53],
+  [0.75, 36, 43, 48, 52, 52],
+  [0.25, 36, 43, 48, 52, 55],
+  [0.75, 36, 48, 52, 55, 60],
+  [0.25, 36, 48, 52, 55, 62],
+  // Bar 10 (2 events, 4.0 beats, C)
+  [2.0, 36, 48, 55, 60, 64],
+  [2.0, 36, 48, 52, 55, 60],
+  // Bar 11 (6 events, 4.0 beats, F)
+  [1.5, 41, 45, 48, 53, 57],
+  [0.5, 41, 48, 53, 55, 59],
+  [0.75, 41, 48, 53, 57, 60],
+  [0.25, 41, 48, 53, 55, 59],
+  [0.75, 41, 45, 48, 53, 57],
+  [0.25, 41, 45, 48, 53, 57],
+  // Bar 12 (2 events, 4.0 beats, C)
+  [2.0, 36, 43, 48, 52, 55],
+  [2.0, 36, 43, 48, 52, 52],
+  // Bar 13 (6 events, 4.0 beats, C)
+  [1.5, 36, 43, 48, 52, 55],
+  [0.5, 36, 43, 48, 50, 53],
+  [0.75, 36, 43, 48, 52, 52],
+  [0.25, 36, 43, 48, 52, 55],
+  [0.75, 36, 48, 52, 55, 60],
+  [0.25, 36, 48, 52, 55, 62],
+  // Bar 14 (3 events, 4.0 beats, E7 -> Am)
+  [2.0, 40, 47, 52, 56, 64],
+  [1.5, 33, 45, 52, 57, 60],
+  [0.5, 33, 45, 52, 57, 60],
+  // Bar 15 (4 events, 4.0 beats, Dm -> C/G -> G7)
+  [1.0, 38, 45, 53, 57, 62],
+  [1.0, 38, 45, 53, 57, 62],
+  [1.0, 43, 48, 52, 55, 60],
+  [1.0, 43, 47, 53, 55, 59],
+];
+
+const BATTLE_HYMN_CHORDS: Array<[number, number, number, number, number, number]> = [
+  // Verse 1 pickup ("Mine")
+  [0.5, 36, 43, 48, 52, 55],
+  ...BATTLE_HYMN_VERSE_BODY,
+  ...BATTLE_HYMN_CHORUS_BODY,
+  // Chorus 1 final "on" + Verse 2 pickup ("In the")
+  [3.5, 36, 48, 52, 55, 60],
+  [0.25, 36, 43, 48, 52, 55],
+  [0.25, 36, 43, 48, 52, 55],
+  ...BATTLE_HYMN_VERSE_BODY,
+  ...BATTLE_HYMN_CHORUS_BODY,
+  // Chorus 2 final "on"
+  [4.0, 36, 48, 52, 55, 60],
+];
+
+/**
+ * Demo 23: "Ievan Polkka" (Traditional Finnish / Loituma 1995)
+ * 5-Voice Finnish Polka · A Minor (4/4, 128 BPM), Lead (256 syllables) + 4 Oom-Pah Bassing Voices.
+ */
+const IEVAN_POLKKA_LYRICS = `Na-pu-ris-ta kuu-lu se pol-kan
+tah-ti ja-la-ka-ni kut-ti
+Ie-van ei-ti se tyt-to-a
+vah-ti vaan nyt se paas-ti ja
+Sal-me-la-la soi se pol-kan
+tah-ti ja-la-ka-ni kut-ti
+Ie-va hy-my-li ka-ve-ri
+tans-si pit-kan y-on vaan hei
+Sal-me-la-la soi se pol-kan
+tah-ti ja-la-ka-ni kut-ti
+Ie-va tans-si pol-kan tah-ti
+nyt mei-dan kyl-la soi ja hei
+Sal-me-la-la soi se pol-kan
+tah-ti ja-la-ka-ni kut-ti
+Ie-va tans-si pol-kan tah-ti
+nyt mei-dan kyl-la soi hei nyt
+Ra-tsa-tsa ja-ri-bi-da-bi
+la-ba-ri-la-ba-ri-la-ba
+a-ba-ri-pa-ta-pa-ri-pa
+ri-ba-ri-bi-sta-an-ja-ba
+Jak-su-pak-su-pak-su-pa-ri
+ja-ri-bi-da-bi-da-ba-da
+ri-ba-ri-ba-ri-ba-ri-ba
+ja-ri-ba-ri-bi-da-ba-da
+Jak-su-pak-su-pa-ri-ba-da
+ri-ba-ri-ba-ri-ba-da-ba
+ja-ri-bi-da-bi-da-ba-da
+ri-ba-ri-bi-sta-an-ja-ba
+Jak-su-pak-su-pa-ri-ba-da
+ri-ba-ri-ba-ri-ba-da-ba
+ja-ri-bi-da-bi-da-ba-da
+ri-ba-ri-bi-sta-an-hei`;
+
+const IEVAN_POLKKA_NO_LYRICS = `Fra na-bo-hu-set så hø-res nå
+pol-ka og fot-en den slår takt
+Ie-va hun dans-er på gul-vet
+he-le den ly-se natt så glad
+Trekk-spil-let la-ter og klang-en
+løf-ter oss opp i en glad dans
+Bas-sen den pum-per i tak-ten
+he-le den ly-se natt så hei
+Hei og hå nå dan-ser al-le
+pol-ka gjen-nom he-le sa-len
+Ie-va ler og sving-er rundt nå
+til mor-gen-so-la står så hei
+Hei og hå nå dan-ser al-le
+pol-ka gjen-nom he-le sa-len
+Ie-va ler og sving-er rundt nå
+til mor-gen-so-la står i kveld
+Ra-tsa-tsa ja-ri-bi-da-bi
+la-ba-ri-la-ba-ri-la-ba
+a-ba-ri-pa-ta-pa-ri-pa
+ri-ba-ri-bi-sta-an-ja-ba
+Jak-su-pak-su-pak-su-pa-ri
+ja-ri-bi-da-bi-da-ba-da
+ri-ba-ri-ba-ri-ba-ri-ba
+ja-ri-ba-ri-bi-da-ba-da
+Jak-su-pak-su-pa-ri-ba-da
+ri-ba-ri-ba-ri-ba-da-ba
+ja-ri-bi-da-bi-da-ba-da
+ri-ba-ri-bi-sta-an-ja-ba
+Jak-su-pak-su-pa-ri-ba-da
+ri-ba-ri-ba-ri-ba-da-ba
+ja-ri-bi-da-bi-da-ba-da
+ri-ba-ri-bi-sta-an-hei`;
+
+function makeIevanPart1(nextPickupMidi: number): Array<[number, number]> {
+  return [
+    // Bar 1 (Am | Am): A3 A3 B3 C4 | A3 A3 C4 C4
+    [0.5, 57], [0.5, 57], [0.5, 59], [0.5, 60], [0.5, 57], [0.5, 57], [0.5, 60], [0.5, 60],
+    // Bar 2 (G | Am): B3 G3 G3 B3 | C4 A3 A3 E3
+    [0.5, 59], [0.5, 55], [0.5, 55], [0.5, 59], [0.5, 60], [0.5, 57], [0.5, 57], [0.5, 52],
+    // Bar 3 (Am | Am): A3 A3 B3 C4 | A3 A3 C4 C4
+    [0.5, 57], [0.5, 57], [0.5, 59], [0.5, 60], [0.5, 57], [0.5, 57], [0.5, 60], [0.5, 60],
+    // Bar 4 (C | Am): E4 E4 D4 C4 | B3 C4 A3 <nextPickupMidi>
+    [0.5, 64], [0.5, 64], [0.5, 62], [0.5, 60], [0.5, 59], [0.5, 60], [0.5, 57], [0.5, nextPickupMidi],
+  ];
+}
+
+function makeIevanPart2(nextPickupMidi: number | null): Array<[number, number]> {
+  return [
+    // Bar 1 (Am | G): E4 E4 E4 D4 | C4 B3 G3 B3
+    [0.5, 64], [0.5, 64], [0.5, 64], [0.5, 62], [0.5, 60], [0.5, 59], [0.5, 55], [0.5, 59],
+    // Bar 2 (G | Am): D4 D4 D4 C4 | B3 C4 A3 C4
+    [0.5, 62], [0.5, 62], [0.5, 62], [0.5, 60], [0.5, 59], [0.5, 60], [0.5, 57], [0.5, 60],
+    // Bar 3 (Am | G): E4 E4 E4 D4 | C4 B3 G3 B3
+    [0.5, 64], [0.5, 64], [0.5, 64], [0.5, 62], [0.5, 60], [0.5, 59], [0.5, 55], [0.5, 59],
+    // Bar 4 (G | Am): D4 D4 D4 C4 | B3 C4 A3 (<nextPickupMidi> or 1.0 hold)
+    [0.5, 62], [0.5, 62], [0.5, 62], [0.5, 60], [0.5, 59], [0.5, 60],
+    ...(nextPickupMidi !== null
+      ? ([[0.5, 57], [0.5, nextPickupMidi]] as Array<[number, number]>)
+      : ([[1.0, 57]] as Array<[number, number]>)),
+  ];
+}
+
+const IEVAN_POLKKA_LEAD_NOTES: NoteEvent[] = makeTrackNotes([
+  [0.5, 52],
+  ...makeIevanPart1(52),
+  ...makeIevanPart1(60),
+  ...makeIevanPart2(60),
+  ...makeIevanPart2(52),
+  ...makeIevanPart1(52),
+  ...makeIevanPart1(60),
+  ...makeIevanPart2(60),
+  ...makeIevanPart2(null),
+]);
+
+function buildIevanOomPahTracks(): {
+  subBass: NoteEvent[];
+  bass: NoteEvent[];
+  baritone: NoteEvent[];
+  tenor: NoteEvent[];
+} {
+  const subBass: NoteEvent[] = [];
+  const bass: NoteEvent[] = [];
+  const baritone: NoteEvent[] = [];
+  const tenor: NoteEvent[] = [];
+
+  type ChordKey = 'Am' | 'Am2' | 'G' | 'C';
+  const part1Chords: ChordKey[] = ['Am', 'Am2', 'G', 'Am', 'Am', 'Am2', 'C', 'Am'];
+  const part2Chords: ChordKey[] = ['Am', 'G', 'G', 'Am', 'Am', 'G', 'G', 'Am'];
+  const allSlots: ChordKey[] = [
+    ...part1Chords,
+    ...part1Chords,
+    ...part2Chords,
+    ...part2Chords,
+    ...part1Chords,
+    ...part1Chords,
+    ...part2Chords,
+    ...part2Chords,
+  ];
+
+  const voicings: Record<
+    ChordKey,
+    { sub: number; subAlt: number; bass: number; bassAlt: number; bari: number; tenor: number }
+  > = {
+    Am: { sub: 33, subAlt: 40, bass: 45, bassAlt: 40, bari: 48, tenor: 52 },
+    Am2: { sub: 33, subAlt: 40, bass: 45, bassAlt: 40, bari: 48, tenor: 52 },
+    G: { sub: 31, subAlt: 38, bass: 43, bassAlt: 50, bari: 47, tenor: 50 },
+    C: { sub: 36, subAlt: 43, bass: 48, bassAlt: 43, bari: 48, tenor: 52 },
+  };
+
+  allSlots.forEach((chord, slotIdx) => {
+    const slotStart = 0.5 + slotIdx * 2;
+    const isFinalSlot = slotIdx === allSlots.length - 1;
+    const v = voicings[chord];
+
+    if (isFinalSlot) {
+      subBass.push({ startBeat: slotStart, durationBeats: 1.5, midiNote: v.sub });
+      bass.push({ startBeat: slotStart, durationBeats: 1.5, midiNote: v.bass });
+      baritone.push({ startBeat: slotStart, durationBeats: 1.5, midiNote: v.bari });
+      tenor.push({ startBeat: slotStart, durationBeats: 1.5, midiNote: v.tenor });
+      return;
+    }
+
+    // Double-time polka oom-pah: bass roots/fifths on beats 1,2,3,4; chords on the '&' offbeats
+    subBass.push({ startBeat: slotStart + 0.0, durationBeats: 0.36, midiNote: v.sub });
+    subBass.push({ startBeat: slotStart + 1.0, durationBeats: 0.36, midiNote: v.subAlt });
+
+    bass.push({ startBeat: slotStart + 0.0, durationBeats: 0.36, midiNote: v.bass });
+    bass.push({ startBeat: slotStart + 1.0, durationBeats: 0.36, midiNote: v.bassAlt });
+
+    baritone.push({ startBeat: slotStart + 0.5, durationBeats: 0.32, midiNote: v.bari });
+    baritone.push({ startBeat: slotStart + 1.5, durationBeats: 0.32, midiNote: v.bari });
+
+    tenor.push({ startBeat: slotStart + 0.5, durationBeats: 0.32, midiNote: v.tenor });
+    tenor.push({ startBeat: slotStart + 1.5, durationBeats: 0.32, midiNote: v.tenor });
+  });
+
+  return { subBass, bass, baritone, tenor };
+}
+
+const IEVAN_OOM_PAH = buildIevanOomPahTracks();
+
+/**
+ * Demo 24: "Bruremarsj fra Lødingen" (Trad. Nordland / Halvdan Sivertsen)
+ * 5-Voice Nordic Wedding March · G Major / E Minor (4/4, 120 beats = 85.7s @ 84 BPM).
+ * Authentic A–B–A melody & 2nd harmony voice (Tenor) transcribed from Cantando score (Arne Bech, transposed to G Major / E Minor);
+ * 209 pitched notes across 203 syllables (including Lombardic Scotch-snap melismas on "kjæ-", "vår-", and "å").
+ */
+const BRUREMARSJ_LYRICS = `First you said no, then you said yes, then you said dear-est of mine
+And I stand proud here for you, while you shine soft and fine
+And the wed-ding march plays, the wed-ding march plays, it be-longs to this day
+For we are giv-en this life to live side by side
+
+And we know not the path-way, it is eas-y to get lost
+And we feel so small, oh so small at times while life is so vast
+And joy is as frail as a bloom, and it can with-er, it can break
+Yet love be-neath it is a root that lives though blos-soms fade
+Hold each mo-ment, take it with you, all that we won
+In the dark-ness lin-gers all the beau-ty we found
+All the beau-ty we found
+
+First you said no, then you said yes, then you said dear-est of mine
+And I stand proud here for you, while you shine soft and fine
+And the wed-ding march plays, the wed-ding march plays, it be-longs to this day
+For we are giv-en this life to live side by side`;
+
+const BRUREMARSJ_NO_LYRICS = `Først sa du nei, så sa du ja, så sa du kjæ-res-ten min
+Og æ står stas-kar førr dæ, og du e sil-ke-fin
+Og bru-re-marsj-en går, bru-re-marsj-en går, den e vår-res i dag
+Førr vi får lov av li-vet å le-ve i lag
+
+Og vi vet ik-ke vei-en, det e lett å gå sæ bort
+Og vi e så små, e så små i blant og li-vet så stort
+Og lyk-ka e skjør som en blomst, og den kan vis-ne den kan knekk
+Men kjær-lig-he-ta e ei rot som lev om blom-sten brekk
+Øy-e-blik-kan, ta dem med dæ, lyk-ka vi vant
+Midt i mør-ket fin-nes alt det fi-ne vi fant
+Alt det fi-ne vi fant
+
+Først sa du nei, så sa du ja, så sa du kjæ-res-ten min
+Og æ står stas-kar førr dæ, og du e sil-ke-fin
+Og bru-re-marsj-en går, bru-re-marsj-en går, den e vår-res i dag
+Førr vi får lov av li-vet å le-ve i lag`;
+
+const BRUREMARSJ_PICKUP: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Pickup: Først (.5) sa (.25) du (.25) — G
+  [0.5, 31, 43, 50, 55, 59],
+  [0.25, 31, 43, 50, 55, 59],
+  [0.25, 31, 43, 55, 59, 62],
+];
+
+const BRUREMARSJ_A_BODY: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Bar 2 (2.0): nei, (1) så (.5) sa (.25) du (.25) — G -> Em -> B -> Em (Tenor chromatic E-D#-E)
+  [1.0, 31, 43, 55, 62, 67],
+  [0.5, 40, 47, 55, 64, 67],
+  [0.25, 35, 47, 54, 63, 66],
+  [0.25, 40, 47, 55, 64, 67],
+  // Bar 3 (2.0): ja, (1) så (.5) sa (.25) du (.25) — D -> D7/C -> G/B
+  [1.0, 38, 50, 57, 66, 69],
+  [0.5, 38, 50, 57, 66, 69],
+  [0.25, 36, 48, 57, 66, 69],
+  [0.25, 35, 47, 55, 67, 71],
+  // Bar 4 (2.0): kjæ- (.25 + .75 mel) res- (.75) ten (.25) — C6 -> G/B -> C -> D
+  [0.25, 36, 48, 55, 69, 72],
+  [0.75, 35, 47, 55, 67, 71, true],
+  [0.75, 36, 48, 55, 64, 67],
+  [0.25, 38, 50, 57, 62, 66],
+  // Bar 5 (2.0): min (.75) Og (.25) æ (.5) står (.5) — G -> Em/G -> D -> Em
+  [0.75, 31, 43, 55, 62, 67],
+  [0.25, 31, 43, 55, 64, 67],
+  [0.5, 38, 50, 57, 62, 69],
+  [0.5, 40, 52, 59, 64, 71],
+  // Bar 6 (2.0): stas- (1) kar (.75) førr (.25) — Am -> E (Tenor chromatic A4 -> G#4)
+  [1.0, 33, 45, 57, 64, 72],
+  [0.75, 33, 45, 60, 69, 72],
+  [0.25, 40, 52, 59, 68, 71],
+  // Bar 7 (2.0): dæ, (1.5) og (.5) — D -> A7/Em
+  [1.5, 38, 50, 57, 66, 69],
+  [0.5, 33, 45, 55, 64, 67],
+  // Bar 8 (2.0): du (.75) e (.25) sil- (.75) ke- (.25) — G/D -> D -> A7 (Tenor C#4)
+  [0.75, 38, 50, 55, 62, 67],
+  [0.25, 38, 50, 57, 62, 69],
+  [0.75, 33, 45, 52, 61, 67],
+  [0.25, 33, 45, 52, 61, 66],
+  // Bar 9 (2.0): fin (.5) [rest .25] Og (.25) bru- (.25) re- (.25) marsj- (.25) en (.25)
+  [0.5, 38, 50, 54, 57, 62],
+  [0.25, 0, 0, 0, 0, 0],
+  [0.25, 38, 50, 54, 57, 60],
+  [0.25, 35, 47, 50, 55, 59],
+  [0.25, 38, 45, 50, 54, 57],
+  [0.25, 35, 47, 50, 55, 59],
+  [0.25, 38, 43, 50, 59, 62],
+  // Bar 10 (2.0): går, (1) bru- (.25) re- (.25) marsj- (.25) en (.25) — G -> Em -> B -> Em
+  [1.0, 31, 43, 55, 62, 67],
+  [0.25, 40, 47, 55, 64, 67],
+  [0.25, 40, 47, 55, 64, 67],
+  [0.25, 35, 47, 54, 63, 66],
+  [0.25, 40, 47, 55, 64, 67],
+  // Bar 11 (2.0): går, (1.5) den (.25) e (.25) — D -> G/B -> Am7/C
+  [1.5, 38, 50, 57, 66, 69],
+  [0.25, 35, 47, 55, 67, 71],
+  [0.25, 36, 48, 57, 69, 72],
+  // Bar 12 (2.0): vår- (.25 + .75 mel) res (.5) i (.5) — C6 -> G/B -> Em -> B
+  [0.25, 36, 48, 55, 69, 72],
+  [0.75, 35, 47, 55, 67, 71, true],
+  [0.5, 40, 47, 55, 64, 67],
+  [0.5, 35, 47, 54, 63, 66],
+  // Bar 13 (2.0): dag (1) [rest .5] Førr (.5) — Em deceptive cadence -> G/D leap
+  [1.0, 40, 47, 55, 64, 67],
+  [0.5, 0, 0, 0, 0, 0],
+  [0.5, 38, 50, 59, 67, 74],
+  // Bar 14 (2.0): vi (.75) får (.25) lov (.5) av (.5) — C (E5 climax!) -> Em -> Am -> D
+  [0.75, 36, 48, 60, 67, 76],
+  [0.25, 40, 52, 59, 67, 71],
+  [0.5, 33, 45, 60, 69, 72],
+  [0.5, 38, 50, 57, 62, 69],
+  // Bar 15 (2.0): li- (1) vet (.5) å (.25 + .25 mel) — G/D -> D -> C -> D
+  [1.0, 38, 50, 59, 62, 67],
+  [0.5, 38, 50, 57, 62, 66],
+  [0.25, 36, 48, 55, 60, 64],
+  [0.25, 38, 50, 57, 62, 66, true],
+  // Bar 16 (2.0): le- (1) ve (.75) i (.25) — Plagal C -> Cadd9 -> D11
+  [1.0, 36, 48, 55, 64, 67],
+  [0.75, 36, 48, 55, 62, 67],
+  [0.25, 38, 45, 57, 60, 67],
+];
+
+const BRUREMARSJ_B_SECTION: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Bar 17 / Transition C (2.0): lag (1) | Og (.5) vi (.5) — G -> B (modulates to E Minor)
+  [1.0, 31, 43, 55, 59, 67],
+  [0.5, 35, 47, 54, 59, 66],
+  [0.5, 35, 47, 54, 59, 63],
+  // Bar 34 (2.0): vet (1) ik- (.75) ke (.25) — Em
+  [1.0, 40, 47, 55, 59, 64],
+  [0.75, 40, 47, 55, 59, 64],
+  [0.25, 40, 47, 55, 59, 64],
+  // Bar 35 (2.0): vei- (.5) en, (.5) det (.5) e (.5) — Em
+  [0.5, 40, 47, 55, 59, 64],
+  [0.5, 40, 47, 55, 59, 66],
+  [0.5, 40, 47, 55, 64, 67],
+  [0.5, 40, 47, 55, 59, 64],
+  // Bar 36 (2.0): lett (.75) å (.25) gå (.5) sæ (.5) — B7 -> Em/B
+  [0.75, 35, 47, 57, 63, 66],
+  [0.25, 35, 47, 57, 63, 66],
+  [0.5, 35, 47, 57, 63, 66],
+  [0.5, 35, 47, 55, 59, 64],
+  // Bar 37 (2.0): bort (.5) [rest .25] Og (.25) vi (.5) e (.25) så (.25) — B (B4->B3 octave leap) -> Em
+  [0.5, 35, 47, 54, 59, 63],
+  [0.25, 0, 0, 0, 0, 0],
+  [0.25, 35, 47, 54, 63, 71],
+  [0.5, 35, 47, 51, 54, 59],
+  [0.25, 35, 47, 54, 59, 63],
+  [0.25, 40, 47, 55, 59, 64],
+  // Bar 38 (2.0): små, (1) e (.5) så (.5) — Em
+  [1.0, 40, 47, 55, 59, 64],
+  [0.5, 40, 47, 55, 59, 64],
+  [0.5, 40, 47, 55, 59, 64],
+  // Bar 39 (2.0): små (.75) i (.25) blant (.5) og (.5) — Em
+  [0.75, 40, 47, 55, 59, 64],
+  [0.25, 40, 47, 55, 59, 66],
+  [0.5, 40, 47, 55, 64, 67],
+  [0.5, 40, 47, 55, 59, 64],
+  // Bar 40 (2.0): li- (1) vet (.75) så (.25) — Em -> B
+  [1.0, 40, 52, 59, 64, 71],
+  [0.75, 40, 52, 59, 67, 71],
+  [0.25, 35, 47, 59, 66, 71],
+  // Bar 41 (2.0): stort (.5) [rest .25] Og (.25) lyk- (.5) ka (.25) e (.25) — B -> A -> B (melodic minor ascent)
+  [0.5, 35, 47, 54, 66, 71],
+  [0.25, 0, 0, 0, 0, 0],
+  [0.25, 35, 47, 54, 66, 71],
+  [0.5, 35, 47, 51, 54, 59],
+  [0.25, 33, 45, 52, 57, 61],
+  [0.25, 35, 47, 54, 59, 63],
+  // Bar 42 (2.0): skjør (1) som (.5) en (.5) — Em
+  [1.0, 40, 47, 55, 59, 64],
+  [0.5, 40, 47, 55, 59, 64],
+  [0.5, 40, 47, 55, 59, 64],
+  // Bar 43 (2.0): blomst, (.75) og (.25) den (.5) kan (.5) — Em
+  [0.75, 40, 47, 55, 59, 64],
+  [0.25, 40, 47, 55, 59, 66],
+  [0.5, 40, 47, 55, 64, 67],
+  [0.5, 40, 47, 55, 64, 67],
+  // Bar 44 (2.0): vis- (.75) ne (.25) den (.5) kan (.5) — B7 -> Em/B
+  [0.75, 35, 47, 57, 63, 66],
+  [0.25, 35, 47, 57, 63, 66],
+  [0.5, 35, 47, 57, 63, 66],
+  [0.5, 35, 47, 55, 59, 64],
+  // Bar 45 (2.0): knekk (1) [rest .5] Men (.5) — B -> G
+  [1.0, 35, 47, 54, 59, 63],
+  [0.5, 0, 0, 0, 0, 0],
+  [0.5, 31, 43, 55, 62, 71],
+  // Bar 46 (2.0): kjær- (.75) lig- (.25) he- (.5) ta (.5) — G -> D
+  [0.75, 31, 43, 55, 67, 71],
+  [0.25, 31, 43, 55, 67, 71],
+  [0.5, 31, 43, 55, 67, 71],
+  [0.5, 38, 50, 57, 66, 69],
+  // Bar 47 (2.0): e (.5) ei (.5) rot (.5) som (.5) — Em -> B -> A7 -> A
+  [0.5, 40, 47, 55, 64, 67],
+  [0.5, 35, 47, 54, 63, 66],
+  [0.5, 33, 45, 55, 64, 67],
+  [0.5, 33, 45, 52, 61, 64],
+  // Bar 48 (2.0): lev (.75) om (.25) blom- (.5) sten (.5) — B -> Em/B cadential 6/4
+  [0.75, 35, 47, 54, 63, 71],
+  [0.25, 35, 47, 54, 63, 71],
+  [0.5, 35, 47, 55, 67, 71],
+  [0.5, 35, 47, 55, 64, 71],
+  // Bar 49 (2.0): brekk (1.5) [rest .5] — B
+  [1.5, 35, 47, 54, 63, 71],
+  [0.5, 0, 0, 0, 0, 0],
+  // Bar 50 / Section D (2.0): Øy- (.25) e- (.75) blik- (.25) kan, (.75) — E Major (Scotch snap!)
+  [0.25, 40, 52, 59, 64, 71],
+  [0.75, 40, 52, 59, 64, 68],
+  [0.25, 40, 52, 59, 63, 68],
+  [0.75, 40, 52, 56, 59, 64],
+  // Bar 51 (2.0): ta (.25) dem (.75) med (.25) dæ, (.75) — E Major
+  [0.25, 40, 52, 59, 64, 71],
+  [0.75, 40, 52, 59, 64, 68],
+  [0.25, 40, 52, 59, 63, 68],
+  [0.75, 40, 52, 56, 59, 64],
+  // Bar 52 (2.0): lyk- (1) ka (.5) vi (.5) — A Major -> E Major
+  [1.0, 33, 45, 57, 64, 73],
+  [0.5, 33, 45, 57, 64, 69],
+  [0.5, 40, 52, 59, 64, 68],
+  // Bar 53 (2.0): vant (1) [rest 1] — A Major
+  [1.0, 33, 45, 57, 61, 69],
+  [1.0, 0, 0, 0, 0, 0],
+  // Bar 54 (2.0): Midt (.75) i (.25) mør- (.75) ket (.25) — D Major
+  [0.75, 38, 50, 57, 66, 69],
+  [0.25, 38, 50, 57, 62, 66],
+  [0.75, 38, 50, 54, 57, 62],
+  [0.25, 38, 50, 57, 62, 66],
+  // Bar 55 (2.0): fin- (.25) nes (.75) alt (.5) det (.5) — D Major
+  [0.25, 38, 50, 57, 66, 69],
+  [0.75, 38, 50, 57, 62, 66],
+  [0.5, 38, 50, 54, 57, 62],
+  [0.5, 38, 50, 57, 62, 66],
+  // Bar 56 (2.0): fi- (1) ne (.5) vi (.5) — G Major -> D
+  [1.0, 31, 43, 55, 67, 71],
+  [0.5, 31, 43, 55, 62, 67],
+  [0.5, 38, 50, 57, 62, 66],
+  // Bar 57 (2.0): fant (1) Alt (.75) det (.25) — G -> Em -> B7
+  [1.0, 31, 43, 55, 62, 67],
+  [0.75, 40, 52, 59, 67, 71],
+  [0.25, 35, 47, 59, 66, 69],
+  // Bar 58 (2.0): fi- (1) ne (.5) vi (.5) — Em -> B
+  [1.0, 40, 47, 55, 64, 67],
+  [0.5, 35, 47, 54, 63, 66],
+  [0.5, 35, 47, 54, 59, 63],
+  // Bar 59 (3.0): fant (2.0 fermata) [rest 1.0] — Em
+  [2.0, 40, 47, 55, 59, 64],
+  [1.0, 0, 0, 0, 0, 0],
+];
+
+const BRUREMARSJ_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...BRUREMARSJ_PICKUP,
+  ...BRUREMARSJ_A_BODY,
+  ...BRUREMARSJ_B_SECTION,
+  ...BRUREMARSJ_PICKUP,
+  ...BRUREMARSJ_A_BODY,
+  [3.0, 31, 43, 55, 59, 67],
+];
+
 export const DEMO_SONGS: ChoirSong[] = [
   {
     id: 'auld-lang-syne',
@@ -2574,6 +3164,7 @@ export const DEMO_SONGS: ChoirSong[] = [
     subtitle: '4-Voice Scottish Traditional · F Major',
     bpm: 90,
     reverbMix: 0.36,
+    defaultLanguage: 'sc',
     lyrics: AULD_LANG_SYNE_LYRICS,
     norwegianLyrics: AULD_LANG_SYNE_NO_LYRICS,
     tracks: [
@@ -2859,6 +3450,7 @@ export const DEMO_SONGS: ChoirSong[] = [
     subtitle: '4-Voice Scottish Traditional · G Major (4/4)',
     bpm: 84,
     reverbMix: 0.44,
+    defaultLanguage: 'sc',
     lyrics: LOCH_LOMOND_LYRICS,
     norwegianLyrics: LOCH_LOMOND_NO_LYRICS,
     tracks: [
@@ -2930,6 +3522,7 @@ export const DEMO_SONGS: ChoirSong[] = [
     subtitle: '4-Voice Irish Traditional · G Major (3/4)',
     bpm: 152,
     reverbMix: 0.38,
+    defaultLanguage: 'ie',
     lyrics: WILD_ROVER_LYRICS,
     norwegianLyrics: WILD_ROVER_NO_LYRICS,
     tracks: [
@@ -3001,6 +3594,7 @@ export const DEMO_SONGS: ChoirSong[] = [
     subtitle: '5-Voice Irish/Scottish Minor Choir · E Minor (4/4)',
     bpm: 88,
     reverbMix: 0.48,
+    defaultLanguage: 'ie',
     lyrics: PARTING_GLASS_LYRICS,
     norwegianLyrics: PARTING_GLASS_NO_LYRICS,
     tracks: [
@@ -3087,6 +3681,7 @@ export const DEMO_SONGS: ChoirSong[] = [
     subtitle: '4-Voice Traditional Sea Shanty · F Major (4/4)',
     bpm: 112,
     reverbMix: 0.38,
+    defaultLanguage: 'ie',
     lyrics: LEAVE_HER_JOHNNY_LYRICS,
     norwegianLyrics: LEAVE_HER_JOHNNY_NO_LYRICS,
     tracks: [
@@ -3244,6 +3839,7 @@ export const DEMO_SONGS: ChoirSong[] = [
     subtitle: '4-Voice Irish Traditional · D Major (4/4)',
     bpm: 104,
     reverbMix: 0.38,
+    defaultLanguage: 'ie',
     lyrics: WHISKEY_IN_THE_JAR_LYRICS,
     norwegianLyrics: WHISKEY_IN_THE_JAR_NO_LYRICS,
     tracks: [
@@ -4057,7 +4653,7 @@ export const DEMO_SONGS: ChoirSong[] = [
     subtitle: '5-Voice Red Army Oktavist Choir · A Major (4/4)',
     bpm: 78,
     reverbMix: 0.52,
-    defaultLanguage: 'en',
+    defaultLanguage: 'ru',
     lyrics: USSR_ANTHEM_LYRICS,
     norwegianLyrics: USSR_ANTHEM_NO_LYRICS,
     tracks: [
@@ -4066,11 +4662,11 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'sub-bass',
           name: 'Sub-Bass',
           role: 'SUB',
-          tractLengthScale: 1.32,
+          tractLengthScale: 1.34,
           pan: -0.78,
           color: '#6366f1',
-          baseTenseness: 0.72,
-          gain: 0.98,
+          baseTenseness: 0.78,
+          gain: 1.12,
           muted: false,
           solo: false,
         },
@@ -4081,11 +4677,11 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'bass',
           name: 'Bass',
           role: 'BASS',
-          tractLengthScale: 1.24,
+          tractLengthScale: 1.26,
           pan: -0.45,
           color: '#00f0ff',
-          baseTenseness: 0.70,
-          gain: 0.95,
+          baseTenseness: 0.76,
+          gain: 1.04,
           muted: false,
           solo: false,
         },
@@ -4096,11 +4692,11 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'baritone',
           name: 'Baritone',
           role: 'BARI',
-          tractLengthScale: 1.11,
+          tractLengthScale: 1.14,
           pan: -0.10,
           color: '#00e5a0',
-          baseTenseness: 0.65,
-          gain: 0.90,
+          baseTenseness: 0.72,
+          gain: 0.94,
           muted: false,
           solo: false,
         },
@@ -4111,11 +4707,11 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'tenor',
           name: 'Tenor',
           role: 'TENOR',
-          tractLengthScale: 1.05,
+          tractLengthScale: 1.07,
           pan: 0.42,
           color: '#ffb020',
-          baseTenseness: 0.63,
-          gain: 0.90,
+          baseTenseness: 0.70,
+          gain: 0.92,
           muted: false,
           solo: false,
         },
@@ -4126,11 +4722,11 @@ export const DEMO_SONGS: ChoirSong[] = [
           id: 'lead',
           name: 'Lead',
           role: 'LEAD',
-          tractLengthScale: 1.00,
+          tractLengthScale: 1.03,
           pan: 0.14,
           color: '#ff2e93',
-          baseTenseness: 0.68,
-          gain: 1.20,
+          baseTenseness: 0.74,
+          gain: 1.26,
           muted: false,
           solo: false,
         },
@@ -4309,6 +4905,271 @@ export const DEMO_SONGS: ChoirSong[] = [
           solo: false,
         },
         notes: makeTrackNotes(GOD_SAVE_QUEEN_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'battle-hymn-of-the-republic',
+    title: 'Battle Hymn of the Republic',
+    subtitle: '5-Voice Ceremonial March Choir · C Major (4/4)',
+    bpm: 92,
+    reverbMix: 0.48,
+    defaultLanguage: 'en',
+    lyrics: BATTLE_HYMN_LYRICS,
+    norwegianLyrics: BATTLE_HYMN_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(BATTLE_HYMN_CHORDS.map(([d, sb]) => [d, sb])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.95,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(BATTLE_HYMN_CHORDS.map(([d, , b]) => [d, b])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(BATTLE_HYMN_CHORDS.map(([d, , , r]) => [d, r])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.05,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(BATTLE_HYMN_CHORDS.map(([d, , , , t]) => [d, t])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.03,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.65,
+          gain: 1.20,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(BATTLE_HYMN_CHORDS.map(([d, , , , , l]) => [d, l])),
+      },
+    ],
+  },
+  {
+    id: 'ievan-polkka',
+    title: 'Ievan Polkka',
+    subtitle: '5-Voice Finnish Polka · Lead + Oom-Pah Bass Choir · A Minor (4/4)',
+    bpm: 128,
+    reverbMix: 0.36,
+    defaultLanguage: 'en',
+    lyrics: IEVAN_POLKKA_LYRICS,
+    norwegianLyrics: IEVAN_POLKKA_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 1.12,
+          muted: false,
+          solo: false,
+        },
+        vocalPattern: 'bom dum',
+        notes: IEVAN_OOM_PAH.subBass,
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 1.08,
+          muted: false,
+          solo: false,
+        },
+        vocalPattern: 'bom dum',
+        notes: IEVAN_OOM_PAH.bass,
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        vocalPattern: 'ba da',
+        notes: IEVAN_OOM_PAH.baritone,
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        vocalPattern: 'pa da',
+        notes: IEVAN_OOM_PAH.tenor,
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.02,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.65,
+          gain: 1.24,
+          muted: false,
+          solo: false,
+        },
+        notes: IEVAN_POLKKA_LEAD_NOTES,
+      },
+    ],
+  },
+  {
+    id: 'bruremarsj-fra-lodingen',
+    title: 'Bruremarsj fra Lødingen',
+    subtitle: '5-Voice Nordic Wedding March · G Major / E Minor (4/4)',
+    bpm: 84,
+    reverbMix: 0.48,
+    defaultLanguage: 'no',
+    lyrics: BRUREMARSJ_LYRICS,
+    norwegianLyrics: BRUREMARSJ_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.94,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(BRUREMARSJ_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.95,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(BRUREMARSJ_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.11,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(BRUREMARSJ_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.04,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.64,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(BRUREMARSJ_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 0.99,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.67,
+          gain: 1.22,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(BRUREMARSJ_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
       },
     ],
   },

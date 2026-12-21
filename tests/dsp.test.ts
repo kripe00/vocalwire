@@ -1490,4 +1490,39 @@ describe('ChoirEngine Deterministic Block Rendering', () => {
     expect(offbeatPeak).toBeGreaterThan(0.08);
     expect(downbeatPeak).toBeGreaterThan(offbeatPeak * 1.15);
   });
+
+  it('transitions cleanly across phonemes at a steady held pitch without formant whistling spikes', () => {
+    const sr = DEFAULT_SAMPLE_RATE;
+    const dt = 1 / sr;
+    const sequence = ['UW', 'IY', 'AO', 'T', 'IY', 'AA', 'IY'] as const;
+
+    for (const pitchHz of [261.63, 329.63]) {
+      const glottis = new Glottis(sr, 404);
+      const clarifier = new FormantClarifier(sr);
+      let maxAbs = 0;
+      let maxStepDiff = 0;
+      let sumSq = 0;
+      let prevY = 0;
+      const segSamples = Math.round(0.14 * sr);
+      const totalSamples = sequence.length * segSamples;
+
+      for (let i = 0; i < totalSamples; i++) {
+        const ph = sequence[Math.floor(i / segSamples)];
+        const g = glottis.step(pitchHz, 0.68, 1.0, dt);
+        const y = clarifier.step(g, ph, 0, 1.0, 1.02, 0.75, pitchHz);
+        expect(Number.isFinite(y)).toBe(true);
+        maxAbs = Math.max(maxAbs, Math.abs(y));
+        if (i > 0) {
+          maxStepDiff = Math.max(maxStepDiff, Math.abs(y - prevY));
+        }
+        prevY = y;
+        sumSq += y * y;
+      }
+
+      const rms = Math.sqrt(sumSq / totalSamples);
+      expect(rms).toBeGreaterThan(0.02);
+      expect(maxAbs).toBeLessThan(1.15);
+      expect(maxStepDiff).toBeLessThan(0.22);
+    }
+  });
 });

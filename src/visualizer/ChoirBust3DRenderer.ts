@@ -1535,55 +1535,63 @@ export class ChoirBust3DRenderer {
         deformExtras,
       );
       rig.faceGroup.position.set(anchor.x, anchor.y, anchor.z);
-      rig.faceGroup.rotation.set(anchor.tiltX, anchor.yawY, anchor.tiltZ);
+      const faceTiltX = clamp(anchor.tiltX, -0.32, 0.28);
+      rig.faceGroup.rotation.set(faceTiltX, anchor.yawY, anchor.tiltZ);
 
-      // Update eye, brow, cheek, & mouth local offsets smoothly as body stretches vertically
-      const halfFaceSpan =
+      // Update eye, brow, cheek, & mouth local offsets smoothly while preventing squash sink/collision
+      const rawHalfFaceSpan =
         (rig.profile.eyeYRatio - rig.profile.mouthYRatio) *
         0.5 *
         rig.profile.baseHeight *
         rig.spring.stretchY;
+      const halfFaceSpan = Math.max(rig.profile.eyeScale * 1.25, rawHalfFaceSpan);
       const invRoot = 1 / Math.sqrt(clamp(rig.spring.stretchY, 0.56, 1.85));
+      const eyeSpreadScale = clamp(1 + (invRoot - 1) * 0.42, 0.86, 1.12);
+      const actualEyeX = rig.profile.eyeSpacing * eyeSpreadScale;
+
       const rAtEye = evaluateBlobRadiusAtHeight(rig.profile, rig.profile.eyeYRatio);
       const rAtMouth = evaluateBlobRadiusAtHeight(rig.profile, rig.profile.mouthYRatio);
       const zDiffEye = (rAtEye - evaluateBlobRadiusAtHeight(rig.profile, faceCenterRatio)) * invRoot;
       const zDiffMouth = (rAtMouth - evaluateBlobRadiusAtHeight(rig.profile, faceCenterRatio)) * invRoot;
-      const eyeZCurve = -Math.pow(rig.profile.eyeSpacing, 2) / (2 * Math.max(0.22, rAtEye));
+      const rEyeDeformed = Math.max(0.22, rAtEye * invRoot * breathRadiusScale);
+      const eyeZCurve = -Math.pow(actualEyeX, 2) / (2 * rEyeDeformed);
+      const tiltCompEyeZ = -halfFaceSpan * Math.sin(faceTiltX);
+      const eyeLocalZ = zDiffEye + eyeZCurve + tiltCompEyeZ - 0.012;
 
       rig.leftEyePivot.parent!.position.set(
-        -rig.profile.eyeSpacing * invRoot,
+        -actualEyeX,
         halfFaceSpan,
-        zDiffEye + eyeZCurve - 0.018,
+        eyeLocalZ,
       );
       rig.rightEyePivot.parent!.position.set(
-        rig.profile.eyeSpacing * invRoot,
+        actualEyeX,
         halfFaceSpan,
-        zDiffEye + eyeZCurve - 0.018,
+        eyeLocalZ,
       );
       rig.leftBlushMesh.position.set(
-        -rig.profile.eyeSpacing * 1.15 * invRoot,
+        -actualEyeX * 1.15,
         halfFaceSpan * 0.25,
-        zDiffEye + eyeZCurve + 0.008,
+        eyeLocalZ + 0.026,
       );
       rig.rightBlushMesh.position.set(
-        rig.profile.eyeSpacing * 1.15 * invRoot,
+        actualEyeX * 1.15,
         halfFaceSpan * 0.25,
-        zDiffEye + eyeZCurve + 0.008,
+        eyeLocalZ + 0.026,
       );
 
       // Eye gaze tracking (focus singer > hover cursor > idle glances)
       let targetLookX = 0;
-      let targetLookY = isSinging ? clamp(relSemis * 0.055, -0.28, 0.34) : 0;
+      let targetLookY = isSinging ? clamp(relSemis * 0.062, -0.32, 0.38) : 0;
       if (isDragged && state.manualIndicator) {
-        targetLookX = clamp(rig.spring.bendX * 1.3, -0.32, 0.32);
+        targetLookX = clamp(rig.spring.bendX * 1.4, -0.36, 0.36);
       } else if (focusVoice >= 0 && focusVoice !== i && this.rigs[focusVoice]) {
         const dir = Math.sign(this.rigs[focusVoice].baseArcPos.x - rig.baseArcPos.x);
-        targetLookX = dir * 0.28;
+        targetLookX = dir * 0.36;
       } else if (hoverActive && !isSleeping && !state.isPlaying) {
         const dx = this.hoverWorldPos.x - rig.baseArcPos.x;
         const dy = this.hoverWorldPos.y - (FLOOR_Y + rig.profile.eyeYRatio * rig.profile.baseHeight);
-        targetLookX = clamp(dx * 0.16, -0.34, 0.34);
-        targetLookY = clamp(dy * 0.18, -0.22, 0.26);
+        targetLookX = clamp(dx * 0.18, -0.38, 0.38);
+        targetLookY = clamp(dy * 0.20, -0.24, 0.28);
       } else if (!isSinging && !isSleeping) {
         targetLookX = idle.glanceTargetX;
         targetLookY = idle.glanceTargetY;
@@ -1597,37 +1605,46 @@ export class ChoirBust3DRenderer {
       // Pupil dilation (excited on hover, boop surprise, high notes, solo)
       const targetDilation =
         idle.boopTimer > 0.25
-          ? 1.24
+          ? 1.30
           : isHovered
-            ? 1.20
+            ? 1.24
             : isSinging
-              ? clamp(1.0 + Math.max(0, relSemis) * 0.02 + (v.solo ? 0.12 : 0), 0.92, 1.26)
+              ? clamp(1.02 + Math.max(0, relSemis) * 0.025 + (v.solo ? 0.14 : 0), 0.92, 1.32)
               : 0.98;
       sm.pupilDilation += (targetDilation - sm.pupilDilation) * slowAlpha;
       rig.leftPupilMesh.scale.set(sm.pupilDilation, sm.pupilDilation, 1);
       rig.rightPupilMesh.scale.set(sm.pupilDilation, sm.pupilDilation, 1);
 
-      // Upper + Lower Eyelids ("smiling eyes", surprise wide eyes, blinks, & peaceful sleep)
+      // Upper + Lower Eyelids ("smiling eyes", soulful high-note emotion, surprise wide eyes, blinks, & peaceful sleep)
       const blinkPulse = idle.blinkProgress >= 0 ? Math.sin(idle.blinkProgress * Math.PI) : 0;
-      const surpriseOpen = idle.boopTimer > 0.34 ? 0.18 : 0;
-      const highNoteWide = isSinging ? clamp(relSemis * 0.018, -0.05, 0.12) : 0;
+      const surpriseOpen = idle.boopTimer > 0.34 ? 0.24 : 0;
+      const soulfulBelt =
+        isSinging && relSemis > 4.0 && sm.glottalEnergy > 0.50
+          ? clamp(((relSemis - 4.0) / 5.0) * (sm.glottalEnergy - 0.45) * 1.4, 0, 0.38)
+          : 0;
+      const highNoteWide = isSinging ? clamp(relSemis * 0.022, -0.06, 0.14) * (1 - soulfulBelt) : 0;
       const awakeUpper =
-        -0.84 + (!isSinging ? pers.idleLidDrop : 0) - surpriseOpen - highNoteWide + blinkPulse * 1.65;
+        -0.84 +
+        (!isSinging ? pers.idleLidDrop : 0) -
+        surpriseOpen -
+        highNoteWide +
+        soulfulBelt * 0.48 +
+        blinkPulse * 1.65;
       const yawnUpper = idle.yawnTimer > 0 ? Math.sin((1 - idle.yawnTimer / 1.65) * Math.PI) * 1.15 : 0;
 
       const targetSquint =
         idle.boopTimer > 0 && idle.boopTimer <= 0.34
-          ? 0.72
+          ? 0.80
           : idle.boingTimer > 0
-            ? 0.65
+            ? 0.72
             : isSinging
-              ? clamp(harmonyLevel * 0.55 + sm.glottalEnergy * 0.32, 0, 0.85)
+              ? clamp(harmonyLevel * 0.65 + sm.glottalEnergy * 0.38 + soulfulBelt * 0.55, 0, 0.96)
               : isHovered
-                ? 0.35
+                ? 0.42
                 : 0;
       sm.smileSquint += (targetSquint - sm.smileSquint) * slowAlpha;
 
-      const awakeLower = 0.72 - sm.smileSquint * 0.88 - (idle.yawnTimer > 0 ? 0.45 : 0) - surpriseOpen * 0.4;
+      const awakeLower = 0.72 - sm.smileSquint * 0.96 - (idle.yawnTimer > 0 ? 0.45 : 0) - surpriseOpen * 0.4;
       const sleepUpper = 0.54;
       const sleepLower = -0.36;
 
@@ -1642,46 +1659,53 @@ export class ChoirBust3DRenderer {
       rig.leftLowerLidMesh.rotation.x = lowerAngle;
       rig.rightLowerLidMesh.rotation.x = lowerAngle;
 
-      // 3D Sculpted Eyebrows (role temperament + singing pitch + social surprise + hover curiosity)
+      // 3D Sculpted Eyebrows (expressive yearning lift, bass furrow, onset pop, & harmony lift)
       const baseTemperamentTilt =
-        rig.profile.temperament === 'stately' ? -0.06 : rig.profile.temperament === 'bright' ? 0.04 : 0.01;
+        rig.profile.temperament === 'stately' ? -0.07 : rig.profile.temperament === 'bright' ? 0.05 : 0.01;
       const targetBrowLift =
         effectiveSleep > 0.5
-          ? -0.024
+          ? -0.028
           : idle.boopTimer > 0.25
-            ? 0.042
+            ? 0.054
             : isSinging
-              ? clamp(relSemis * 0.0045 + sm.glottalEnergy * 0.018, -0.015, 0.036)
+              ? clamp(
+                  relSemis * 0.0068 +
+                    sm.glottalEnergy * 0.024 +
+                    Math.min(0.015, Math.abs(rig.spring.jiggle) * 0.06) +
+                    harmonyLevel * 0.014,
+                  -0.022,
+                  0.052,
+                )
               : neighborBeltStrength > 0.52
-                ? 0.028 * neighborBeltStrength
+                ? 0.034 * neighborBeltStrength
                 : isHovered
-                  ? 0.022
+                  ? 0.028
                   : 0;
       const targetBrowTilt =
         effectiveSleep > 0.5
-          ? -0.04
+          ? -0.05
           : idle.boopTimer > 0.25
-            ? 0.16
+            ? 0.22
             : isSinging
-              ? baseTemperamentTilt + clamp(relSemis * 0.014, -0.10, 0.14)
+              ? baseTemperamentTilt + clamp(relSemis * 0.022 + soulfulBelt * 0.14, -0.16, 0.22)
               : baseTemperamentTilt;
 
       sm.browLift += (targetBrowLift - sm.browLift) * fastAlpha;
       sm.browTilt += (targetBrowTilt - sm.browTilt) * fastAlpha;
 
       const browBaseY = halfFaceSpan + rig.profile.eyeScale * 1.46 + sm.browLift;
-      const browBaseZ = zDiffEye + eyeZCurve + rig.profile.eyeScale * 0.62;
-      const curiousAsym = isHovered && !state.isPlaying ? 0.14 : 0;
+      const browBaseZ = eyeLocalZ + rig.profile.eyeScale * 0.62;
+      const curiousAsym = isHovered && !state.isPlaying ? 0.16 : 0;
 
       rig.leftBrowPivot.position.set(
-        -rig.profile.eyeSpacing * invRoot,
-        browBaseY + (curiousAsym > 0 ? 0.012 : 0),
+        -actualEyeX,
+        browBaseY + (curiousAsym > 0 ? 0.014 : 0),
         browBaseZ,
       );
       rig.leftBrowPivot.rotation.set(-0.08, -0.14, sm.browTilt + curiousAsym);
 
       rig.rightBrowPivot.position.set(
-        rig.profile.eyeSpacing * invRoot,
+        actualEyeX,
         browBaseY + pers.asymBrow * 0.08,
         browBaseZ,
       );
@@ -1691,9 +1715,23 @@ export class ChoirBust3DRenderer {
         -(sm.browTilt - curiousAsym * 0.7 - pers.asymBrow * 0.45),
       );
 
-      // Keep sculpted eye/mouth personality traits locked onto stretched eye & mouth offsets
-      rig.personalityEyeAnchor.position.set(0, halfFaceSpan, 0);
-      rig.personalityMouthAnchor.position.set(0, -halfFaceSpan, mouthPose.protrusion * 0.45);
+      // Keep sculpted eye & mouth personality traits alive with brow lift, blink/squint, jaw drop & cheek puff
+      rig.personalityEyeAnchor.position.set(
+        0,
+        halfFaceSpan + sm.browLift * 0.45 - blinkPulse * 0.008 + sm.smileSquint * 0.006,
+        tiltCompEyeZ,
+      );
+      rig.personalityEyeAnchor.scale.set(eyeSpreadScale, 1, 1);
+      rig.personalityMouthAnchor.position.set(
+        0,
+        -halfFaceSpan - mouthPose.height * 0.42,
+        mouthPose.protrusion * 0.55,
+      );
+      rig.personalityMouthAnchor.scale.set(
+        1 + sm.cheekPuff * 0.14,
+        1 + Math.sin(t * 24 + i) * (isSinging ? 0.03 * sm.glottalEnergy : 0),
+        1,
+      );
 
       // Anchor sculpted hat onto crown & scarf/collar onto chest spine
       const crownAnchor = evaluateBlobSpineAnchor(
@@ -1753,11 +1791,14 @@ export class ChoirBust3DRenderer {
         Math.max(0.018, mouthPose.height * 0.38),
         0.32,
       );
+      const isRolledRR = isSinging && v.activePhoneme === 'RR';
+      const rrOsc = isRolledRR ? Math.sin(t * 185 + i) : 0;
       rig.tongueMesh.position.set(
         0,
-        -mouthPose.height * 0.22 + mouthPose.tongueLift * mouthPose.height * 0.16,
-        -0.011 + mouthPose.tongueForward * 0.014,
+        -mouthPose.height * 0.22 + mouthPose.tongueLift * mouthPose.height * 0.16 + rrOsc * 0.012,
+        -0.011 + mouthPose.tongueForward * 0.014 + (isRolledRR ? 0.010 : 0),
       );
+      rig.tongueMesh.rotation.x = rrOsc * 0.35;
 
       rig.teethMesh.visible = mouthPose.teethReveal > 0.15 && openScale > 0.25;
       rig.teethMesh.scale.set(mouthPose.width * 0.76, mouthPose.teethReveal * 0.44, 0.36);

@@ -1,4 +1,5 @@
-import { VoiceConfig, clamp } from '../dsp/types';
+import { LanguageCode, VoiceConfig, clamp } from '../dsp/types';
+import { OutfitThemeId } from '../visualizer/blobOutfits';
 import { ChoirSong, VocaliseMode } from './ChoirScheduler';
 import { HarmonyMode } from './harmonyModes';
 
@@ -8,6 +9,7 @@ export type ChoirPresetId =
   | 'standard'
   | 'male'
   | 'oktavist'
+  | 'red-army'
   | 'cathedral'
   | 'bright'
   | 'opera'
@@ -125,6 +127,7 @@ export const CHOIR_PRESET_OPTIONS: ReadonlyArray<{
   { id: 'standard', label: 'Standard', description: "Balanced ensemble defaults from the song's arrangement" },
   { id: 'male', label: 'Male Choir', description: 'Deep male choir with elongated vocal tracts (-3 st) and chest resonance' },
   { id: 'oktavist', label: 'Oktavist', description: 'Massive Slavic sub-bass choir (-5 st) with extra-long vocal tracts and straight tone' },
+  { id: 'red-army', label: 'Red Army', description: 'Commanding Red Army Oktavist choir (-2 st), heavy Russian accent, and bold brassy chest resonance' },
   { id: 'cathedral', label: 'Cathedral', description: 'Soaring Gregorian cathedral reverberation, straight tone, and warm vowel blend' },
   { id: 'bright', label: 'Bright Choir', description: 'Elevated angelic upper choir (+4 st) with shortened vocal tracts' },
   { id: 'opera', label: 'Opera', description: 'Full-throated dramatic opera chorus with lush vibrato and crisp diction' },
@@ -147,6 +150,8 @@ export interface AppliedChoirPreset {
   spacePreset: SpacePresetId;
   stylePreset: StylePresetId;
   voiceConfigs: VoiceConfig[];
+  language?: LanguageCode;
+  outfitTheme?: OutfitThemeId;
 }
 
 export interface SurpriseCombo {
@@ -256,6 +261,39 @@ export function buildChoirPresetState(song: ChoirSong, preset: ChoirPresetId): A
           ...cfg,
           tractLengthScale,
           baseTenseness: 0.82,
+          pitchShiftSemitones: 0,
+        };
+      }),
+    };
+  }
+
+  if (preset === 'red-army') {
+    const spacePreset: SpacePresetId = 'hall';
+    const stylePreset: StylePresetId = 'natural';
+    const space = getSpacePresetParams(spacePreset);
+    const style = getStylePresetParams(stylePreset);
+    return {
+      formantSpread: 1.08,
+      genderShift: 0.06,
+      reverbMix: 0.52,
+      reverbDecay: space.reverbDecay,
+      reverbDamping: space.reverbDamping,
+      dictionClarity: 0.85,
+      globalPitchSemitones: -2,
+      ...style,
+      spacePreset,
+      stylePreset,
+      language: 'ru',
+      outfitTheme: 'red-army',
+      voiceConfigs: baseConfigs.map((cfg) => {
+        const isBass = cfg.role === 'BASS' || cfg.role === 'SUB';
+        const isLead = cfg.role === 'LEAD';
+        const gainMult = isBass ? 1.10 : isLead ? 1.05 : 1.0;
+        return {
+          ...cfg,
+          tractLengthScale: clamp(cfg.tractLengthScale + 0.04, 1.02, 1.35),
+          baseTenseness: clamp(cfg.baseTenseness + 0.06, 0.70, 0.80),
+          gain: clamp(Number((cfg.gain * gainMult).toFixed(2)), 0.2, 1.30),
           pitchShiftSemitones: 0,
         };
       }),

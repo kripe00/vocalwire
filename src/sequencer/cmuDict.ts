@@ -10107,6 +10107,20 @@ bombs:B AA M Z
 dawn's:D AO N Z
 twilight's:T W AY L AY T S
 rockets':R AA K AH T S
+hath:HH AE TH
+christ:K R AY S T
+transfigures:T R AE N S F IH G Y ER Z
+bom:B AA M
+dum:D AH M
+ba:B AA
+da:D AA
+pa:P AA
+kuulu:K UW L UW
+vaan:V AA N
+paasti:P AA S T IY
+ieva:Y EH V AH
+ievan:Y EH V AH N
+oom:UW M
 `;
 
 let parsedMap: Map<string, PhonemeCode[]> | null = null;

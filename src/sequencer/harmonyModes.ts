@@ -9,7 +9,10 @@ export type HarmonyMode =
   | 'octaves'
   | 'drone'
   | 'canon'
-  | 'key-flip';
+  | 'key-flip'
+  | 'groove';
+
+export type GrooveStyle = 'polka' | 'waltz' | 'march' | 'shanty' | 'ballad';
 
 export const HARMONY_MODE_OPTIONS: ReadonlyArray<{
   id: HarmonyMode;
@@ -24,7 +27,70 @@ export const HARMONY_MODE_OPTIONS: ReadonlyArray<{
   { id: 'drone', label: 'Drone', description: 'Continuous deep tonic drone on Bass while upper voices sing melody & lyrics' },
   { id: 'canon', label: 'Canon', description: 'Polyphonic choral round where upper voices echo Lead 2 and 4 beats later over a tonic bass drone' },
   { id: 'key-flip', label: 'Key Flip', description: 'Flip Major <-> Minor key (flattens or raises 3rd, 6th, and 7th degrees) for an instant dark/bright mood change' },
+  { id: 'groove', label: 'Groove', description: 'Genre-tailored rhythmic vocal bass & offbeat accompaniment (oom-pah, waltz, march, shanty, or ballad pulse)' },
 ];
+
+const GROOVE_STYLE_BY_SONG_ID: Record<string, GrooveStyle> = {
+  'ievan-polkka': 'polka',
+  krakevisa: 'polka',
+  'per-spelmann': 'polka',
+  'whiskey-in-the-jar': 'polka',
+  'wild-rover': 'polka',
+  'daisy-bell': 'waltz',
+  'amazing-grace': 'waltz',
+  'star-spangled-banner': 'waltz',
+  'god-save-the-queen': 'waltz',
+  'loch-lomond': 'waltz',
+  greensleeves: 'waltz',
+  'battle-hymn-of-the-republic': 'march',
+  'state-anthem-ussr': 'march',
+  'o-come-all-ye-faithful': 'march',
+  'bruremarsj-fra-lodingen': 'march',
+  'leave-her-johnny': 'shanty',
+  shenandoah: 'shanty',
+  'parting-glass': 'shanty',
+  'auld-lang-syne': 'shanty',
+  'silent-night': 'ballad',
+  'deilig-er-jorden': 'ballad',
+  'deilig-er-den-himmel-bla': 'ballad',
+  'vem-kan-segla': 'ballad',
+  'mellom-bakkar-og-berg': 'ballad',
+};
+
+/**
+ * Resolves the rhythmic accompaniment style best suited to the given song's genre, meter, and tempo.
+ */
+export function resolveGrooveStyle(song: ChoirSong): GrooveStyle {
+  if (GROOVE_STYLE_BY_SONG_ID[song.id]) {
+    return GROOVE_STYLE_BY_SONG_ID[song.id];
+  }
+  if (/\b3\/4\b|\b6\/8\b/i.test(song.subtitle)) {
+    return 'waltz';
+  }
+  if (song.bpm >= 116) {
+    return 'polka';
+  }
+  if (song.bpm >= 88) {
+    return 'march';
+  }
+  return 'ballad';
+}
+
+function sampleTrackMidiAtBeat(notes: NoteEvent[], beat: number): number {
+  if (notes.length === 0) return 48;
+  let candidate = notes[0].midiNote;
+  for (const n of notes) {
+    if (n.startBeat <= beat + 0.001) {
+      candidate = n.midiNote;
+      if (beat < n.startBeat + Math.max(0.1, n.durationBeats)) {
+        return n.midiNote;
+      }
+    } else {
+      break;
+    }
+  }
+  return candidate;
+}
 
 const MAJOR_INTERVALS = [0, 2, 4, 5, 7, 9, 11];
 const MINOR_INTERVALS = [0, 2, 3, 5, 7, 8, 10];
@@ -192,6 +258,164 @@ export function applyHarmonyMode(song: ChoirSong, mode: HarmonyMode): ChoirSong 
   if (leadNotes.length === 0) return song;
 
   const hasSubAtZero = N >= 5 && song.tracks[0].config.role === 'SUB';
+
+  if (mode === 'groove') {
+    if (song.id === 'ievan-polkka') {
+      return song;
+    }
+
+    const style = resolveGrooveStyle(song);
+    const sortedLead = [...leadNotes].sort((a, b) => a.startBeat - b.startBeat);
+    const songStartBeat = sortedLead[0].startBeat;
+    const lastLead = sortedLead[sortedLead.length - 1];
+    const songEndBeat = lastLead.startBeat + Math.max(0.5, lastLead.durationBeats);
+    const isTripleMeter = style === 'waltz' || (style === 'ballad' && /\b3\/4\b|\b6\/8\b/i.test(song.subtitle));
+
+    const updatedTracks = song.tracks.map((track, idx) => {
+      if (idx === N - 1) {
+        return track;
+      }
+
+      const role = track.config.role;
+      const isSub = idx === 0 && (role === 'SUB' || N >= 5);
+      const isBassRole = idx === 0 || (hasSubAtZero && idx === 1) || role === 'SUB' || role === 'BASS';
+      const sortedTrackNotes = [...track.notes].sort((a, b) => a.startBeat - b.startBeat);
+      const minMidi = isSub ? 31 : isBassRole ? 38 : role === 'TENOR' || idx === N - 2 ? 48 : 45;
+      const maxMidi = isSub ? 45 : isBassRole ? 52 : role === 'TENOR' || idx === N - 2 ? 60 : 57;
+
+      const samplePitch = (beat: number, transposeSemitones = 0): number => {
+        const raw = sampleTrackMidiAtBeat(sortedTrackNotes, beat) + transposeSemitones;
+        return foldIntoRange(raw, minMidi, maxMidi);
+      };
+
+      const notes: NoteEvent[] = [];
+      let vocalPattern = 'bom dum';
+
+      if (style === 'polka') {
+        vocalPattern = isBassRole ? 'bom dum' : role === 'TENOR' || idx === N - 2 ? 'pa da' : 'ba da';
+        for (let beat = songStartBeat, step = 0; beat < songEndBeat - 0.15; beat += 1.0, step++) {
+          const isLastStep = beat + 1.0 >= songEndBeat - 0.15;
+          if (isLastStep) {
+            notes.push({
+              startBeat: beat,
+              durationBeats: Math.max(0.6, Math.min(1.8, songEndBeat - beat)),
+              midiNote: samplePitch(beat),
+            });
+          } else if (isBassRole) {
+            const altFifth = step % 2 === 1 ? 7 : 0;
+            notes.push({ startBeat: beat, durationBeats: 0.36, midiNote: samplePitch(beat, altFifth) });
+          } else if (beat + 0.5 < songEndBeat - 0.15) {
+            notes.push({ startBeat: beat + 0.5, durationBeats: 0.32, midiNote: samplePitch(beat + 0.5) });
+          }
+        }
+      } else if (style === 'waltz') {
+        vocalPattern = isBassRole ? 'bom' : role === 'TENOR' || idx === N - 2 ? 'pa da' : 'ba da';
+        for (let bar = songStartBeat; bar < songEndBeat - 0.15; bar += 3.0) {
+          const remaining = songEndBeat - bar;
+          if (remaining <= 1.2) {
+            notes.push({
+              startBeat: bar,
+              durationBeats: Math.max(0.6, remaining),
+              midiNote: samplePitch(bar),
+            });
+            break;
+          }
+          if (isBassRole) {
+            notes.push({
+              startBeat: bar,
+              durationBeats: remaining <= 3.1 ? Math.min(2.4, remaining) : 0.72,
+              midiNote: samplePitch(bar),
+            });
+          } else {
+            if (bar + 1.0 < songEndBeat - 0.15) {
+              notes.push({ startBeat: bar + 1.0, durationBeats: 0.52, midiNote: samplePitch(bar + 1.0) });
+            }
+            if (bar + 2.0 < songEndBeat - 0.15) {
+              notes.push({ startBeat: bar + 2.0, durationBeats: 0.52, midiNote: samplePitch(bar + 2.0) });
+            }
+          }
+        }
+      } else if (style === 'march' || style === 'shanty') {
+        const isMarch = style === 'march';
+        vocalPattern = isBassRole
+          ? 'bom dum'
+          : role === 'TENOR' || idx === N - 2
+            ? isMarch
+              ? 'da ba'
+              : 'pa da'
+            : 'ba da';
+        const bassDur = isMarch ? 0.65 : 0.72;
+        const chordDur = isMarch ? 0.48 : 0.52;
+        for (let beat = songStartBeat, half = 0; beat < songEndBeat - 0.15; beat += 2.0, half++) {
+          const remaining = songEndBeat - beat;
+          if (remaining <= 1.2) {
+            notes.push({ startBeat: beat, durationBeats: Math.max(0.6, remaining), midiNote: samplePitch(beat) });
+            break;
+          }
+          if (isBassRole) {
+            const altFifth = half % 2 === 1 ? 7 : 0;
+            notes.push({
+              startBeat: beat,
+              durationBeats: remaining <= 2.1 ? Math.min(1.8, remaining) : bassDur,
+              midiNote: samplePitch(beat, altFifth),
+            });
+          } else if (beat + 1.0 < songEndBeat - 0.15) {
+            notes.push({ startBeat: beat + 1.0, durationBeats: chordDur, midiNote: samplePitch(beat + 1.0) });
+          }
+        }
+      } else {
+        // 'ballad': warm dum/oom pulse
+        vocalPattern = isBassRole ? 'dum oom' : 'oom';
+        const barLen = isTripleMeter ? 3.0 : 4.0;
+        for (let bar = songStartBeat; bar < songEndBeat - 0.15; bar += barLen) {
+          const remaining = songEndBeat - bar;
+          if (remaining <= 1.4) {
+            notes.push({ startBeat: bar, durationBeats: Math.max(0.7, remaining), midiNote: samplePitch(bar) });
+            break;
+          }
+          if (isBassRole) {
+            notes.push({ startBeat: bar, durationBeats: 0.90, midiNote: samplePitch(bar) });
+            if (!isTripleMeter && bar + 2.0 < songEndBeat - 0.25) {
+              notes.push({
+                startBeat: bar + 2.0,
+                durationBeats: Math.min(0.90, songEndBeat - (bar + 2.0)),
+                midiNote: samplePitch(bar + 2.0),
+              });
+            }
+          } else {
+            const offsets = isTripleMeter ? [1.0, 2.0] : [1.0, 3.0];
+            for (const off of offsets) {
+              if (bar + off < songEndBeat - 0.2) {
+                notes.push({
+                  startBeat: bar + off,
+                  durationBeats: Math.min(0.75, songEndBeat - (bar + off)),
+                  midiNote: samplePitch(bar + off),
+                });
+              }
+            }
+          }
+        }
+      }
+
+      if (notes.length === 0) {
+        notes.push({ startBeat: songStartBeat, durationBeats: 1.0, midiNote: samplePitch(songStartBeat) });
+      }
+
+      return {
+        config: {
+          ...track.config,
+          gain: Math.min(1.25, Number((track.config.gain * (isBassRole ? 1.12 : 1.05)).toFixed(2))),
+        },
+        vocalPattern,
+        notes,
+      };
+    });
+
+    return {
+      ...song,
+      tracks: updatedTracks,
+    };
+  }
 
   if (mode === 'key-flip') {
     const { tonicPc, isMinor } = detectSongKey(song);

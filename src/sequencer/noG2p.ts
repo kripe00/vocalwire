@@ -129,6 +129,7 @@ hør:HH OE RR
 høre:HH OE RR SCH
 hører:HH OE RR SCH RR
 i:IY
+ieva:Y EE V AA
 ikke:IH K SCH
 ild:IH LL
 inn:IH N
@@ -783,6 +784,34 @@ troskap:T RR OO S K AA P
 fat:F AA T
 lommen:LL AO M SCH N
 både:B OA D SCH
+æ:AE
+dæ:D AE
+sæ:S AE
+e:EE
+førr:F OE RR
+vårres:V OA RR SCH S
+staskar:S T AA S K AA RR
+silkefin:S IH LL K SCH F IY N
+bruremarsjen:B RR UU RR SCH M AA SH SCH N
+kjæresten:KJ AE RR SCH S T SCH N
+først:F OE SH T
+lov:LL OA V
+lett:LL EH T
+stort:S T OO RR T
+lykka:LL YY K AA
+skjør:SH OE RR
+blomst:B LL AO M S T
+blomsten:B LL AO M S T SCH N
+visne:V IH S N SCH
+knekk:K N EH K
+brekk:B RR EH K
+lev:LL EE V
+rot:RR OO T
+kjærligheta:KJ AE RR LL IY HH EE T AA
+øyeblikkan:OEY SCH B LL IH K AA N
+vant:V AA N T
+midt:M IH T
+finnes:F IH N SCH S
 `;
 
 let cachedNoDict: Map<string, PhonemeCode[]> | null = null;

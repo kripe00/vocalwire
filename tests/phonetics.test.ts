@@ -18,6 +18,7 @@ import {
   applyHarmonyMode,
   detectSongDiatonicScale,
   detectSongKey,
+  resolveGrooveStyle,
   transposeDiatonicSteps,
 } from '../src/sequencer/harmonyModes';
 import {
@@ -182,7 +183,7 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(wordToPhonemes('braes', 'en').phonemes).toEqual(['B', 'R', 'EY', 'Z']);
     expect(DEMO_SONGS.some((s) => s.id === 'loch-lomond')).toBe(true);
     expect(DEMO_SONGS.some((s) => s.id === 'wild-rover')).toBe(true);
-    expect(DEMO_SONGS).toHaveLength(21);
+    expect(DEMO_SONGS).toHaveLength(24);
     expect(DEMO_SONGS.find((s) => s.id === 'silent-night')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'o-come-all-ye-faithful')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'deilig-er-den-himmel-bla')!.tracks).toHaveLength(5);
@@ -190,6 +191,31 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(DEMO_SONGS.find((s) => s.id === 'state-anthem-ussr')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'star-spangled-banner')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'god-save-the-queen')!.tracks).toHaveLength(5);
+    const battleHymn = DEMO_SONGS.find((s) => s.id === 'battle-hymn-of-the-republic');
+    expect(battleHymn).toBeDefined();
+    expect(battleHymn!.tracks).toHaveLength(5);
+    expect(battleHymn!.defaultLanguage).toBe('en');
+    expect(battleHymn!.tracks[4].notes).toHaveLength(161);
+
+    const ievan = DEMO_SONGS.find((s) => s.id === 'ievan-polkka');
+    expect(ievan).toBeDefined();
+    expect(ievan!.tracks).toHaveLength(5);
+    expect(ievan!.defaultLanguage).toBe('en');
+    expect(ievan!.tracks[4].notes).toHaveLength(256);
+    expect(ievan!.tracks.slice(0, 4).map((t) => t.vocalPattern)).toEqual([
+      'bom dum',
+      'bom dum',
+      'ba da',
+      'pa da',
+    ]);
+    const ievanCompiled = compileChoirScore(ievan!);
+    for (let i = 0; i < 4; i++) {
+      const sylls = new Set(ievanCompiled.tracks[i].spans.map((sp) => sp.syllable).filter(Boolean));
+      expect(sylls.size).toBeGreaterThan(0);
+      for (const s of sylls) {
+        expect(['bom', 'dum', 'ba', 'da', 'pa']).toContain(s);
+      }
+    }
     expect(DEMO_SONGS.some((s) => s.id === 'midnight-barbershop')).toBe(false);
     expect(DEMO_SONGS.some((s) => s.id === 'solaris-awakening')).toBe(false);
     expect(wordToPhonemes('nay', 'en').phonemes).toEqual(['N', 'EY']);
@@ -210,12 +236,12 @@ describe('ChoirScheduler & Demo Songs', () => {
     const partingGlass = DEMO_SONGS.find((s) => s.id === 'parting-glass');
     expect(partingGlass).toBeDefined();
     expect(partingGlass!.tracks).toHaveLength(5);
-    expect(partingGlass!.defaultLanguage).toBeUndefined();
+    expect(partingGlass!.defaultLanguage).toBe('ie');
 
     const leaveHerJohnny = DEMO_SONGS.find((s) => s.id === 'leave-her-johnny');
     expect(leaveHerJohnny).toBeDefined();
     expect(leaveHerJohnny!.tracks).toHaveLength(4);
-    expect(leaveHerJohnny!.defaultLanguage).toBeUndefined();
+    expect(leaveHerJohnny!.defaultLanguage).toBe('ie');
 
     const shenandoah = DEMO_SONGS.find((s) => s.id === 'shenandoah');
     expect(shenandoah).toBeDefined();
@@ -225,7 +251,11 @@ describe('ChoirScheduler & Demo Songs', () => {
     const whiskeyJar = DEMO_SONGS.find((s) => s.id === 'whiskey-in-the-jar');
     expect(whiskeyJar).toBeDefined();
     expect(whiskeyJar!.tracks).toHaveLength(4);
-    expect(whiskeyJar!.defaultLanguage).toBeUndefined();
+    expect(whiskeyJar!.defaultLanguage).toBe('ie');
+
+    expect(DEMO_SONGS.find((s) => s.id === 'wild-rover')!.defaultLanguage).toBe('ie');
+    expect(DEMO_SONGS.find((s) => s.id === 'auld-lang-syne')!.defaultLanguage).toBe('sc');
+    expect(DEMO_SONGS.find((s) => s.id === 'loch-lomond')!.defaultLanguage).toBe('sc');
 
     const greensleeves = DEMO_SONGS.find((s) => s.id === 'greensleeves');
     expect(greensleeves).toBeDefined();
@@ -245,8 +275,64 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(wordToPhonemes('kråka', 'no').phonemes).toEqual(['K', 'RR', 'OA', 'K', 'AA']);
     expect(wordToPhonemes('spelmann', 'no').phonemes).toEqual(['S', 'P', 'EH', 'LL', 'M', 'AA', 'N']);
 
+    // Irish ('ie') and Scottish ('sc') pronunciation transforms
+    expect(wordToPhonemes('rover', 'ie').phonemes).toEqual(['RR', 'OO', 'V', 'AH', 'RR']);
+    expect(wordToPhonemes('wild', 'ie').phonemes).toEqual(['W', 'OY', 'LL', 'D']);
+    expect(wordToPhonemes('the', 'ie').phonemes[0]).toBe('D');
+    expect(wordToPhonemes('glass', 'ie').phonemes).toEqual(['G', 'LL', 'AE', 'S']);
+    expect(wordToPhonemes('day', 'ie').phonemes).toEqual(['D', 'EE']);
+    expect(wordToPhonemes('cup', 'ie').phonemes).toEqual(['K', 'UH', 'P']);
+
+    expect(wordToPhonemes('lomond', 'sc').phonemes).toEqual(['LL', 'OO', 'M', 'AH', 'N', 'D']);
+    expect(wordToPhonemes('auld', 'sc').phonemes).toEqual(['OA', 'L', 'D']);
+    expect(wordToPhonemes('true', 'sc').phonemes).toEqual(['T', 'RR', 'UU']);
+    expect(wordToPhonemes('down', 'sc').phonemes).toEqual(['D', 'UU', 'N']);
+    expect(wordToPhonemes('lang', 'sc').phonemes).toEqual(['LL', 'AA', 'NG']);
+    expect(wordToPhonemes('never', 'sc').phonemes).toEqual(['N', 'EH', 'V', 'EH', 'RR']);
+
+    for (const celticId of ['auld-lang-syne', 'loch-lomond', 'wild-rover', 'parting-glass']) {
+      const song = DEMO_SONGS.find((s) => s.id === celticId)!;
+      const lang = song.defaultLanguage!;
+      const leadTrack = song.tracks[song.tracks.length - 1];
+      const expectedSylls = leadTrack.notes.filter((n) => !n.melisma).length;
+      expect(parseLyricsToSyllables(song.lyrics, lang).syllables.length).toBe(expectedSylls);
+      const compiled = compileChoirScore(song, undefined, song.lyrics, undefined, lang);
+      expect(compiled.tracks.length).toBe(song.tracks.length);
+    }
+
+    // Scottish word-final RR emits a multi-tap Highland trill (e.g. "dear")
+    const auldSong = DEMO_SONGS.find((s) => s.id === 'auld-lang-syne')!;
+    const auldCompiled = compileChoirScore(auldSong, undefined, auldSong.lyrics, 48000, 'sc');
+    const auldLeadSpans = auldCompiled.tracks[auldCompiled.tracks.length - 1].spans;
+    const dearRrSpans = auldLeadSpans.filter((sp) => sp.word === 'dear' && sp.phoneme === 'RR');
+    expect(dearRrSpans.length).toBeGreaterThanOrEqual(4);
+
+    // Russian ('ru') Red Army accent transforms + USSR anthem defaultLanguage
+    const ussrSong = DEMO_SONGS.find((s) => s.id === 'state-anthem-ussr')!;
+    expect(ussrSong.defaultLanguage).toBe('ru');
+    expect(wordToPhonemes('we', 'ru').phonemes[0]).toBe('V');
+    expect(wordToPhonemes('the', 'ru').phonemes[0]).toBe('Z');
+    const withRu = wordToPhonemes('with', 'ru').phonemes;
+    expect(withRu.slice(0, 2)).toEqual(['V', 'IY']);
+    expect(['S', 'Z']).toContain(withRu[2]);
+    expect(wordToPhonemes('land', 'ru').phonemes).toEqual(['L', 'EH', 'N', 'T']);
+    expect(wordToPhonemes('strong', 'ru').phonemes.slice(-2)).toEqual(['N', 'K']);
+    expect(wordToPhonemes('hail', 'ru').phonemes[0]).toBe('K');
+    expect(wordToPhonemes('men', 'ru').phonemes).toEqual(['M', 'Y', 'EH', 'N']);
+    expect(wordToPhonemes('forever', 'ru').phonemes).toContain('RR');
+
+    const ussrExpectedSylls = ussrSong.tracks[ussrSong.tracks.length - 1].notes.filter((n) => !n.melisma).length;
+    expect(parseLyricsToSyllables(ussrSong.lyrics, 'ru').syllables.length).toBe(ussrExpectedSylls);
+    const ussrCompiled = compileChoirScore(ussrSong, undefined, ussrSong.lyrics, 48000, 'ru');
+    expect(ussrCompiled.tracks).toHaveLength(5);
+    const ussrLeadSpans = ussrCompiled.tracks[4].spans;
+    const foreverRrSpans = ussrLeadSpans.filter((sp) => sp.word === 'forever' && sp.phoneme === 'RR');
+    expect(foreverRrSpans.length).toBeGreaterThanOrEqual(6);
+
     for (const song of DEMO_SONGS) {
-      const expectedCount = song.tracks[0].notes.filter((n) => !n.melisma).length;
+      const leadTrack =
+        song.tracks.find((t) => t.config.role === 'LEAD') ?? song.tracks[song.tracks.length - 1];
+      const expectedCount = leadTrack.notes.filter((n) => !n.melisma).length;
       const parsed = parseLyricsToSyllables(song.lyrics);
       expect(parsed.syllables.length).toBe(expectedCount);
 
@@ -254,8 +340,10 @@ describe('ChoirScheduler & Demo Songs', () => {
       expect(score.tracks.length).toBe(song.tracks.length);
       expect(score.lyricEvents.length).toBeGreaterThan(10);
 
-      for (const track of score.tracks) {
-        expect(track.spans.length).toBeGreaterThanOrEqual(expectedCount);
+      for (let tIdx = 0; tIdx < score.tracks.length; tIdx++) {
+        const track = score.tracks[tIdx];
+        const minTrackCount = song.tracks[tIdx].notes.filter((n) => !n.melisma).length;
+        expect(track.spans.length).toBeGreaterThanOrEqual(minTrackCount);
         for (let i = 1; i < track.spans.length; i++) {
           expect(track.spans[i].startSample).toBeGreaterThanOrEqual(track.spans[i - 1].endSample);
           expect(track.spans[i].endSample).toBeGreaterThan(track.spans[i].startSample);
@@ -263,14 +351,19 @@ describe('ChoirScheduler & Demo Songs', () => {
       }
 
       expect(song.norwegianLyrics).toBeTruthy();
-      const expectedNoCount = (song.norwegianTracks ?? song.tracks)[0].notes.filter((n) => !n.melisma).length;
+      const noSourceTracks = song.norwegianTracks ?? song.tracks;
+      const noLeadTrack =
+        noSourceTracks.find((t) => t.config.role === 'LEAD') ?? noSourceTracks[noSourceTracks.length - 1];
+      const expectedNoCount = noLeadTrack.notes.filter((n) => !n.melisma).length;
       const parsedNo = parseLyricsToSyllables(song.norwegianLyrics!, 'no');
       expect(parsedNo.syllables.length).toBe(expectedNoCount);
 
       const scoreNo = compileChoirScore(song, undefined, song.norwegianLyrics, undefined, 'no');
-      expect(scoreNo.tracks.length).toBe((song.norwegianTracks ?? song.tracks).length);
-      for (const track of scoreNo.tracks) {
-        expect(track.spans.length).toBeGreaterThanOrEqual(expectedNoCount);
+      expect(scoreNo.tracks.length).toBe(noSourceTracks.length);
+      for (let tIdx = 0; tIdx < scoreNo.tracks.length; tIdx++) {
+        const track = scoreNo.tracks[tIdx];
+        const minNoTrackCount = noSourceTracks[tIdx].notes.filter((n) => !n.melisma).length;
+        expect(track.spans.length).toBeGreaterThanOrEqual(minNoTrackCount);
         for (let i = 1; i < track.spans.length; i++) {
           expect(track.spans[i].startSample).toBeGreaterThanOrEqual(track.spans[i - 1].endSample);
           expect(track.spans[i].endSample).toBeGreaterThan(track.spans[i].startSample);
@@ -543,6 +636,72 @@ describe('ChoirScheduler & Demo Songs', () => {
       69, 65, 67, 69, 65, 67, 69, 67, 65, 64, 65,
       64, 61, 62, 62, 69, 69, 65, 64, 61, 62,
     ]);
+  });
+
+  it('preserves authentic A–B–A two-part harmony, Nordnorsk diction, and G Major key for Bruremarsj fra Lødingen', () => {
+    const song = DEMO_SONGS.find((s) => s.id === 'bruremarsj-fra-lodingen');
+    expect(song).toBeDefined();
+    expect(song!.tracks).toHaveLength(5);
+    expect(song!.defaultLanguage).toBe('no');
+    expect(song!.bpm).toBe(84);
+
+    const [sub, bass, bari, tenor, lead] = song!.tracks.map((t) => t.notes);
+    expect(lead).toHaveLength(209);
+    expect(lead.filter((n) => !n.melisma)).toHaveLength(203);
+
+    const lastLead = lead[lead.length - 1];
+    expect(lastLead.startBeat + lastLead.durationBeats).toBe(120);
+
+    // Exact opening A-part Lead melody (pickup + Bars 2–5)
+    expect(lead.slice(0, 16).map((n) => n.midiNote)).toEqual([
+      59, 59, 62, 67, 67, 66, 67, 69, 69, 69, 71, 72, 71, 67, 66, 67,
+    ]);
+
+    // Exact "Øy-e-blik-kan" E-major Scotch-snap motif (Bar 50)
+    expect(lead.slice(119, 123).map((n) => n.midiNote)).toEqual([71, 68, 68, 64]);
+
+    // Authentic 2nd-voice Tenor chromatic harmonies (D#4, C#4, G#4)
+    const tenorPitches = new Set(tenor.map((n) => n.midiNote));
+    expect(tenorPitches.has(63)).toBe(true);
+    expect(tenorPitches.has(61)).toBe(true);
+    expect(tenorPitches.has(68)).toBe(true);
+
+    // Strict monotonic voicing across all 209 chord events
+    expect(sub).toHaveLength(209);
+    expect(bass).toHaveLength(209);
+    expect(bari).toHaveLength(209);
+    expect(tenor).toHaveLength(209);
+    for (let i = 0; i < lead.length; i++) {
+      expect(sub[i].midiNote).toBeLessThan(bass[i].midiNote);
+      expect(bass[i].midiNote).toBeLessThan(bari[i].midiNote);
+      expect(bari[i].midiNote).toBeLessThan(tenor[i].midiNote);
+      expect(tenor[i].midiNote).toBeLessThanOrEqual(lead[i].midiNote);
+    }
+
+    // Nordnorsk dictionary entries and hyphenated syllable counts
+    for (const w of [
+      'æ',
+      'dæ',
+      'sæ',
+      'førr',
+      'vårres',
+      'bruremarsjen',
+      'øyeblikkan',
+      'kjærligheta',
+      'staskar',
+    ]) {
+      const res = wordToPhonemes(w, 'no');
+      expect(res.source).toBe('dict');
+      for (const ph of res.phonemes) {
+        expect(VALID_PHONEMES.has(ph)).toBe(true);
+      }
+    }
+    expect(syllabifyWord('bru-re-marsj-en', 0, 0, 'no')).toHaveLength(4);
+    expect(syllabifyWord('øy-e-blik-kan', 0, 0, 'no')).toHaveLength(4);
+    expect(syllabifyWord('kjær-lig-he-ta', 0, 0, 'no')).toHaveLength(4);
+
+    expect(resolveGrooveStyle(song!)).toBe('march');
+    expect(detectSongKey(song!)).toMatchObject({ tonicPc: 7, isMinor: false });
   });
 });
 
@@ -1183,10 +1342,10 @@ describe('MIDI Importer', () => {
       expect(/[æøåÆØÅ]/.test(label)).toBe(false);
     }
 
-    expect(CHOIR_PRESET_OPTIONS).toHaveLength(8);
+    expect(CHOIR_PRESET_OPTIONS).toHaveLength(9);
     expect(SPACE_PRESET_OPTIONS).toHaveLength(5);
     expect(STYLE_PRESET_OPTIONS).toHaveLength(6);
-    expect(HARMONY_MODE_OPTIONS).toHaveLength(8);
+    expect(HARMONY_MODE_OPTIONS).toHaveLength(9);
     expect(SURPRISE_COMBOS).toHaveLength(8);
 
     const loch = DEMO_SONGS.find((s) => s.id === 'loch-lomond')!;
@@ -1239,6 +1398,32 @@ describe('MIDI Importer', () => {
     const canonScore = compileChoirScore(canon, loch.bpm, loch.lyrics, 48000, 'en');
     expect(canonScore.tracks.length).toBe(loch.tracks.length);
 
+    // Groove mode: genre-tailored rhythmic bassing + offbeat accompaniment with Lead untouched
+    const daisy = DEMO_SONGS.find((s) => s.id === 'daisy-bell')!;
+    expect(resolveGrooveStyle(daisy)).toBe('waltz');
+    const daisyGroove = applyHarmonyMode(daisy, 'groove');
+    expect(daisyGroove.tracks[0].vocalPattern).toBe('bom');
+    expect(daisyGroove.tracks[1].vocalPattern).toBe('ba da');
+    expect(daisyGroove.tracks[2].vocalPattern).toBe('pa da');
+    expect(daisyGroove.tracks[3].notes).toEqual(daisy.tracks[3].notes);
+    const daisyGrooveScore = compileChoirScore(daisyGroove, daisy.bpm, daisy.lyrics, 48000, 'en');
+    expect(daisyGrooveScore.tracks).toHaveLength(daisy.tracks.length);
+
+    const battle = DEMO_SONGS.find((s) => s.id === 'battle-hymn-of-the-republic')!;
+    expect(resolveGrooveStyle(battle)).toBe('march');
+    const battleGroove = applyHarmonyMode(battle, 'groove');
+    expect(compileChoirScore(battleGroove).tracks).toHaveLength(battle.tracks.length);
+
+    const silent = DEMO_SONGS.find((s) => s.id === 'silent-night')!;
+    expect(resolveGrooveStyle(silent)).toBe('ballad');
+    const silentGroove = applyHarmonyMode(silent, 'groove');
+    expect(silentGroove.tracks[0].vocalPattern).toBe('dum oom');
+    expect(silentGroove.tracks[2].vocalPattern).toBe('oom');
+    expect(compileChoirScore(silentGroove).tracks).toHaveLength(silent.tracks.length);
+
+    expect(resolveGrooveStyle(DEMO_SONGS.find((s) => s.id === 'wild-rover')!)).toBe('polka');
+    expect(resolveGrooveStyle(DEMO_SONGS.find((s) => s.id === 'leave-her-johnny')!)).toBe('shanty');
+
     // Every preset & combo resolves deterministically to valid options
     for (const opt of CHOIR_PRESET_OPTIONS) {
       const state = buildChoirPresetState(loch, opt.id);
@@ -1246,6 +1431,10 @@ describe('MIDI Importer', () => {
       expect(SPACE_PRESET_OPTIONS.some((s) => s.id === state.spacePreset)).toBe(true);
       expect(STYLE_PRESET_OPTIONS.some((s) => s.id === state.stylePreset)).toBe(true);
     }
+    const redArmyState = buildChoirPresetState(loch, 'red-army');
+    expect(redArmyState.language).toBe('ru');
+    expect(redArmyState.outfitTheme).toBe('red-army');
+    expect(redArmyState.globalPitchSemitones).toBe(-2);
     for (const opt of SPACE_PRESET_OPTIONS) {
       const p = getSpacePresetParams(opt.id);
       expect(p.reverbMix).toBeGreaterThan(0);

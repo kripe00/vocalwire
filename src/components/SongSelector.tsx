@@ -295,7 +295,13 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
               className={`font-mono text-[10px] px-1.5 py-0.5 rounded border ${
                 language === 'no'
                   ? 'bg-[#5ea88a]/15 text-[#88cfb2] border-[#5ea88a]/35'
-                  : 'bg-[#5b9bd5]/14 text-[#9ac7ee] border-[#5b9bd5]/30'
+                  : language === 'ie'
+                    ? 'bg-[#34d399]/15 text-[#6ee7b7] border-[#34d399]/35'
+                    : language === 'sc'
+                      ? 'bg-[#818cf8]/15 text-[#a5b4fc] border-[#818cf8]/35'
+                      : language === 'ru'
+                        ? 'bg-[#e05263]/15 text-[#f59aa6] border-[#e05263]/35'
+                        : 'bg-[#5b9bd5]/14 text-[#9ac7ee] border-[#5b9bd5]/30'
               }`}
             >
               {language.toUpperCase()}

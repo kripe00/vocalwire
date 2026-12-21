@@ -98,6 +98,7 @@ export interface VoiceTrackDefinition {
   notes: NoteEvent[];
   drone?: boolean;
   canonDelayBeats?: number;
+  vocalPattern?: string;
 }
 
 export interface ChoirSong {
@@ -161,33 +162,67 @@ function emitConsonantSpans(
   isCoda: boolean,
   sampleRate: number,
   gainScale = 1.0,
+  strongCodaTrill = false,
+  heavyRussianTrill = false,
 ): void {
   const built = buildTargetForPhoneme(ph, pitchHz, coarticulateVowel);
   const cat = PHONEME_TABLE[ph]?.category;
 
   if (ph === 'RR' && durSamples >= Math.round(0.030 * sampleRate)) {
+    const isStrongCoda = strongCodaTrill && isCoda && syll.isWordEnd;
     const phases: Array<[number, number, number]> =
-      isOnset && syll.isWordStart && durSamples >= Math.round(0.068 * sampleRate)
+      heavyRussianTrill && isStrongCoda && durSamples >= Math.round(0.124 * sampleRate)
         ? (() => {
-            const tap1 = Math.round(0.018 * sampleRate);
-            const open1 = Math.round(0.020 * sampleRate);
-            const tap2 = Math.round(0.018 * sampleRate);
-            const open2 = Math.max(1, durSamples - tap1 - open1 - tap2);
+            const tap = Math.round(0.016 * sampleRate);
+            const open = Math.round(0.016 * sampleRate);
+            const open4 = Math.max(1, durSamples - tap * 4 - open * 3);
             return [
-              [tap1, 0.08, 0.08],
-              [open1, 0.72, 0.96],
-              [tap2, 0.08, 0.08],
-              [open2, 0.78, 0.98],
+              [tap, 0.05, 0.05],
+              [open, 0.74, 0.98],
+              [tap, 0.05, 0.05],
+              [open, 0.76, 0.98],
+              [tap, 0.05, 0.05],
+              [open, 0.78, 0.98],
+              [tap, 0.05, 0.05],
+              [open4, 0.80, 0.98],
             ];
           })()
-        : (() => {
-            const tapDur = Math.round(0.019 * sampleRate);
-            const openDur = Math.max(1, durSamples - tapDur);
-            return [
-              [tapDur, 0.08, 0.08],
-              [openDur, 0.75, 0.96],
-            ];
-          })();
+        : ((heavyRussianTrill && isOnset && syll.isWordStart && durSamples >= Math.round(0.088 * sampleRate)) ||
+            (isStrongCoda && durSamples >= Math.round(0.092 * sampleRate)))
+          ? (() => {
+              const tap = Math.round(heavyRussianTrill ? 0.016 * sampleRate : 0.018 * sampleRate);
+              const open = Math.round(heavyRussianTrill ? 0.016 * sampleRate : 0.019 * sampleRate);
+              const open3 = Math.max(1, durSamples - tap * 3 - open * 2);
+              return [
+                [tap, 0.06, 0.06],
+                [open, 0.74, 0.98],
+                [tap, 0.06, 0.06],
+                [open, 0.76, 0.98],
+                [tap, 0.06, 0.06],
+                [open3, 0.80, 0.98],
+              ];
+            })()
+          : ((isOnset && syll.isWordStart) || isStrongCoda) && durSamples >= Math.round(0.058 * sampleRate)
+            ? (() => {
+                const tap1 = Math.round(0.018 * sampleRate);
+                const open1 = Math.round(0.020 * sampleRate);
+                const tap2 = Math.round(0.018 * sampleRate);
+                const open2 = Math.max(1, durSamples - tap1 - open1 - tap2);
+                return [
+                  [tap1, 0.07, 0.07],
+                  [open1, 0.72, 0.96],
+                  [tap2, 0.07, 0.07],
+                  [open2, 0.78, 0.98],
+                ];
+              })()
+            : (() => {
+                const tapDur = Math.round(0.019 * sampleRate);
+                const openDur = Math.max(1, durSamples - tapDur);
+                return [
+                  [tapDur, 0.08, 0.08],
+                  [openDur, 0.75, 0.96],
+                ];
+              })();
 
     let rrCursor = startSample;
     for (const [phaseDur, diameter, voicing] of phases) {
@@ -490,6 +525,14 @@ export function compileChoirScore(
               ? OOH_SYLLABLE
               : null;
 
+    const trackPatternSylls =
+      trackForcedVocalise === null && track.vocalPattern && track.vocalPattern.trim().length > 0
+        ? parseLyricsToSyllables(track.vocalPattern, 'en').syllables.map((s) => ({
+            ...s,
+            phraseIndex: -1,
+          }))
+        : null;
+
     const noteMeta = noteBounds.map((nb, nIdx) => {
       let isMelisma = nb.melisma && syllCursor >= 0;
       let syll: Syllable;
@@ -499,6 +542,15 @@ export function compileChoirScore(
         syll = trackForcedVocalise;
         isMelisma = isTrackDrone ? nIdx > 0 : nb.melisma && nIdx > 0;
         prevSyll = null;
+      } else if (trackPatternSylls !== null && trackPatternSylls.length > 0) {
+        if (!isMelisma) {
+          syllCursor++;
+        }
+        syll = trackPatternSylls[syllCursor % trackPatternSylls.length];
+        prevSyll =
+          !isMelisma && syllCursor > 0
+            ? trackPatternSylls[(syllCursor - 1) % trackPatternSylls.length]
+            : null;
       } else if (timedLrc) {
         const noteSec = Math.max(0, nb.start / sampleRate - canonDelaySec);
         let lineIdx = -1;
@@ -553,7 +605,9 @@ export function compileChoirScore(
 
       const nextSyllIsHold = trackForcedVocalise !== null
         ? isTrackDrone && nIdx + 1 < noteBounds.length
-        : timedLrc
+        : trackPatternSylls !== null
+          ? false
+          : timedLrc
           ? Boolean(
               activeLrcLineIdx >= 0 &&
                 activeLrcLineIdx < effectiveLrcLines.length &&
@@ -568,11 +622,12 @@ export function compileChoirScore(
       const gapBefore = nb.start - prevEnd;
 
       const onsetScale = syll.isWordStart ? 1.0 : 0.88;
+      const heavyRussianTrill = language === 'ru';
       const desiredOnsetDurs = isMelisma
         ? []
         : syll.onset.map((ph, c) =>
             syll.isWordStart && c === 0 && ph === 'RR'
-              ? Math.round(0.088 * sampleRate)
+              ? Math.round((heavyRussianTrill ? 0.105 : 0.088) * sampleRate)
               : Math.round(phonemeDurationSec(ph, true) * onsetScale * sampleRate),
           );
       const desiredOnsetDur = desiredOnsetDurs.reduce((acc, d) => acc + d, 0);
@@ -694,6 +749,8 @@ export function compileChoirScore(
             false,
             sampleRate,
             syllGain,
+            false,
+            language === 'ru',
           );
           cursor += dur;
         }
@@ -720,9 +777,15 @@ export function compileChoirScore(
       const activeCoda = nextIsMelisma ? [] : syll.coda;
       const codaCount = activeCoda.length;
       const codaScale = syll.isWordEnd ? 1.0 : 0.78;
-      const desiredCodaDurs = activeCoda.map((ph) =>
-        Math.round(phonemeDurationSec(ph, false) * codaScale * sampleRate),
-      );
+      const strongCodaTrill = language === 'sc' || language === 'ie' || language === 'ru';
+      const desiredCodaDurs = activeCoda.map((ph) => {
+        if (ph === 'RR' && syll.isWordEnd) {
+          if (language === 'ru') return Math.round(0.145 * sampleRate);
+          if (language === 'sc') return Math.round(0.118 * sampleRate);
+          if (language === 'ie') return Math.round(0.086 * sampleRate);
+        }
+        return Math.round(phonemeDurationSec(ph, false) * codaScale * sampleRate);
+      });
       const desiredCodaDur = desiredCodaDurs.reduce((acc, d) => acc + d, 0);
       const codaInNote = codaCount > 0 ? Math.min(desiredCodaDur, Math.round(effectiveNoteLen * 0.34)) : 0;
       const codaInGap =
@@ -810,6 +873,8 @@ export function compileChoirScore(
             true,
             sampleRate,
             syllGain,
+            strongCodaTrill,
+            language === 'ru',
           );
           cursor += dur;
         }

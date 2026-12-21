@@ -36,7 +36,7 @@ const PHONEME_FORMANTS: Partial<Record<PhonemeCode, FormantTuple>> = {
   L: [360, 70, 1080, 100, 2650, 150, 3520, 210],
   LL: [345, 68, 1620, 100, 2680, 145, 3550, 210],
   R: [420, 70, 1280, 100, 1650, 120, 3250, 195],
-  RR: [380, 75, 1560, 110, 2400, 145, 3440, 210],
+  RR: [380, 75, 1420, 105, 1850, 130, 3380, 210],
   W: [300, 60, 760, 90, 2220, 135, 3300, 200],
   Y: [265, 55, 2320, 95, 3000, 140, 3650, 210],
   M: [260, 88, 980, 195, 2200, 260, 3350, 320],
@@ -134,6 +134,9 @@ export class FormantClarifier {
   private currGain = 0;
   private currComp = 1.0;
   private currD2Coeff = 0.72;
+  private sweepDamp1 = 0;
+  private sweepDamp2 = 0;
+  private sweepDamp3 = 0;
 
   private controlCounter = 0;
 
@@ -168,6 +171,9 @@ export class FormantClarifier {
     this.currGain = 0;
     this.currComp = 1.0;
     this.currD2Coeff = 0.72;
+    this.sweepDamp1 = 0;
+    this.sweepDamp2 = 0;
+    this.sweepDamp3 = 0;
     this.controlCounter = 0;
     this.updateCoefficients();
   }
@@ -176,25 +182,28 @@ export class FormantClarifier {
     const maxFreq = this.sampleRate * 0.42;
 
     const f1 = clamp(this.currF1, 145, maxFreq);
-    const r1 = Math.exp(this.minusPiOverSr * clamp(this.currBw1, 35, 350));
+    const bw1 = clamp(this.currBw1 + this.sweepDamp1 * 3.5, 62, 380);
+    const r1 = Math.exp(this.minusPiOverSr * bw1);
     this.a1_1 = -2 * r1 * Math.cos(this.twoPiOverSr * f1);
     this.a2_1 = r1 * r1;
     this.b0_1 = 1 + this.a1_1 + this.a2_1;
 
     const f2 = clamp(this.currF2, 500, maxFreq);
-    const r2 = Math.exp(this.minusPiOverSr * clamp(this.currBw2, 45, 450));
+    const bw2 = clamp(this.currBw2 + this.sweepDamp2 * 4.5, 92, 480);
+    const r2 = Math.exp(this.minusPiOverSr * bw2);
     this.a1_2 = -2 * r2 * Math.cos(this.twoPiOverSr * f2);
     this.a2_2 = r2 * r2;
     this.b0_2 = 1 + this.a1_2 + this.a2_2;
 
     const f3 = clamp(this.currF3, 1200, maxFreq);
-    const r3 = Math.exp(this.minusPiOverSr * clamp(this.currBw3, 60, 600));
+    const bw3 = clamp(this.currBw3 + this.sweepDamp3 * 4.5, 130, 620);
+    const r3 = Math.exp(this.minusPiOverSr * bw3);
     this.a1_3 = -2 * r3 * Math.cos(this.twoPiOverSr * f3);
     this.a2_3 = r3 * r3;
     this.b0_3 = 1 + this.a1_3 + this.a2_3;
 
     const f4 = clamp(this.currF4, 2400, maxFreq);
-    const r4 = Math.exp(this.minusPiOverSr * clamp(this.currBw4, 80, 650));
+    const r4 = Math.exp(this.minusPiOverSr * clamp(this.currBw4, 110, 650));
     this.a1_4 = -2 * r4 * Math.cos(this.twoPiOverSr * f4);
     this.a2_4 = r4 * r4;
     this.b0_4 = 1 + this.a1_4 + this.a2_4;
@@ -219,7 +228,7 @@ export class FormantClarifier {
     dictionClarity: number,
     pitchHz = 160,
   ): number {
-    if ((this.controlCounter & 15) === 0) {
+    if ((this.controlCounter & 3) === 0) {
       const code = phoneme as PhonemeCode;
       const base = PHONEME_FORMANTS[code];
       const hasPhoneme = base !== undefined;
@@ -267,7 +276,7 @@ export class FormantClarifier {
         code === 'L' ||
         code === 'Y' ||
         code === 'W';
-      const alpha = isLocus ? 0.24 : isTapR ? 0.22 : isFastConsonant ? 0.18 : 0.052;
+      const alpha = isLocus ? 0.068 : isTapR ? 0.062 : isFastConsonant ? 0.050 : 0.014;
       if (isTapClosure) {
         tf1 = 240;
         tf2 = 1680;
@@ -279,14 +288,25 @@ export class FormantClarifier {
         !isLocus && !isTapClosure && pitchHz > scaledF1 * 0.92
           ? Math.min(scaledF2 * 0.78, Math.max(scaledF1, pitchHz * 0.96))
           : scaledF1;
-      this.currF1 += (tunedF1 - this.currF1) * alpha;
+      const df1 = clamp((tunedF1 - this.currF1) * alpha, -18, 18);
+      const df2 = clamp((scaledF2 - this.currF2) * alpha, -42, 42);
+      const df3 = clamp((tf3 * invScale - this.currF3) * alpha, -55, 55);
+      const df4 = clamp((tf4 * invScale - this.currF4) * alpha, -65, 65);
+      this.currF1 += df1;
       this.currBw1 += (tbw1 * bwTighten - this.currBw1) * alpha;
-      this.currF2 += (scaledF2 - this.currF2) * alpha;
+      this.currF2 += df2;
       this.currBw2 += (tbw2 * bwTighten - this.currBw2) * alpha;
-      this.currF3 += (tf3 * invScale - this.currF3) * alpha;
+      this.currF3 += df3;
       this.currBw3 += (tbw3 * bwTighten - this.currBw3) * alpha;
-      this.currF4 += (tf4 * invScale - this.currF4) * alpha;
+      this.currF4 += df4;
       this.currBw4 += (tbw4 - this.currBw4) * alpha;
+
+      const absDf1 = Math.abs(df1);
+      const absDf2 = Math.abs(df2);
+      const absDf3 = Math.abs(df3);
+      this.sweepDamp1 += (absDf1 - this.sweepDamp1) * (absDf1 > this.sweepDamp1 ? 0.35 : 0.06);
+      this.sweepDamp2 += (absDf2 - this.sweepDamp2) * (absDf2 > this.sweepDamp2 ? 0.35 : 0.06);
+      this.sweepDamp3 += (absDf3 - this.sweepDamp3) * (absDf3 > this.sweepDamp3 ? 0.35 : 0.06);
 
       const pitchComp = clamp(Math.pow(150 / Math.max(40, pitchHz), 0.48), 0.62, 1.85);
       const targetComp =
@@ -308,10 +328,10 @@ export class FormantClarifier {
             ? clamp(voicing, 0, 1) * 0.42
             : clamp(voicing, 0, 1) * (isNasal ? 0.58 : 1.0)
         : 0.0;
-      const gainAlpha = isTapR ? 0.42 : 0.14;
+      const gainAlpha = isTapR ? 0.13 : 0.038;
       this.currGain += (targetGain - this.currGain) * gainAlpha;
       const targetD2 = 0.72 - 0.30 * clamp((effectiveTractScale - 1.05) / 0.25, 0, 1);
-      this.currD2Coeff += (targetD2 - this.currD2Coeff) * 0.10;
+      this.currD2Coeff += (targetD2 - this.currD2Coeff) * 0.026;
       this.updateCoefficients();
     }
     this.controlCounter++;

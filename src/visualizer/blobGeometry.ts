@@ -381,41 +381,41 @@ export function computeBlobMouthPose(params: BlobMouthInput): BlobMouthPose {
 
   if (isBilabial || (lipAp < 0.16 && jawRaw < 0.26)) {
     return {
-      width: 0.195,
+      width: 0.205,
       height: 0.018,
       roundness: 0.08,
-      protrusion: 0.018,
+      protrusion: 0.022,
       closedRatio: 1.0,
       tongueLift: 0.15,
       tongueForward: 0.4,
       teethReveal: 0,
-      smileCurve: 0.12,
-      cheekPuff: isPlosive ? 0.55 : 0.25,
-      jawBulge: 0.05,
+      smileCurve: 0.14,
+      cheekPuff: isPlosive ? 0.68 : 0.34,
+      jawBulge: 0.06,
     };
   }
 
-  const openFactor = clamp((jawRaw - 0.08) * 0.72 + Math.max(0, lipAp - 0.25) * 0.25, 0.08, 1.0);
-  let width = 0.21 + openFactor * 0.09;
-  let height = 0.06 + openFactor * 0.26;
+  const openFactor = clamp((jawRaw - 0.08) * 0.78 + Math.max(0, lipAp - 0.22) * 0.28, 0.08, 1.0);
+  let width = 0.21 + openFactor * 0.10;
+  let height = 0.06 + openFactor * 0.285;
   let roundness = clamp(prot * 0.85, 0, 1);
-  let protrusion = clamp(prot * 0.055, 0, 0.075);
-  let smileCurve = mood === 'happy' ? 0.26 : 0.14;
+  let protrusion = clamp(prot * 0.058, 0, 0.08);
+  let smileCurve = mood === 'happy' ? 0.32 : 0.16;
 
   if (isRounded || prot > 0.38) {
-    width = 0.13 + openFactor * 0.07;
-    height = 0.12 + openFactor * 0.16;
-    roundness = clamp(Math.max(roundness, 0.82), 0, 1);
-    protrusion = Math.max(protrusion, 0.048);
-    smileCurve = 0.05;
+    width = 0.125 + openFactor * 0.072;
+    height = 0.125 + openFactor * 0.175;
+    roundness = clamp(Math.max(roundness, 0.86), 0, 1);
+    protrusion = Math.max(protrusion, 0.056);
+    smileCurve = 0.04;
   } else if (isSpread || (tFront > 0.52 && prot < 0.25)) {
-    width = 0.27 + openFactor * 0.09;
-    height = 0.06 + openFactor * 0.13;
-    roundness = 0.22;
-    smileCurve = mood === 'happy' ? 0.45 : 0.34;
+    width = 0.285 + openFactor * 0.10;
+    height = 0.06 + openFactor * 0.135;
+    roundness = 0.20;
+    smileCurve = mood === 'happy' ? 0.52 : 0.39;
   }
 
-  const cheekPuff = clamp(energy * 0.32 + turb * 0.35 + (mood === 'happy' ? 0.1 : 0), 0, 0.55);
+  const cheekPuff = clamp(energy * 0.38 + turb * 0.38 + (mood === 'happy' ? 0.12 : 0), 0, 0.62);
   const jawBulge = clamp((height - 0.08) * 2.8 + energy * 0.22, 0, 0.9);
 
   return {

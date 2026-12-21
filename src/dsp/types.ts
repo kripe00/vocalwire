@@ -29,7 +29,7 @@ export const MAX_VOICES = 6;
  */
 export const TELEMETRY_STRIDE = 160;
 
-export type LanguageCode = 'en' | 'no';
+export type LanguageCode = 'en' | 'ie' | 'sc' | 'ru' | 'no';
 export type MetronomeMode = 'off' | 'visual' | 'click';
 
 export type PhonemeCode =

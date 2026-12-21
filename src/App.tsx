@@ -328,7 +328,7 @@ export const App: React.FC = () => {
         lyrics.trim() === activeSong.norwegianLyrics.trim();
       if (nextLang === 'no' && isDefaultEn && activeSong.norwegianLyrics) {
         setLyrics(activeSong.norwegianLyrics);
-      } else if (nextLang === 'en' && isDefaultNo) {
+      } else if (nextLang !== 'no' && isDefaultNo) {
         setLyrics(activeSong.lyrics);
       }
     },
@@ -584,6 +584,12 @@ export const App: React.FC = () => {
       setDictionClarity(nextState.dictionClarity);
       setGlobalPitchSemitones(nextState.globalPitchSemitones);
       setVoiceConfigs(nextState.voiceConfigs);
+      if (nextState.language) {
+        handleChangeLanguage(nextState.language);
+      }
+      if (nextState.outfitTheme) {
+        setOutfitTheme(nextState.outfitTheme);
+      }
       nextState.voiceConfigs.forEach((cfg, idx) => {
         controller.setVoiceControl({
           voiceIndex: idx,
@@ -593,7 +599,7 @@ export const App: React.FC = () => {
         });
       });
     },
-    [activeSong, controller],
+    [activeSong, controller, handleChangeLanguage],
   );
 
   const handleSelectChoirPreset = useCallback(
@@ -632,8 +638,9 @@ export const App: React.FC = () => {
     setVocaliseMode('text');
     setOutfitTheme('auto');
     applyPresetToState('standard');
+    handleChangeLanguage(activeSong.defaultLanguage ?? 'en');
     setActiveSurpriseName(null);
-  }, [applyPresetToState]);
+  }, [activeSong.defaultLanguage, applyPresetToState, handleChangeLanguage]);
 
   const voiceRackItems: VoiceRackItemState[] = useMemo(() => {
     return voiceConfigs.map((v) => {

@@ -122,6 +122,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
             <button
               id="btn-lang-en"
               type="button"
+              title="Standard English pronunciation"
               onClick={() => onChangeLanguage('en')}
               className={`px-2.5 py-1 sm:px-2 sm:py-0.5 rounded text-[11px] font-mono transition cursor-pointer ${
                 language === 'en'
@@ -132,8 +133,48 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
               EN
             </button>
             <button
+              id="btn-lang-ie"
+              type="button"
+              title="Irish English accent"
+              onClick={() => onChangeLanguage('ie')}
+              className={`px-2.5 py-1 sm:px-2 sm:py-0.5 rounded text-[11px] font-mono transition cursor-pointer ${
+                language === 'ie'
+                  ? 'bg-[#34d399]/20 text-[#6ee7b7] font-semibold'
+                  : 'text-[#8fa1bc] hover:text-[#eef5ff]'
+              }`}
+            >
+              IE
+            </button>
+            <button
+              id="btn-lang-sc"
+              type="button"
+              title="Scottish English accent"
+              onClick={() => onChangeLanguage('sc')}
+              className={`px-2.5 py-1 sm:px-2 sm:py-0.5 rounded text-[11px] font-mono transition cursor-pointer ${
+                language === 'sc'
+                  ? 'bg-[#818cf8]/20 text-[#a5b4fc] font-semibold'
+                  : 'text-[#8fa1bc] hover:text-[#eef5ff]'
+              }`}
+            >
+              SC
+            </button>
+            <button
+              id="btn-lang-ru"
+              type="button"
+              title="Russian English accent"
+              onClick={() => onChangeLanguage('ru')}
+              className={`px-2.5 py-1 sm:px-2 sm:py-0.5 rounded text-[11px] font-mono transition cursor-pointer ${
+                language === 'ru'
+                  ? 'bg-[#e05263]/20 text-[#f59aa6] font-semibold'
+                  : 'text-[#8fa1bc] hover:text-[#eef5ff]'
+              }`}
+            >
+              RU
+            </button>
+            <button
               id="btn-lang-no"
               type="button"
+              title="Norwegian pronunciation"
               onClick={() => onChangeLanguage('no')}
               className={`px-2.5 py-1 sm:px-2 sm:py-0.5 rounded text-[11px] font-mono transition cursor-pointer ${
                 language === 'no'
