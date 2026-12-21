@@ -812,6 +812,18 @@ kjærligheta:KJ AE RR LL IY HH EE T AA
 vant:V AA N T
 midt:M IH T
 finnes:F IH N SCH S
+nærmere:N AE RR M SCH RR SCH
+gud:G UU D
+synes:S YY N SCH S
+trang:T RR AA NG
+dog:D AO G
+evige:EE V IY G SCH
+herre:HH AE RR SCH
+lodd:LL AO D
+del:D EE LL
+tung:T UU NG
+gang:G AA NG
+amen:AA M EH N
 `;
 
 let cachedNoDict: Map<string, PhonemeCode[]> | null = null;

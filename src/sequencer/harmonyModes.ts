@@ -55,6 +55,7 @@ const GROOVE_STYLE_BY_SONG_ID: Record<string, GrooveStyle> = {
   'deilig-er-den-himmel-bla': 'ballad',
   'vem-kan-segla': 'ballad',
   'mellom-bakkar-og-berg': 'ballad',
+  'nearer-my-god-to-thee': 'ballad',
 };
 
 /**

@@ -183,7 +183,7 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(wordToPhonemes('braes', 'en').phonemes).toEqual(['B', 'R', 'EY', 'Z']);
     expect(DEMO_SONGS.some((s) => s.id === 'loch-lomond')).toBe(true);
     expect(DEMO_SONGS.some((s) => s.id === 'wild-rover')).toBe(true);
-    expect(DEMO_SONGS).toHaveLength(24);
+    expect(DEMO_SONGS).toHaveLength(25);
     expect(DEMO_SONGS.find((s) => s.id === 'silent-night')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'o-come-all-ye-faithful')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'deilig-er-den-himmel-bla')!.tracks).toHaveLength(5);
@@ -1485,5 +1485,121 @@ describe('MIDI Importer', () => {
         expect(VALID_PHONEMES.has(ph)).toBe(true);
       }
     }
+  });
+
+  it('preserves authentic G Major Bethany cathedral melody, reharmonization, and Plagal Amen for Nearer, My God, to Thee', () => {
+    const song = DEMO_SONGS.find((s) => s.id === 'nearer-my-god-to-thee');
+    expect(song).toBeDefined();
+    expect(song!.tracks).toHaveLength(5);
+    expect(song!.tracks.map((t) => t.config.role)).toEqual(['SUB', 'BASS', 'BARI', 'TENOR', 'LEAD']);
+    expect(song!.defaultLanguage).toBe('en');
+    expect(song!.bpm).toBe(84);
+    expect(song!.reverbMix).toBe(0.56);
+
+    const [sub, bass, bari, tenor, leadTrack] = song!.tracks;
+    const lead = leadTrack.notes;
+    expect(lead).toHaveLength(90);
+    expect(lead.filter((n) => !n.melisma)).toHaveLength(86);
+
+    const melismaIndices = lead
+      .map((n, i) => (n.melisma ? i : -1))
+      .filter((i) => i >= 0);
+    expect(melismaIndices).toEqual([17, 40, 61, 84]);
+
+    const verseLead = [
+      59, 57, 55, 55, 52, 52, 50, 55, 59, 57,
+      59, 57, 55, 55, 52, 52, 50, 55, 54, 57, 55,
+      62, 64, 62, 62, 59, 62, 62, 64, 62, 62, 59, 57,
+      59, 57, 55, 55, 52, 52, 50, 55, 54, 57, 55,
+    ];
+    expect(lead.map((n) => n.midiNote)).toEqual([...verseLead, ...verseLead, 55, 55]);
+
+    const lastLead = lead[lead.length - 1];
+    expect(lastLead.startBeat + lastLead.durationBeats).toBe(136);
+    expect(Math.min(...lead.map((n) => n.midiNote))).toBe(50);
+    expect(Math.max(...lead.map((n) => n.midiNote))).toBe(64);
+    expect(Math.min(...sub.notes.map((n) => n.midiNote))).toBe(31);
+
+    // Verse 5 reharmonization preserves identical Lead while enriching lower voices
+    let subDiffs = 0;
+    let innerDiffs = 0;
+    for (let i = 0; i < 44; i++) {
+      expect(lead[i].midiNote).toBe(lead[i + 44].midiNote);
+      if (sub.notes[i].midiNote !== sub.notes[i + 44].midiNote) subDiffs++;
+      if (
+        tenor.notes[i].midiNote !== tenor.notes[i + 44].midiNote ||
+        bari.notes[i].midiNote !== bari.notes[i + 44].midiNote
+      ) {
+        innerDiffs++;
+      }
+    }
+    expect(subDiffs).toBeGreaterThanOrEqual(10);
+    expect(innerDiffs).toBeGreaterThanOrEqual(10);
+
+    // Strict monotonic 5-voice ordering & 100% diatonic G Major pitch classes
+    const gMajorPcs = new Set([7, 9, 11, 0, 2, 4, 6]);
+    for (let i = 0; i < lead.length; i++) {
+      const chord = [
+        sub.notes[i].midiNote,
+        bass.notes[i].midiNote,
+        bari.notes[i].midiNote,
+        tenor.notes[i].midiNote,
+        lead[i].midiNote,
+      ];
+      expect(chord[0]).toBeLessThan(chord[1]);
+      expect(chord[1]).toBeLessThan(chord[2]);
+      expect(chord[2]).toBeLessThan(chord[3]);
+      expect(chord[3]).toBeLessThanOrEqual(chord[4]);
+      for (const midi of chord) {
+        expect(gMajorPcs.has(midi % 12)).toBe(true);
+      }
+    }
+
+    // Final Plagal Amen (IV -> I: C -> G, 4.0 + 4.0 beats)
+    expect(lead[88].durationBeats).toBe(4);
+    expect(lead[89].durationBeats).toBe(4);
+    expect(song!.tracks.map((t) => t.notes[88].midiNote)).toEqual([36, 43, 48, 52, 55]);
+    expect(song!.tracks.map((t) => t.notes[89].midiNote)).toEqual([31, 43, 47, 50, 55]);
+
+    const keyInfo = detectSongKey(song!);
+    expect(keyInfo.tonicPc).toBe(7);
+    expect(keyInfo.isMinor).toBe(false);
+    expect(resolveGrooveStyle(song!)).toBe('ballad');
+
+    // Hymn diction dictionary coverage (EN & NO)
+    expect(wordToPhonemes('nearer', 'en')).toEqual({
+      phonemes: ['N', 'IH', 'R', 'ER'],
+      source: 'dict',
+    });
+    expect(wordToPhonemes("e'en", 'en')).toEqual({
+      phonemes: ['IY', 'N'],
+      source: 'dict',
+    });
+    expect(wordToPhonemes('raiseth', 'en')).toEqual({
+      phonemes: ['R', 'EY', 'Z', 'AH', 'TH'],
+      source: 'dict',
+    });
+    expect(wordToPhonemes('nærmere', 'no')).toEqual({
+      phonemes: ['N', 'AE', 'RR', 'M', 'SCH', 'RR', 'SCH'],
+      source: 'dict',
+    });
+    expect(wordToPhonemes('gud', 'no')).toEqual({
+      phonemes: ['G', 'UU', 'D'],
+      source: 'dict',
+    });
+    expect(wordToPhonemes('dog', 'no')).toEqual({
+      phonemes: ['D', 'AO', 'G'],
+      source: 'dict',
+    });
+    expect(wordToPhonemes('amen', 'no')).toEqual({
+      phonemes: ['AA', 'M', 'EH', 'N'],
+      source: 'dict',
+    });
+
+    // Compiles cleanly in EN, NO, Key Flip, and Groove modes
+    expect(compileChoirScore(song!, song!.bpm, song!.lyrics, 48000, 'en').tracks).toHaveLength(5);
+    expect(compileChoirScore(song!, song!.bpm, song!.norwegianLyrics, 48000, 'no').tracks).toHaveLength(5);
+    expect(compileChoirScore(applyHarmonyMode(song!, 'key-flip')).tracks).toHaveLength(5);
+    expect(compileChoirScore(applyHarmonyMode(song!, 'groove')).tracks).toHaveLength(5);
   });
 });

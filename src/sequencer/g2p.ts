@@ -83,6 +83,7 @@ const CONTRACTIONS: Record<string, PhonemeCode[]> = {
   "i'd": ['AY', 'D'],
   "they'd": ['DH', 'EY', 'D'],
   "e'er": ['EH', 'R'],
+  "e'en": ['IY', 'N'],
   "we've": ['W', 'IY', 'V'],
   "they've": ['DH', 'EY', 'V'],
   "'twas": ['T', 'W', 'AA', 'Z'],

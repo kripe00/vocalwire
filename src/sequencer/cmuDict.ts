@@ -10121,6 +10121,8 @@ paasti:P AA S T IY
 ieva:Y EH V AH
 ievan:Y EH V AH N
 oom:UW M
+nearer:N IH R ER
+raiseth:R EY Z AH TH
 `;
 
 let parsedMap: Map<string, PhonemeCode[]> | null = null;

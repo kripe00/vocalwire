@@ -400,6 +400,7 @@ describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
     expect(resolveOutfitTheme('per-spelmann', 'Per Spelmann')).toBe('nordic');
     expect(resolveOutfitTheme('vem-kan-segla', 'Hvem kan seile foruten vind')).toBe('nordic');
     expect(resolveOutfitTheme('bruremarsj-fra-lodingen', 'Bruremarsj fra Lødingen')).toBe('nordic');
+    expect(resolveOutfitTheme('nearer-my-god-to-thee', 'Nearer, My God, to Thee')).toBe('sacred');
     expect(resolveOutfitTheme('greensleeves', 'Greensleeves')).toBe('tudor');
     expect(resolveOutfitTheme('daisy-bell', 'Daisy Bell')).toBe('retro');
     expect(resolveOutfitTheme('silent-night', 'Silent Night')).toBe('winter');

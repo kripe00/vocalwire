@@ -3164,6 +3164,203 @@ const BRUREMARSJ_CHORDS: Array<[number, number, number, number, number, number, 
   [3.0, 31, 43, 55, 59, 67],
 ];
 
+/**
+ * Demo 25: "Nearer, My God, to Thee" (Tune: "Bethany", Lowell Mason 1856)
+ * 5-voice deep cathedral choir in G Major (4/4 time, 136 beats = 97.1s @ 84 BPM).
+ * Authentic Bethany 4/4 melody verified against Mutopia Project (Brainard 1883) & Open Hymnal (Mason 1859):
+ *   - Verse 1 (Bars 1-16, 64 beats): Classic Lowell Mason cathedral harmony
+ *   - Verse 5 (Bars 17-32, 64 beats): Richer reharmonization (Bm7, Em7, Cmaj7, Am7, Cadd9, deceptive vi) + Oktavist lift
+ *   - Plagal Amen (Bars 33-34, 8 beats): IV -> I (C -> G) dropping to Oktavist G1 (31)
+ * English: Sarah Flower Adams (1841, Verses 1 & 5) | Norwegian: Norsk salmebok nr. 471 (Gustav Jensen, 1915, Verses 1 & 5).
+ * 86 aligned syllables + 4 melismas (D3 -> G3 in Bars 7, 15, 23, 31) = 90 note events across EN & NO.
+ */
+const NEARER_MY_GOD_LYRICS = `Near-er, my God, to Thee,
+Near-er to Thee!
+E'en though it be a cross
+That rais-eth me;
+Still all my song shall be,
+Near-er, my God, to Thee,
+Near-er, my God, to Thee,
+Near-er to Thee!
+
+Or if, on joy-ful wing,
+Cleav-ing the sky,
+Sun, moon, and stars for-got,
+Up-ward I fly,
+Still all my song shall be,
+Near-er, my God, to Thee,
+Near-er, my God, to Thee,
+Near-er to Thee!
+
+A-men.`;
+
+const NEARER_MY_GOD_NO_LYRICS = `Nær-me-re deg, min Gud,
+nær-me-re deg,
+om det et kors enn er
+som løf-ter meg!
+Sy-nes meg vei-en trang,
+er det dog all min sang:
+Nær-me-re deg, min Gud,
+nær-me-re deg!
+
+E-vi-ge Gud, til deg
+leng-ter min sjel.
+Her-re, du all-tid er
+min lodd og del.
+Tung el-ler lett min gang,
+all-tid det blir min sang:
+Nær-me-re deg, min Gud,
+nær-me-re deg!
+
+A-men.`;
+
+// 5-voice cathedral chord format: [durationBeats, subBass, bass, baritone, tenor, lead, melisma?]
+// Verse 1 (Bars 1-16, 64 beats): Classic Lowell Mason cathedral harmony in G Major (Lead D3-E4 = 50-64, Sub down to G1 = 31)
+const NEARER_MY_GOD_V1_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Bar 1: Near-er, my — G -> D -> Em
+  [2.0, 31, 43, 50, 55, 59],
+  [1.5, 38, 45, 50, 54, 57],
+  [0.5, 40, 47, 52, 55, 55],
+  // Bar 2: God, to Thee, — C
+  [1.5, 36, 43, 48, 52, 55],
+  [0.5, 36, 43, 48, 52, 52],
+  [2.0, 36, 43, 48, 52, 52],
+  // Bar 3: Near-er to — G -> G/B -> G
+  [2.0, 31, 38, 43, 47, 50],
+  [1.0, 35, 43, 47, 50, 55],
+  [1.0, 31, 43, 50, 55, 59],
+  // Bar 4: Thee! [rest] — D
+  [3.0, 38, 45, 50, 54, 57],
+  [1.0, 0, 0, 0, 0, 0],
+  // Bar 5: E'en though it — G -> D -> Em
+  [2.0, 31, 43, 50, 55, 59],
+  [1.5, 38, 45, 50, 54, 57],
+  [0.5, 40, 47, 52, 55, 55],
+  // Bar 6: be a cross — C
+  [1.5, 36, 43, 48, 52, 55],
+  [0.5, 36, 43, 48, 52, 52],
+  [2.0, 36, 43, 48, 52, 52],
+  // Bar 7: That (_) rais-eth — G/D -> G/D (melisma) -> D -> D7
+  [1.0, 38, 43, 47, 50, 50],
+  [1.0, 38, 43, 47, 50, 55, true],
+  [1.0, 38, 45, 50, 54, 54],
+  [1.0, 38, 45, 48, 54, 57],
+  // Bar 8: me; [rest] — G
+  [3.0, 31, 43, 47, 50, 55],
+  [1.0, 0, 0, 0, 0, 0],
+  // Bar 9: Still all my — G -> C/G -> G (over G1 Oktavist pedal)
+  [2.0, 31, 43, 50, 59, 62],
+  [1.5, 31, 43, 52, 60, 64],
+  [0.5, 31, 43, 50, 59, 62],
+  // Bar 10: song shall be, — G
+  [1.0, 31, 43, 50, 59, 62],
+  [1.0, 31, 43, 50, 55, 59],
+  [2.0, 31, 43, 50, 59, 62],
+  // Bar 11: Near-er, my — G -> C -> G
+  [2.0, 31, 43, 50, 59, 62],
+  [1.5, 36, 48, 55, 60, 64],
+  [0.5, 31, 43, 50, 59, 62],
+  // Bar 12: God, to Thee, — D/F# -> G -> D
+  [1.0, 42, 50, 54, 57, 62],
+  [1.0, 31, 43, 50, 55, 59],
+  [2.0, 38, 45, 50, 54, 57],
+  // Bar 13: Near-er, my — G -> D -> Em
+  [2.0, 31, 43, 50, 55, 59],
+  [1.5, 38, 45, 50, 54, 57],
+  [0.5, 40, 47, 52, 55, 55],
+  // Bar 14: God, to Thee, — C
+  [1.5, 36, 43, 48, 52, 55],
+  [0.5, 36, 43, 48, 52, 52],
+  [2.0, 36, 43, 48, 52, 52],
+  // Bar 15: Near- (_) er to — G/D -> G/D (melisma) -> D -> D7
+  [1.0, 38, 43, 47, 50, 50],
+  [1.0, 38, 43, 47, 50, 55, true],
+  [1.0, 38, 45, 50, 54, 54],
+  [1.0, 38, 45, 48, 54, 57],
+  // Bar 16: Thee! [rest] — G
+  [3.0, 31, 43, 47, 50, 55],
+  [1.0, 0, 0, 0, 0, 0],
+];
+
+// Verse 5 (Bars 17-32, 64 beats): Richer cathedral reharmonization + deeper Oktavist lift (100% diatonic G Major)
+const NEARER_MY_GOD_V5_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Bar 17: Or if, on — G -> Bm7 -> Em7
+  [2.0, 31, 43, 50, 55, 59],
+  [1.5, 35, 42, 50, 54, 57],
+  [0.5, 40, 47, 50, 52, 55],
+  // Bar 18: joy-ful wing, — Cmaj7 -> C -> Am7 (Oktavist A1 drop)
+  [1.5, 36, 43, 47, 52, 55],
+  [0.5, 36, 43, 48, 52, 52],
+  [2.0, 33, 40, 43, 48, 52],
+  // Bar 19: Cleav-ing the — G -> G/B -> Cmaj7 (rising Oktavist bass G1 -> B1 -> C2 -> D2)
+  [2.0, 31, 38, 43, 47, 50],
+  [1.0, 35, 43, 47, 50, 55],
+  [1.0, 36, 43, 48, 52, 59],
+  // Bar 20: sky, [rest] — D
+  [3.0, 38, 45, 50, 54, 57],
+  [1.0, 0, 0, 0, 0, 0],
+  // Bar 21: Sun, moon, and — Em (deceptive minor warmth) -> D -> G/B
+  [2.0, 40, 47, 52, 55, 59],
+  [1.5, 38, 45, 50, 54, 57],
+  [0.5, 35, 43, 47, 50, 55],
+  // Bar 22: stars for-got, — Cadd9 -> C -> Am7
+  [1.5, 36, 43, 50, 52, 55],
+  [0.5, 36, 43, 48, 52, 52],
+  [2.0, 33, 40, 43, 48, 52],
+  // Bar 23: Up- (_) ward I — G/D -> G/D (melisma) -> D -> D7
+  [1.0, 38, 43, 47, 50, 50],
+  [1.0, 38, 43, 47, 50, 55, true],
+  [1.0, 38, 45, 50, 54, 54],
+  [1.0, 38, 45, 48, 54, 57],
+  // Bar 24: fly, [rest] — G
+  [3.0, 31, 43, 47, 50, 55],
+  [1.0, 0, 0, 0, 0, 0],
+  // Bar 25: Still all my — G -> Am7 -> G/B (soaring Oktavist climb G1 -> A1 -> B1)
+  [2.0, 31, 43, 50, 59, 62],
+  [1.5, 33, 45, 55, 60, 64],
+  [0.5, 35, 47, 50, 55, 62],
+  // Bar 26: song shall be, — Bm7 -> Em -> Em7
+  [1.0, 35, 47, 54, 57, 62],
+  [1.0, 40, 47, 52, 55, 59],
+  [2.0, 40, 47, 55, 59, 62],
+  // Bar 27: Near-er, my — G/B -> C -> G/B
+  [2.0, 35, 47, 50, 55, 62],
+  [1.5, 36, 48, 55, 60, 64],
+  [0.5, 35, 47, 50, 55, 62],
+  // Bar 28: God, to Thee, — D/F# -> G -> D7
+  [1.0, 42, 50, 54, 57, 62],
+  [1.0, 31, 43, 50, 55, 59],
+  [2.0, 38, 45, 48, 54, 57],
+  // Bar 29: Near-er, my — Em7 (deceptive vi7 cadence!) -> D -> G/B
+  [2.0, 40, 47, 50, 55, 59],
+  [1.5, 38, 45, 50, 54, 57],
+  [0.5, 35, 43, 47, 50, 55],
+  // Bar 30: God, to Thee, — C -> C -> Am7
+  [1.5, 36, 43, 48, 52, 55],
+  [0.5, 36, 43, 48, 52, 52],
+  [2.0, 33, 40, 43, 48, 52],
+  // Bar 31: Near- (_) er to — G/D -> G/D (melisma) -> D -> D7
+  [1.0, 38, 43, 47, 50, 50],
+  [1.0, 38, 43, 47, 50, 55, true],
+  [1.0, 38, 45, 50, 54, 54],
+  [1.0, 38, 45, 48, 54, 57],
+  // Bar 32: Thee! [rest] — G (reverent breath before Plagal Amen)
+  [3.0, 31, 43, 47, 50, 55],
+  [1.0, 0, 0, 0, 0, 0],
+];
+
+// Bars 33-34 (8 beats): Solemn Plagal Amen (IV -> I: C -> G)
+const NEARER_MY_GOD_AMEN_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  [4.0, 36, 43, 48, 52, 55],
+  [4.0, 31, 43, 47, 50, 55],
+];
+
+const NEARER_MY_GOD_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...NEARER_MY_GOD_V1_CHORDS,
+  ...NEARER_MY_GOD_V5_CHORDS,
+  ...NEARER_MY_GOD_AMEN_CHORDS,
+];
+
 export const DEMO_SONGS: ChoirSong[] = [
   {
     id: 'auld-lang-syne',
@@ -5177,6 +5374,93 @@ export const DEMO_SONGS: ChoirSong[] = [
           solo: false,
         },
         notes: makeTrackNotes(BRUREMARSJ_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'nearer-my-god-to-thee',
+    title: 'Nearer, My God, to Thee',
+    subtitle: '5-Voice Deep Cathedral Choir · G Major (4/4)',
+    bpm: 84,
+    reverbMix: 0.56,
+    defaultLanguage: 'en',
+    lyrics: NEARER_MY_GOD_LYRICS,
+    norwegianLyrics: NEARER_MY_GOD_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.98,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(NEARER_MY_GOD_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(NEARER_MY_GOD_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(NEARER_MY_GOD_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.92,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(NEARER_MY_GOD_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.01,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.24,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(NEARER_MY_GOD_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
       },
     ],
   },
