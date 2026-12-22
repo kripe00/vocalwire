@@ -178,6 +178,7 @@ describe('3D Velvet Clay Choir Blobs & 2D Anatomical Geometry', () => {
       activePhoneme: 'AA',
       activeSyllable: 'grace',
       activeWord: 'grace',
+      instrument: 'vocal',
     };
 
     const geom = computeSagittalGeometry({ x: 0, y: 0, w: 420, h: 240 }, telemetry);

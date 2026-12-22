@@ -1,3 +1,4 @@
+import { getInstrumentOption } from '../dsp/instrumentCatalog';
 import {
   LyricWordEvent,
   MetronomeMode,
@@ -293,6 +294,124 @@ function renderTurbulenceParticles(
   ctx.restore();
 }
 
+function renderInstrumentCell(
+  ctx: CanvasRenderingContext2D,
+  rect: HeadCellRect,
+  v: VoiceTelemetry,
+  anySolo: boolean,
+): void {
+  const isAudible = !v.muted && (!anySolo || v.solo);
+  const info = getInstrumentOption(v.instrument);
+  const energy = clamp(v.glottalEnergy * 3.4, 0, 1);
+
+  ctx.save();
+  const r = 10;
+  ctx.beginPath();
+  ctx.roundRect(rect.x, rect.y, rect.w, rect.h, r);
+  ctx.fillStyle = isAudible ? 'rgba(11, 16, 24, 0.90)' : 'rgba(7, 10, 15, 0.65)';
+  ctx.fill();
+  ctx.lineWidth = v.solo ? 1.5 : 1;
+  ctx.strokeStyle = v.solo
+    ? v.color
+    : isAudible
+      ? 'rgba(148, 179, 214, 0.22)'
+      : 'rgba(148, 179, 214, 0.08)';
+  ctx.stroke();
+
+  if (!isAudible) {
+    ctx.globalAlpha = 0.36;
+  }
+
+  // Top badge
+  const padX = 12;
+  const headerFont = clamp(Math.round(Math.min(rect.w, rect.h) * 0.052), 10, 13);
+  ctx.font = `700 ${headerFont}px "JetBrains Mono", monospace`;
+  ctx.fillStyle = isAudible ? v.color : 'rgba(127, 143, 168, 0.45)';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillText(`${v.role} · ${info.shortLabel}`, rect.x + padX, rect.y + 10);
+
+  ctx.font = `500 ${Math.max(9, headerFont - 1)}px "JetBrains Mono", monospace`;
+  ctx.fillStyle = 'rgba(207, 230, 255, 0.78)';
+  ctx.textAlign = 'right';
+  ctx.fillText(info.label, rect.x + rect.w - padX, rect.y + 10, rect.w * 0.56);
+
+  // Inner area for oscilloscope + spectrum bars
+  const innerX = rect.x + padX;
+  const innerW = Math.max(40, rect.w - padX * 2);
+  const waveTop = rect.y + 38;
+  const footerH = Math.max(28, Math.round(rect.h * 0.16));
+  const availH = Math.max(48, rect.h - 38 - footerH - 10);
+  const waveH = availH * 0.50;
+  const specY = waveTop + waveH + 8;
+  const specH = Math.max(20, availH * 0.42);
+
+  // Oscilloscope backdrop
+  ctx.fillStyle = 'rgba(7, 11, 18, 0.78)';
+  ctx.strokeStyle = 'rgba(148, 179, 214, 0.14)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(innerX, waveTop, innerW, waveH, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Centerline
+  const midY = waveTop + waveH * 0.5;
+  ctx.strokeStyle = 'rgba(148, 179, 214, 0.16)';
+  ctx.beginPath();
+  ctx.moveTo(innerX + 6, midY);
+  ctx.lineTo(innerX + innerW - 6, midY);
+  ctx.stroke();
+
+  // Waveform curve from v.pressures (44 samples)
+  ctx.save();
+  ctx.beginPath();
+  const nWave = v.pressures.length;
+  for (let i = 0; i < nWave; i++) {
+    const px = innerX + 6 + (i / Math.max(1, nWave - 1)) * (innerW - 12);
+    const py = midY - clamp(v.pressures[i], -1, 1) * (waveH * 0.42);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.strokeStyle = v.color;
+  ctx.lineWidth = 2.0 + energy * 1.2;
+  ctx.shadowColor = v.color;
+  ctx.shadowBlur = energy * 12;
+  ctx.stroke();
+  ctx.restore();
+
+  // Harmonic spectrum bars from v.nosePressures (28 bins)
+  const nBins = v.nosePressures.length;
+  const barGap = 2;
+  const barW = Math.max(2, (innerW - barGap * (nBins - 1)) / nBins);
+  for (let i = 0; i < nBins; i++) {
+    const val = clamp(v.nosePressures[i], 0, 1);
+    const bh = Math.max(2, val * specH);
+    const bx = innerX + i * (barW + barGap);
+    const by = specY + specH - bh;
+    ctx.fillStyle = v.color;
+    ctx.globalAlpha = isAudible ? 0.25 + val * 0.72 : 0.18;
+    ctx.fillRect(bx, by, barW, bh);
+  }
+  ctx.globalAlpha = isAudible ? 1 : 0.36;
+
+  // Footer pitch + note badge
+  const noteStr = v.midiNote > 0 ? midiToNoteName(v.midiNote) : '—';
+  const hzStr = v.voicing > 0.05 && v.pitchHz > 0 ? `${Math.round(v.pitchHz)} Hz` : 'IDLE';
+  const footerY = rect.y + rect.h - footerH * 0.5;
+  ctx.font = `600 ${Math.max(10, headerFont)}px "JetBrains Mono", monospace`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = energy > 0.08 ? '#eef5ff' : 'rgba(127, 143, 168, 0.55)';
+  ctx.fillText(energy > 0.08 ? 'PLAYING' : 'READY', innerX, footerY);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = v.voicing > 0.08 ? '#ffb020' : 'rgba(127, 143, 168, 0.6)';
+  ctx.fillText(`${noteStr} · ${hzStr}`, rect.x + rect.w - padX, footerY);
+
+  ctx.restore();
+}
+
 function renderVoiceHead(
   ctx: CanvasRenderingContext2D,
   rect: HeadCellRect,
@@ -301,6 +420,10 @@ function renderVoiceHead(
   anySolo: boolean,
   state: StageRenderState,
 ): void {
+  if (v.instrument && v.instrument !== 'vocal') {
+    renderInstrumentCell(ctx, rect, v, anySolo);
+    return;
+  }
   const isAudible = !v.muted && (!anySolo || v.solo);
   const geom = computeSagittalGeometry(rect, v);
   const { size } = geom;
@@ -914,6 +1037,47 @@ export function renderKaraokeBar(
   ctx.fillStyle = '#6ea8d9';
   ctx.fillRect(0, barY, width * progress, 2);
 
+  // If no vocal tracks are active, render a clean Instrumental Ensemble footer
+  let hasVocal = false;
+  for (let i = 0; i < state.voiceCount; i++) {
+    const tv = state.voices[i];
+    if (tv && (!tv.instrument || tv.instrument === 'vocal')) {
+      hasVocal = true;
+      break;
+    }
+  }
+  if (!hasVocal && state.voiceCount > 0) {
+    const activeNotes: string[] = [];
+    for (let i = 0; i < state.voiceCount; i++) {
+      const tv = state.voices[i];
+      if (tv && !tv.muted && tv.voicing > 0.08 && tv.midiNote > 0) {
+        activeNotes.push(`${getInstrumentOption(tv.instrument).shortLabel} ${midiToNoteName(tv.midiNote)}`);
+      }
+    }
+    const labelSize = clamp(Math.round(barH * 0.23), 12, 20);
+    ctx.font = `600 ${labelSize}px "Space Grotesk", sans-serif`;
+    ctx.fillStyle = '#9ac7ee';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(
+      `INSTRUMENTAL ENSEMBLE · ${(state.songTitle ?? 'SCORE').toUpperCase()}`,
+      width * 0.5,
+      barY + barH * 0.40,
+      Math.max(80, width - 24),
+    );
+    const subSize = clamp(Math.round(barH * 0.17), 10, 14);
+    ctx.font = `500 ${subSize}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = 'rgba(168, 202, 238, 0.65)';
+    ctx.fillText(
+      activeNotes.length > 0 ? activeNotes.join('  ·  ') : 'READY TO PLAY',
+      width * 0.5,
+      barY + barH * 0.74,
+      Math.max(80, width - 24),
+    );
+    ctx.restore();
+    return;
+  }
+
   // Find active lyric event
   let activeEvent: LyricWordEvent | null = null;
   for (let i = 0; i < state.lyricEvents.length; i++) {
@@ -1170,10 +1334,12 @@ export function renderStage3DHudOverlay(
     ctx.fillRect(pillX + 6, pillY + 1, Math.max(4, badgeW - 12), 2);
     ctx.globalAlpha = isAudible ? 1 : 0.45;
 
+    const isInstPill = Boolean(v.instrument && v.instrument !== 'vocal');
+    const instBadge = isInstPill ? getInstrumentOption(v.instrument).shortLabel : '';
     const noteStr = v.midiNote > 0 ? midiToNoteName(v.midiNote) : '—';
     const hzStr = v.voicing > 0.05 || v.pitchHz > 0 ? `${Math.round(v.pitchHz)}Hz` : '—';
-    const phonemeStr = v.activePhoneme && v.activePhoneme !== 'SIL' ? `/${v.activePhoneme}/` : 'SIL';
-    const wordStr = v.activeWord ? v.activeWord.toUpperCase() : '···';
+    const phonemeStr = isInstPill ? instBadge : v.activePhoneme && v.activePhoneme !== 'SIL' ? `/${v.activePhoneme}/` : 'SIL';
+    const wordStr = isInstPill ? getInstrumentOption(v.instrument).label.split(' ')[0].toUpperCase() : v.activeWord ? v.activeWord.toUpperCase() : '···';
 
     const row1Y = pillY + badgeH * 0.34;
     const row2Y = pillY + badgeH * 0.72;

@@ -1,5 +1,6 @@
 import {
   CompiledChoirScore,
+  CompiledNoteEvent,
   CompiledVoiceTrack,
   DEFAULT_SAMPLE_RATE,
   LanguageCode,
@@ -937,9 +938,17 @@ export function compileChoirScore(
       isCoda: false,
     });
 
+    const noteEvents: CompiledNoteEvent[] = noteBounds.map((nb) => ({
+      startSample: nb.start,
+      endSample: nb.end,
+      midiNote: nb.midiNote,
+      velocity: clamp(nb.velocity ?? 0.85, 0.12, 1.0),
+    }));
+
     compiledTracks.push({
-      config: { ...track.config },
+      config: { ...track.config, instrument: track.config.instrument ?? 'vocal' },
       spans,
+      noteEvents,
     });
   }
 

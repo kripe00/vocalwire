@@ -10,6 +10,7 @@ interface LyricsPanelProps {
   bpm?: number;
   lyrics: string;
   language: LanguageCode;
+  hasVocalVoices?: boolean;
   vocaliseMode?: VocaliseMode;
   onChangeVocaliseMode?: (mode: VocaliseMode) => void;
   onChangeLanguage: (lang: LanguageCode) => void;
@@ -22,6 +23,7 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
   bpm = 96,
   lyrics,
   language,
+  hasVocalVoices = true,
   vocaliseMode = 'text',
   onChangeVocaliseMode,
   onChangeLanguage,
@@ -80,7 +82,9 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
   return (
     <section
       aria-label="Lyrics and ARPABET G2P Phonetic Editor"
-      className="studio-surface rounded-xl p-3 sm:p-4 flex flex-col gap-3"
+      className={`studio-surface rounded-xl p-3 sm:p-4 flex flex-col gap-3 transition-opacity ${
+        hasVocalVoices ? '' : 'opacity-65'
+      }`}
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2">
@@ -88,6 +92,14 @@ export const LyricsPanel: React.FC<LyricsPanelProps> = ({
           <h2 className="text-sm font-semibold tracking-wide text-[#eef5ff]">
             Choral Lyrics &amp; ARPABET Syllabifier
           </h2>
+          {!hasVocalVoices && (
+            <span
+              id="instrumental-mode-badge"
+              className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#c9964c]/18 text-[#e4bf82] border border-[#c9964c]/35"
+            >
+              Instrumental Mode (No Vocal Tracks)
+            </span>
+          )}
           <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#5ea88a]/14 text-[#88cfb2] border border-[#5ea88a]/30">
             {parsed.syllables.length} SYLLABLES
           </span>

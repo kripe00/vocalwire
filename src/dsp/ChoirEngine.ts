@@ -2,8 +2,10 @@ import { ChoirVoice } from './ChoirVoice';
 import { HallReverb } from './HallReverb';
 import {
   CompiledChoirScore,
+  CompiledNoteEvent,
   DEFAULT_SAMPLE_RATE,
   EngineGlobalParams,
+  InstrumentType,
   MAX_VOICES,
   ManualPokePayload,
   PhonemeSpan,
@@ -22,6 +24,7 @@ export interface VoiceControlUpdate {
   baseTenseness?: number;
   gain?: number;
   pitchShiftSemitones?: number;
+  instrument?: InstrumentType;
 }
 
 const DEFAULT_VOICE_CONFIG: VoiceConfig = {
@@ -46,6 +49,7 @@ export class ChoirEngine {
   private score: CompiledChoirScore | null = null;
   private activeVoiceCount = 0;
   private readonly spanCursors = new Int32Array(MAX_VOICES);
+  private readonly noteCursors = new Int32Array(MAX_VOICES);
   private readonly gainL = new Float32Array(MAX_VOICES);
   private readonly gainR = new Float32Array(MAX_VOICES);
   private dryConsL = new Float32Array(2048);
@@ -155,6 +159,7 @@ export class ChoirEngine {
     if (!preservePlaybackState) {
       this.samplePosition = 0;
       this.spanCursors.fill(0);
+      this.noteCursors.fill(0);
       this.reverb.reset();
       this.resetMasterFilters();
     } else {
@@ -237,6 +242,20 @@ export class ChoirEngine {
       if (active) {
         this.voices[v].articulators.snapTo(active.target);
       }
+
+      const notes = this.score.tracks[v].noteEvents ?? [];
+      let nLo = 0;
+      let nHi = notes.length - 1;
+      while (nLo <= nHi) {
+        const mid = (nLo + nHi) >> 1;
+        if (notes[mid].endSample <= this.samplePosition) {
+          nLo = mid + 1;
+        } else {
+          nHi = mid - 1;
+        }
+      }
+      this.noteCursors[v] = notes.length > 0 ? Math.min(nLo, notes.length - 1) : 0;
+      this.voices[v].instrumentSynth.reset();
       void cursor;
     }
   }
@@ -246,6 +265,8 @@ export class ChoirEngine {
     voice.glottis.vibratoDepth = this.params.vibratoDepth ?? 1.0;
     voice.glottis.jitterDepth = this.params.jitterDepth ?? 1.0;
     voice.glottis.breathinessScale = this.params.breathiness ?? 1.0;
+    voice.vibratoDepth = this.params.vibratoDepth ?? 1.0;
+    voice.breathinessScale = this.params.breathiness ?? 1.0;
     voice.articulators.pitchOmega = this.params.pitchGlideSpeed ?? 78;
   }
 
@@ -319,6 +340,9 @@ export class ChoirEngine {
     if (update.gain !== undefined) voice.config.gain = clamp(update.gain, 0, 1.5);
     if (update.pitchShiftSemitones !== undefined) {
       voice.setPitchShift(update.pitchShiftSemitones);
+    }
+    if (update.instrument !== undefined) {
+      voice.setInstrument(update.instrument);
     }
     this.updateVoiceEffectiveScale(v);
   }
@@ -419,11 +443,22 @@ export class ChoirEngine {
       }
     }
     const leadAudible = gainL[leadIdx] !== 0 || gainR[leadIdx] !== 0;
+    const leadIsVocal = (this.voices[leadIdx].config.instrument ?? 'vocal') === 'vocal';
+
+    let vocalVoiceCount = 0;
+    for (let v = 0; v < voiceCount; v++) {
+      if ((this.voices[v].config.instrument ?? 'vocal') === 'vocal') {
+        vocalVoiceCount++;
+      }
+    }
+    const vocalRatio = voiceCount > 0 ? vocalVoiceCount / voiceCount : 0;
 
     for (let n = 0; n < numSamples; n++) {
       const pos = this.samplePosition;
       const targetDuck =
-        voiceCount > 1 && leadAudible ? 1.0 - this.voices[leadIdx].consonantDuckTarget : 1.0;
+        voiceCount > 1 && leadAudible && leadIsVocal
+          ? 1.0 - this.voices[leadIdx].consonantDuckTarget
+          : 1.0;
       const duckAlpha = targetDuck < this.leadConsonantDuck ? this.duckAttAlpha : this.duckRelAlpha;
       this.leadConsonantDuck += (targetDuck - this.leadConsonantDuck) * duckAlpha;
       const backingDuck = this.leadConsonantDuck;
@@ -435,21 +470,57 @@ export class ChoirEngine {
 
       for (let v = 0; v < voiceCount; v++) {
         const voice = this.voices[v];
-        let activeSpan: PhonemeSpan | null = null;
+        const inst = voice.config.instrument ?? 'vocal';
+        let rawSig = 0;
 
-        if (this.isPlaying && score) {
-          const spans = score.tracks[v].spans;
-          let cur = this.spanCursors[v];
-          while (cur < spans.length && spans[cur].endSample <= pos) {
-            cur++;
+        if (inst === 'vocal') {
+          let activeSpan: PhonemeSpan | null = null;
+          if (this.isPlaying && score) {
+            const spans = score.tracks[v].spans;
+            let cur = this.spanCursors[v];
+            while (cur < spans.length && spans[cur].endSample <= pos) {
+              cur++;
+            }
+            this.spanCursors[v] = cur;
+            if (cur < spans.length && pos >= spans[cur].startSample) {
+              activeSpan = spans[cur];
+            }
           }
-          this.spanCursors[v] = cur;
-          if (cur < spans.length && pos >= spans[cur].startSample) {
-            activeSpan = spans[cur];
+          rawSig = voice.stepFromSpan(activeSpan, pos, dt);
+        } else {
+          let activeNote: CompiledNoteEvent | null = null;
+          if (this.isPlaying && score) {
+            const notes = score.tracks[v].noteEvents;
+            if (notes && notes.length > 0) {
+              let nCur = this.noteCursors[v];
+              while (nCur < notes.length && notes[nCur].endSample <= pos) {
+                nCur++;
+              }
+              this.noteCursors[v] = nCur;
+              if (nCur < notes.length && pos >= notes[nCur].startSample) {
+                activeNote = notes[nCur];
+              }
+            } else {
+              const spans = score.tracks[v].spans;
+              let cur = this.spanCursors[v];
+              while (cur < spans.length && spans[cur].endSample <= pos) {
+                cur++;
+              }
+              this.spanCursors[v] = cur;
+              if (cur < spans.length && pos >= spans[cur].startSample && spans[cur].midiNote > 0) {
+                const sp = spans[cur];
+                activeNote = {
+                  startSample: sp.startSample,
+                  endSample: sp.endSample,
+                  midiNote: sp.midiNote,
+                  velocity: 0.85,
+                };
+              }
+            }
           }
+          rawSig = voice.stepInstrumentFromNote(activeNote, pos, dt);
         }
 
-        const rawSig = voice.stepFromSpan(activeSpan, pos, dt);
         const sig = v !== leadIdx ? rawSig * backingDuck : rawSig;
         const gL = gainL[v];
         const gR = gainR[v];
@@ -519,6 +590,9 @@ export class ChoirEngine {
       this.sfX1L = xL;
       this.sfY2L = this.sfY1L;
       this.sfY1L = yL;
+      if (vocalRatio < 1.0) {
+        yL = xL + (yL - xL) * vocalRatio;
+      }
 
       const xR = outR[n] + dryR[n] + mClick;
       let yR = b0 * xR + b1 * this.sfX1R + b2 * this.sfX2R - a1 * this.sfY1R - a2 * this.sfY2R;
@@ -527,6 +601,9 @@ export class ChoirEngine {
       this.sfX1R = xR;
       this.sfY2R = this.sfY1R;
       this.sfY1R = yR;
+      if (vocalRatio < 1.0) {
+        yR = xR + (yR - xR) * vocalRatio;
+      }
 
       const driveL = yL * master * 1.06;
       const absL = driveL < 0 ? -driveL : driveL;

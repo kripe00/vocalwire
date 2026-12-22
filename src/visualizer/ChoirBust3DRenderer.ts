@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { clamp, VoiceTelemetry } from '../dsp/types';
+import { clamp, InstrumentType, VoiceTelemetry } from '../dsp/types';
 import { BustScreenAnchor, StageRenderState } from './HeadCanvasRenderer';
+import {
+  BlobInstrumentRig,
+  buildBlobInstrumentRig,
+  updateBlobInstrumentRig,
+} from './blobInstruments';
 import {
   BlobBodyData,
   BlobLipData,
@@ -134,6 +139,8 @@ interface ChoirBlobRig {
   hatCrownYRatio: number;
   collarYRatio: number;
   animatedHalo: THREE.Object3D | null;
+  instrument: InstrumentType;
+  instrumentRig: BlobInstrumentRig | null;
   smooth: BlobSmoothState;
   idle: BlobIdleState;
 }
@@ -649,6 +656,12 @@ export class ChoirBust3DRenderer {
       for (const item of rig.outfitDisposables) {
         item.dispose();
       }
+      if (rig.instrumentRig) {
+        for (const item of rig.instrumentRig.assets) {
+          item.dispose();
+        }
+        rig.instrumentRig = null;
+      }
     }
     this.rigs = [];
     this.outfitsNeedRebuild = true;
@@ -1008,6 +1021,8 @@ export class ChoirBust3DRenderer {
         hatCrownYRatio: 0.94,
         collarYRatio: 0.35,
         animatedHalo: null,
+        instrument: 'vocal',
+        instrumentRig: null,
         smooth: {
           jawOpening: 0,
           lipAperture: 0.15,
@@ -1481,17 +1496,43 @@ export class ChoirBust3DRenderer {
                 ? 'happy'
                 : 'neutral';
 
+      const isInstrument = Boolean(v.instrument && v.instrument !== 'vocal');
+      if (rig.instrument !== (v.instrument ?? 'vocal')) {
+        if (rig.instrumentRig) {
+          rig.rootGroup.remove(rig.instrumentRig.group);
+          for (const item of rig.instrumentRig.assets) {
+            item.dispose();
+          }
+          rig.instrumentRig = null;
+        }
+        rig.instrument = v.instrument ?? 'vocal';
+        if (rig.instrument !== 'vocal') {
+          const builtInst = buildBlobInstrumentRig(
+            rig.instrument,
+            rig.profile,
+            rig.voiceColor,
+            rig.tractLengthScale,
+            rig.voiceIndex,
+          );
+          if (builtInst) {
+            rig.instrumentRig = builtInst;
+            rig.rootGroup.add(builtInst.group);
+          }
+        }
+      }
+      updateBlobInstrumentRig(rig.instrumentRig, v, dt, t);
+
       const mouthPose = computeBlobMouthPose({
-        jawOpening: sm.jawOpening,
-        lipAperture: sm.lipAperture,
-        lipProtrusion: sm.lipProtrusion,
+        jawOpening: isInstrument ? 0.0 : sm.jawOpening,
+        lipAperture: isInstrument ? (rig.instrument === 'flute' || rig.instrument === 'brass' ? 0.22 : 0.06) : sm.lipAperture,
+        lipProtrusion: isInstrument && (rig.instrument === 'flute' || rig.instrument === 'brass') ? 0.52 : isInstrument ? 0.04 : sm.lipProtrusion,
         tongueIndex: sm.tongueIndex,
         tongueDiameter: sm.tongueDiameter,
-        voicing: sm.voicing,
-        glottalEnergy: sm.glottalEnergy,
-        turbulenceEnergy: sm.turbulenceEnergy,
-        activePhoneme: mouthIsActive ? v.activePhoneme : 'SIL',
-        mood,
+        voicing: isInstrument ? 0.0 : sm.voicing,
+        glottalEnergy: isInstrument ? 0.0 : sm.glottalEnergy,
+        turbulenceEnergy: isInstrument ? 0.0 : sm.turbulenceEnergy,
+        activePhoneme: isInstrument ? 'SIL' : mouthIsActive ? v.activePhoneme : 'SIL',
+        mood: isInstrument && isSinging ? 'happy' : mood,
       });
 
       sm.cheekPuff += (mouthPose.cheekPuff - sm.cheekPuff) * fastAlpha;

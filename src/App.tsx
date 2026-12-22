@@ -6,7 +6,7 @@ import { HeaderBar } from './components/HeaderBar';
 import { LyricsPanel } from './components/LyricsPanel';
 import { TransportDeck } from './components/TransportDeck';
 import { VoiceRack, VoiceRackItemState } from './components/VoiceRack';
-import { DEFAULT_SAMPLE_RATE, LanguageCode, MetronomeMode, clamp } from './dsp/types';
+import { DEFAULT_SAMPLE_RATE, InstrumentType, LanguageCode, MetronomeMode, clamp } from './dsp/types';
 import {
   ExportProgress,
   ExportResult,
@@ -17,12 +17,15 @@ import {
 import { ChoirSong, VocaliseMode, compileChoirScore } from './sequencer/ChoirScheduler';
 import {
   ChoirPresetId,
+  EnsemblePresetId,
   SURPRISE_COMBOS,
   SpacePresetId,
   StylePresetId,
+  applyEnsemblePreset,
   buildChoirPresetState,
   getSpacePresetParams,
   getStylePresetParams,
+  toggleEnsembleVocals,
 } from './sequencer/choirPresets';
 import { DEMO_SONGS } from './sequencer/demoSongs';
 import { HarmonyMode, applyHarmonyMode } from './sequencer/harmonyModes';
@@ -96,6 +99,7 @@ export const App: React.FC = () => {
   const [globalPitchSemitones, setGlobalPitchSemitones] = useState<number>(0);
   const [harmonyMode, setHarmonyMode] = useState<HarmonyMode>('original');
   const [choirPreset, setChoirPreset] = useState<ChoirPresetId>('standard');
+  const [ensemblePreset, setEnsemblePreset] = useState<EnsemblePresetId>('choir');
   const [spacePreset, setSpacePreset] = useState<SpacePresetId>('hall');
   const [stylePreset, setStylePreset] = useState<StylePresetId>('natural');
   const [vocaliseMode, setVocaliseMode] = useState<VocaliseMode>('text');
@@ -310,6 +314,9 @@ export const App: React.FC = () => {
       setReverbMix(found.reverbMix);
       setVoiceConfigs(found.tracks.map((t) => ({ ...t.config })));
       setChoirPreset('standard');
+      setEnsemblePreset(
+        found.tracks.every((t) => (t.config.instrument ?? 'vocal') === 'vocal') ? 'choir' : 'custom',
+      );
       setSpacePreset('hall');
       setStylePreset('natural');
       setActiveSurpriseName(null);
@@ -382,6 +389,9 @@ export const App: React.FC = () => {
         setReverbMix(storedSong.reverbMix);
         setVoiceConfigs(storedSong.tracks.map((t) => ({ ...t.config })));
         setChoirPreset('standard');
+        setEnsemblePreset(
+          storedSong.tracks.every((t) => (t.config.instrument ?? 'vocal') === 'vocal') ? 'choir' : 'custom',
+        );
         setSpacePreset('hall');
         setStylePreset('natural');
         setActiveSurpriseName(null);
@@ -551,6 +561,60 @@ export const App: React.FC = () => {
     [controller],
   );
 
+  const hasVocalVoices = useMemo(
+    () => voiceConfigs.some((v) => (v.instrument ?? 'vocal') === 'vocal'),
+    [voiceConfigs],
+  );
+
+  const handleChangeInstrument = useCallback(
+    (idx: number, instrument: InstrumentType) => {
+      setEnsemblePreset('custom');
+      setVoiceConfigs((prev) =>
+        prev.map((v, i) => {
+          if (i !== idx) return v;
+          controller.setVoiceControl({ voiceIndex: idx, instrument });
+          return { ...v, instrument };
+        }),
+      );
+      setActiveSurpriseName(null);
+    },
+    [controller],
+  );
+
+  const handleSelectEnsemblePreset = useCallback(
+    (preset: EnsemblePresetId) => {
+      setEnsemblePreset(preset);
+      setVoiceConfigs((prev) => {
+        const next = applyEnsemblePreset(prev, preset);
+        next.forEach((cfg, idx) => {
+          controller.setVoiceControl({
+            voiceIndex: idx,
+            instrument: cfg.instrument ?? 'vocal',
+          });
+        });
+        return next;
+      });
+      setActiveSurpriseName(null);
+    },
+    [controller],
+  );
+
+  const handleToggleAllVocals = useCallback(() => {
+    setEnsemblePreset('custom');
+    setVoiceConfigs((prev) => {
+      const currentlyHasVocals = prev.some((v) => (v.instrument ?? 'vocal') === 'vocal');
+      const next = toggleEnsembleVocals(prev, !currentlyHasVocals);
+      next.forEach((cfg, idx) => {
+        controller.setVoiceControl({
+          voiceIndex: idx,
+          instrument: cfg.instrument ?? 'vocal',
+        });
+      });
+      return next;
+    });
+    setActiveSurpriseName(null);
+  }, [controller]);
+
   const handleChangeHarmonyMode = useCallback((mode: HarmonyMode) => {
     setHarmonyMode(mode);
     setActiveSurpriseName(null);
@@ -637,10 +701,17 @@ export const App: React.FC = () => {
     setHarmonyMode('original');
     setVocaliseMode('text');
     setOutfitTheme('auto');
+    setEnsemblePreset('choir');
     applyPresetToState('standard');
+    activeSong.tracks.forEach((t, idx) => {
+      controller.setVoiceControl({
+        voiceIndex: idx,
+        instrument: t.config.instrument ?? 'vocal',
+      });
+    });
     handleChangeLanguage(activeSong.defaultLanguage ?? 'en');
     setActiveSurpriseName(null);
-  }, [activeSong.defaultLanguage, applyPresetToState, handleChangeLanguage]);
+  }, [activeSong, applyPresetToState, controller, handleChangeLanguage]);
 
   const voiceRackItems: VoiceRackItemState[] = useMemo(() => {
     return voiceConfigs.map((v) => {
@@ -708,6 +779,7 @@ export const App: React.FC = () => {
           baseTenseness: v.baseTenseness,
           gain: v.gain,
           pitchShiftSemitones: v.pitchShiftSemitones ?? 0,
+          instrument: v.instrument ?? 'vocal',
         })),
         viewMode: stageViewMode,
         outfitTheme,
@@ -851,6 +923,7 @@ export const App: React.FC = () => {
                 bpm={bpm}
                 lyrics={lyrics}
                 language={language}
+                hasVocalVoices={hasVocalVoices}
                 vocaliseMode={vocaliseMode}
                 onChangeVocaliseMode={handleChangeVocaliseMode}
                 onChangeLanguage={handleChangeLanguage}
@@ -868,6 +941,11 @@ export const App: React.FC = () => {
             <div className={`lg:col-span-7 ${mobileTab === 'voices' ? 'block' : 'hidden sm:block'}`}>
               <VoiceRack
                 voices={voiceRackItems}
+                ensemblePreset={ensemblePreset}
+                hasVocalVoices={hasVocalVoices}
+                onSelectEnsemblePreset={handleSelectEnsemblePreset}
+                onToggleAllVocals={handleToggleAllVocals}
+                onChangeInstrument={handleChangeInstrument}
                 harmonyMode={harmonyMode}
                 onChangeHarmonyMode={handleChangeHarmonyMode}
                 choirPreset={choirPreset}

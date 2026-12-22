@@ -73,6 +73,7 @@ function makeDummyVoice(idx: number): VoiceTelemetry {
     activePhoneme: 'AA',
     activeSyllable: 'hal',
     activeWord: 'Hallelujah',
+    instrument: 'vocal',
   };
 }
 

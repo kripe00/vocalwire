@@ -1,6 +1,12 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { ChoirEngine } from '../dsp/ChoirEngine';
-import { CompiledChoirScore, DEFAULT_SAMPLE_RATE, EngineGlobalParams, MetronomeMode } from '../dsp/types';
+import {
+  CompiledChoirScore,
+  DEFAULT_SAMPLE_RATE,
+  EngineGlobalParams,
+  InstrumentType,
+  MetronomeMode,
+} from '../dsp/types';
 import { ChoirBust3DRenderer } from '../visualizer/ChoirBust3DRenderer';
 import {
   StageRenderState,
@@ -45,6 +51,7 @@ export interface ExportOptions {
     baseTenseness: number;
     gain: number;
     pitchShiftSemitones?: number;
+    instrument?: InstrumentType;
   }>;
   viewMode?: StageViewMode;
   outfitTheme?: OutfitThemeId;
@@ -212,6 +219,7 @@ function buildConfiguredEngine(options: ExportOptions): ChoirEngine {
       baseTenseness: ov.baseTenseness,
       gain: ov.gain,
       pitchShiftSemitones: ov.pitchShiftSemitones,
+      instrument: ov.instrument,
     });
   });
   engine.play();

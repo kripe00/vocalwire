@@ -2,6 +2,7 @@ import { ChoirEngine, VoiceControlUpdate } from './ChoirEngine';
 import {
   CompiledChoirScore,
   EngineGlobalParams,
+  InstrumentType,
   MAX_VOICES,
   ManualPokePayload,
   TELEMETRY_STRIDE,
@@ -79,6 +80,7 @@ class VocalWireWorkletProcessor extends AudioWorkletProcessor {
       activePhoneme: string;
       activeSyllable: string;
       activeWord: string;
+      instrument: InstrumentType;
     }> = [];
 
     for (let i = 0; i < count; i++) {
@@ -94,6 +96,7 @@ class VocalWireWorkletProcessor extends AudioWorkletProcessor {
         activePhoneme: t.activePhoneme,
         activeSyllable: t.activeSyllable,
         activeWord: t.activeWord,
+        instrument: t.instrument,
       });
     }
 

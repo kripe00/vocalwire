@@ -31,6 +31,17 @@ export const TELEMETRY_STRIDE = 160;
 
 export type LanguageCode = 'en' | 'ie' | 'sc' | 'ru' | 'no';
 export type MetronomeMode = 'off' | 'visual' | 'click';
+export type InstrumentType =
+  | 'vocal'
+  | 'piano'
+  | 'strings'
+  | 'organ'
+  | 'plucked'
+  | 'flute'
+  | 'brass'
+  | 'accordion'
+  | 'synth'
+  | 'bells';
 
 export type PhonemeCode =
   | 'SIL'
@@ -123,6 +134,14 @@ export interface VoiceConfig {
   muted: boolean;
   solo: boolean;
   pitchShiftSemitones?: number;
+  instrument?: InstrumentType;
+}
+
+export interface CompiledNoteEvent {
+  startSample: number;
+  endSample: number;
+  midiNote: number;
+  velocity: number;
 }
 
 export interface PhonemeSpan {
@@ -145,6 +164,7 @@ export interface PhonemeSpan {
 export interface CompiledVoiceTrack {
   config: VoiceConfig;
   spans: PhonemeSpan[];
+  noteEvents?: CompiledNoteEvent[];
 }
 
 export interface LyricWordEvent {
@@ -198,6 +218,7 @@ export interface VoiceTelemetry {
   activePhoneme: string;
   activeSyllable: string;
   activeWord: string;
+  instrument: InstrumentType;
 }
 
 export interface ManualPokePayload {
@@ -304,6 +325,7 @@ export function createVoiceTelemetry(config?: Partial<VoiceConfig>): VoiceTeleme
     activePhoneme: 'SIL',
     activeSyllable: '',
     activeWord: '',
+    instrument: config?.instrument ?? 'vocal',
   };
 }
 

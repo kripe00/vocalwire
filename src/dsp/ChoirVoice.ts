@@ -2,9 +2,12 @@ import { ArticulatorController } from './ArticulatorController';
 import { ConsonantEngine } from './ConsonantEngine';
 import { FormantClarifier } from './FormantClarifier';
 import { Glottis } from './Glottis';
+import { InstrumentSynth } from './InstrumentSynth';
 import { VocalTract } from './VocalTract';
 import {
   ArticulatorTarget,
+  CompiledNoteEvent,
+  InstrumentType,
   PhonemeSpan,
   VoiceConfig,
   VoiceTelemetry,
@@ -12,12 +15,17 @@ import {
   createDefaultTarget,
 } from './types';
 
+function midiToHz(midi: number): number {
+  return 440.0 * Math.pow(2.0, (midi - 69.0) / 12.0);
+}
+
 export class ChoirVoice {
   public readonly glottis: Glottis;
   public readonly tract: VocalTract;
   public readonly clarifier: FormantClarifier;
   public readonly consonantEngine: ConsonantEngine;
   public readonly articulators: ArticulatorController;
+  public readonly instrumentSynth: InstrumentSynth;
   public readonly config: VoiceConfig;
 
   public effectiveTractScale: number;
@@ -39,6 +47,11 @@ export class ChoirVoice {
   private readonly seed: number;
   private pitchMultiplier = 1.0;
   private globalPitchSemitones = 0;
+  private lastNoteStartSample = -1;
+  private prevManualActive = false;
+  private prevManualPitchHz = 0;
+  public vibratoDepth = 1.0;
+  public breathinessScale = 1.0;
 
   // Lead presence peaking biquad (~2900 Hz, +2.0 dB, Q=1.2)
   private presB0 = 1;
@@ -87,7 +100,8 @@ export class ChoirVoice {
     this.clarifier = new FormantClarifier(sampleRate);
     this.consonantEngine = new ConsonantEngine(sampleRate, this.seed + 97);
     this.articulators = new ArticulatorController(146.83);
-    this.config = { ...config };
+    this.instrumentSynth = new InstrumentSynth(sampleRate, this.seed + 211);
+    this.config = { ...config, instrument: config.instrument ?? 'vocal' };
     this.effectiveTractScale = config.tractLengthScale;
     this.setPitchShift(config.pitchShiftSemitones ?? 0);
     this.initLeadPresenceFilter();
@@ -140,7 +154,22 @@ export class ChoirVoice {
     this.config.gain = config.gain;
     this.config.muted = config.muted;
     this.config.solo = config.solo;
+    this.config.instrument = config.instrument ?? 'vocal';
     this.setPitchShift(config.pitchShiftSemitones ?? 0);
+  }
+
+  public setInstrument(instrument: InstrumentType): void {
+    const prev = this.config.instrument ?? 'vocal';
+    this.config.instrument = instrument;
+    if (prev !== instrument) {
+      this.instrumentSynth.reset();
+      this.lastNoteStartSample = -1;
+      this.lastDryConsonant = 0;
+      this.consonantDuckTarget = 0;
+      this.activePhoneme = instrument === 'vocal' ? 'SIL' : instrument.toUpperCase();
+      this.activeSyllable = '';
+      this.activeWord = '';
+    }
   }
 
   private updatePitchMultiplier(): void {
@@ -164,6 +193,10 @@ export class ChoirVoice {
     this.tract.reset(this.seed + 31);
     this.clarifier.reset();
     this.consonantEngine.reset(this.seed + 97);
+    this.instrumentSynth.reset(this.seed + 211);
+    this.lastNoteStartSample = -1;
+    this.prevManualActive = false;
+    this.prevManualPitchHz = 0;
     this.lastDryConsonant = 0;
     this.consonantDuckTarget = 0;
     this.presX1 = 0;
@@ -227,9 +260,109 @@ export class ChoirVoice {
 
   public stepFromTarget(target: ArticulatorTarget, dt: number): number {
     this.lastDryConsonant = 0;
+    this.consonantDuckTarget = 0;
+    const inst = this.config.instrument ?? 'vocal';
+    if (inst !== 'vocal') {
+      const gate = target.voicing > 0.05;
+      const pitchHz = clamp(target.pitchHz * this.pitchMultiplier, 28, 2200);
+      if (gate && (!this.prevManualActive || Math.abs(pitchHz - this.prevManualPitchHz) > 8)) {
+        this.instrumentSynth.noteOn(this.activeMidiNote, pitchHz, 0.85, inst);
+        this.prevManualPitchHz = pitchHz;
+      } else if (!gate && this.prevManualActive) {
+        this.instrumentSynth.noteOff();
+      }
+      this.prevManualActive = gate;
+      const brightness = clamp(1.0 - (target.tongueIndex - 11) / 27, 0.12, 1.0);
+      const out = this.instrumentSynth.step(
+        inst,
+        pitchHz,
+        gate,
+        0.85,
+        brightness,
+        target.tenseness,
+        this.vibratoDepth,
+        this.breathinessScale,
+        dt,
+      );
+      this.articulators.current.pitchHz = pitchHz;
+      this.articulators.current.voicing = this.instrumentSynth.gateEnv;
+      this.articulators.current.tenseness = target.tenseness;
+      return out * this.config.gain;
+    }
+
     const state = this.articulators.step(target, dt);
     const glottal = this.glottis.step(state.pitchHz, state.tenseness, state.voicing, dt);
     const out = this.tract.step(glottal, state, this.effectiveTractScale, dt);
+    return out * this.config.gain;
+  }
+
+  public stepInstrumentFromNote(
+    note: CompiledNoteEvent | null,
+    _samplePos: number,
+    dt: number,
+  ): number {
+    if (this.manualActive) {
+      return this.stepFromTarget(this.manualTarget, dt);
+    }
+
+    this.lastDryConsonant = 0;
+    this.consonantDuckTarget = 0;
+    const inst = this.config.instrument ?? 'vocal';
+    if (inst === 'vocal') {
+      return 0;
+    }
+
+    const shift = (this.config.pitchShiftSemitones ?? 0) + this.globalPitchSemitones;
+    let gate = false;
+    let pitchHz = this.articulators.current.pitchHz;
+    let velocity = 0.85;
+
+    if (note) {
+      gate = true;
+      const shiftedMidi = clamp(note.midiNote + shift, 21, 108);
+      pitchHz = clamp(midiToHz(shiftedMidi), 28, 2200);
+      velocity = clamp(note.velocity, 0.12, 1.0);
+      this.activeMidiNote = shiftedMidi;
+      this.activePhoneme = inst.toUpperCase();
+      this.activeSyllable = '';
+      this.activeWord = '';
+
+      if (note.startSample !== this.lastNoteStartSample) {
+        this.lastNoteStartSample = note.startSample;
+        this.instrumentSynth.noteOn(shiftedMidi, pitchHz, velocity, inst);
+      }
+    } else {
+      this.activeMidiNote = 0;
+      this.activePhoneme = 'SIL';
+      this.activeSyllable = '';
+      this.activeWord = '';
+      if (this.lastNoteStartSample !== -1) {
+        this.lastNoteStartSample = -1;
+        this.instrumentSynth.noteOff();
+      }
+    }
+
+    // Reuse existing TRACT slider as TONE (smaller tract = brighter) and TENSE as EXPR
+    const brightness = clamp(1.0 - (this.config.tractLengthScale - 0.78) / 0.68, 0.1, 1.0);
+    const expression = clamp(this.config.baseTenseness, 0.15, 1.0);
+
+    const out = this.instrumentSynth.step(
+      inst,
+      pitchHz,
+      gate,
+      velocity,
+      brightness,
+      expression,
+      this.vibratoDepth,
+      this.breathinessScale,
+      dt,
+    );
+
+    this.articulators.current.pitchHz = pitchHz;
+    this.articulators.current.voicing = this.instrumentSynth.gateEnv;
+    this.articulators.current.tenseness = expression;
+    this.articulators.current.jawOpening = 0;
+    this.articulators.current.lipAperture = 0.08;
     return out * this.config.gain;
   }
 
@@ -453,12 +586,42 @@ export class ChoirVoice {
   }
 
   public fillTelemetry(out: VoiceTelemetry): void {
+    const inst = this.config.instrument ?? 'vocal';
     out.voiceId = this.config.id;
     out.name = this.config.name;
     out.role = this.config.role;
     out.color = this.config.color;
     out.muted = this.config.muted;
     out.solo = this.config.solo;
+    out.instrument = inst;
+
+    if (inst !== 'vocal') {
+      out.diameters.fill(1.0);
+      out.noseDiameters.fill(0.2);
+      out.pressures.set(this.instrumentSynth.lastWave);
+      out.nosePressures.set(this.instrumentSynth.lastSpectrum);
+      out.velum = 0;
+      out.jawOpening = 0;
+      out.lipAperture = 0.08;
+      out.lipProtrusion = 0.06;
+      out.tongueIndex = 22;
+      out.tongueDiameter = 1.5;
+      out.constrictionIndex = 24;
+      out.constrictionDiameter = 3.0;
+      out.pitchHz = this.articulators.current.pitchHz;
+      out.voicing = this.instrumentSynth.gateEnv;
+      out.tenseness = this.config.baseTenseness;
+      out.glottalEnergy = this.instrumentSynth.lastEnergy;
+      out.turbulenceEnergy = 0;
+      out.turbulenceIndex = 34;
+      out.tractLengthScale = this.effectiveTractScale;
+      out.midiNote = this.activeMidiNote;
+      out.activePhoneme = this.activePhoneme;
+      out.activeSyllable = this.activeSyllable;
+      out.activeWord = this.activeWord;
+      return;
+    }
+
     out.diameters.set(this.tract.diameter);
     out.noseDiameters.set(this.tract.noseDiameter);
     out.pressures.set(this.tract.pressure);

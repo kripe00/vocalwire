@@ -1,9 +1,12 @@
 import React from 'react';
 import { RotateCcw, Shuffle } from 'lucide-react';
-import { VoiceConfig } from '../dsp/types';
+import { INSTRUMENT_OPTIONS, isInstrumentVoice } from '../dsp/instrumentCatalog';
+import { InstrumentType, VoiceConfig } from '../dsp/types';
 import {
   CHOIR_PRESET_OPTIONS,
   ChoirPresetId,
+  ENSEMBLE_PRESET_OPTIONS,
+  EnsemblePresetId,
   SPACE_PRESET_OPTIONS,
   STYLE_PRESET_OPTIONS,
   SpacePresetId,
@@ -22,6 +25,11 @@ export interface VoiceRackItemState extends VoiceConfig {
 
 interface VoiceRackProps {
   voices: VoiceRackItemState[];
+  ensemblePreset?: EnsemblePresetId;
+  hasVocalVoices?: boolean;
+  onSelectEnsemblePreset?: (preset: EnsemblePresetId) => void;
+  onToggleAllVocals?: () => void;
+  onChangeInstrument?: (index: number, instrument: InstrumentType) => void;
   harmonyMode?: HarmonyMode;
   onChangeHarmonyMode?: (mode: HarmonyMode) => void;
   choirPreset?: ChoirPresetId;
@@ -51,6 +59,11 @@ function formatPan(pan: number): string {
 
 export const VoiceRack: React.FC<VoiceRackProps> = ({
   voices,
+  ensemblePreset = 'choir',
+  hasVocalVoices = true,
+  onSelectEnsemblePreset,
+  onToggleAllVocals,
+  onChangeInstrument,
   harmonyMode = 'original',
   onChangeHarmonyMode,
   choirPreset = 'standard',
@@ -123,6 +136,55 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
             )}
           </div>
         </div>
+
+        {(onSelectEnsemblePreset || onToggleAllVocals) && (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <span className="font-mono text-[10px] tracking-wider text-[#7f8fa8]">ENSEMBLE</span>
+            <div
+              role="group"
+              aria-label="Ensemble Instrumentation Preset"
+              className="flex flex-wrap items-center gap-1 rounded-lg bg-[#0b1018] border border-white/10 p-1"
+            >
+              {onToggleAllVocals && (
+                <button
+                  id="btn-toggle-vocals"
+                  type="button"
+                  title={hasVocalVoices ? 'Switch all vocal tracks to instruments' : 'Restore singing vocals on lead track'}
+                  aria-pressed={hasVocalVoices}
+                  onClick={onToggleAllVocals}
+                  className={`px-2 py-1 rounded text-[11px] font-mono border transition cursor-pointer mr-1 ${
+                    hasVocalVoices
+                      ? 'bg-[#c9964c]/22 text-[#e4bf82] border-[#c9964c]/45 font-semibold'
+                      : 'bg-[#1a2230] text-[#9fb1ca] border-white/15 hover:text-[#eef5ff]'
+                  }`}
+                >
+                  {hasVocalVoices ? 'Vocals: ON' : 'Vocals: OFF'}
+                </button>
+              )}
+              {onSelectEnsemblePreset &&
+                ENSEMBLE_PRESET_OPTIONS.map((opt) => {
+                  const active = ensemblePreset === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      id={`btn-ensemble-${opt.id}`}
+                      type="button"
+                      title={opt.description}
+                      aria-pressed={active}
+                      onClick={() => onSelectEnsemblePreset(opt.id)}
+                      className={`px-2 py-1 rounded text-[11px] font-mono border transition cursor-pointer ${
+                        active
+                          ? 'bg-[#5b9bd5]/22 text-[#9ac7ee] border-[#5b9bd5]/45 font-semibold'
+                          : 'bg-transparent text-[#8fa1bc] border-transparent hover:text-[#eef5ff] hover:bg-white/5'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        )}
 
         {onChangeHarmonyMode && (
           <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -294,7 +356,9 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
-        {voices.map((v, idx) => (
+        {voices.map((v, idx) => {
+          const isInst = isInstrumentVoice(v.instrument);
+          return (
           <div
             key={v.id}
             className="studio-inset rounded-lg px-3 py-2.5 flex flex-col gap-2"
@@ -343,15 +407,39 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
               </div>
             </div>
 
+            {onChangeInstrument && (
+              <div className="flex items-center gap-1.5">
+                <label
+                  htmlFor={`select-voice-instrument-${idx}`}
+                  className="font-mono text-[10px] text-[#7f8fa8] shrink-0"
+                >
+                  INST
+                </label>
+                <select
+                  id={`select-voice-instrument-${idx}`}
+                  aria-label={`${v.name} Instrument`}
+                  value={v.instrument ?? 'vocal'}
+                  onChange={(e) => onChangeInstrument(idx, e.target.value as InstrumentType)}
+                  className="w-full min-w-0 rounded bg-[#0b1018] border border-white/12 px-2 py-1 text-[11px] font-mono text-[#dce9fb] focus:outline-none focus:border-[#5b9bd5]/60 cursor-pointer"
+                >
+                  {INSTRUMENT_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-2 sm:gap-2 text-[10px] font-mono">
               <div className="flex flex-col gap-0.5">
                 <div className="flex justify-between text-[#7f8fa8]">
-                  <span>TRACT</span>
+                  <span>{isInst ? 'TONE' : 'TRACT'}</span>
                   <span className="text-[#cfe6ff]">{v.tractLengthScale.toFixed(2)}</span>
                 </div>
                 <input
                   id={`slider-voice-tract-${idx}`}
-                  aria-label={`${v.name} Tract Length`}
+                  aria-label={`${v.name} ${isInst ? 'Tone Brightness' : 'Tract Length'}`}
                   type="range"
                   min={0.80}
                   max={1.45}
@@ -404,12 +492,12 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
 
               <div className="flex flex-col gap-0.5">
                 <div className="flex justify-between text-[#7f8fa8]">
-                  <span>TENSE</span>
+                  <span>{isInst ? 'EXPR' : 'TENSE'}</span>
                   <span className="text-[#cfe6ff]">{Math.round(v.baseTenseness * 100)}%</span>
                 </div>
                 <input
                   id={`slider-voice-tense-${idx}`}
-                  aria-label={`${v.name} Glottal Tenseness`}
+                  aria-label={`${v.name} ${isInst ? 'Instrument Expression' : 'Glottal Tenseness'}`}
                   type="range"
                   min={0.25}
                   max={0.92}
@@ -421,7 +509,8 @@ export const VoiceRack: React.FC<VoiceRackProps> = ({
               </div>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

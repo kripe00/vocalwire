@@ -4,6 +4,7 @@ import {
   CompiledChoirScore,
   DEFAULT_SAMPLE_RATE,
   EngineGlobalParams,
+  InstrumentType,
   MAX_VOICES,
   ManualPokePayload,
   VoiceTelemetry,
@@ -35,6 +36,7 @@ interface WorkletTelemetryMessage {
     activePhoneme: string;
     activeSyllable: string;
     activeWord: string;
+    instrument?: InstrumentType;
   }>;
 }
 
@@ -258,6 +260,7 @@ export class AudioEngineController {
     dst.activePhoneme = src.activePhoneme;
     dst.activeSyllable = src.activeSyllable;
     dst.activeWord = src.activeWord;
+    dst.instrument = src.instrument;
   }
 
   private handleWorkletTelemetry(msg: WorkletTelemetryMessage): void {
@@ -280,6 +283,7 @@ export class AudioEngineController {
         dst.activePhoneme = lbl.activePhoneme;
         dst.activeSyllable = lbl.activeSyllable;
         dst.activeWord = lbl.activeWord;
+        dst.instrument = lbl.instrument ?? 'vocal';
       }
     }
 
@@ -403,6 +407,9 @@ export class AudioEngineController {
       if (update.solo !== undefined) dst.solo = update.solo;
       if (update.tractLengthScale !== undefined) {
         dst.tractLengthScale = this.idleEngine.voices[update.voiceIndex].effectiveTractScale;
+      }
+      if (update.instrument !== undefined) {
+        dst.instrument = update.instrument;
       }
     }
     this.postToBackend({ type: 'setVoiceControl', update });

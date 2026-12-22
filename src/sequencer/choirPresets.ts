@@ -1,4 +1,4 @@
-import { LanguageCode, VoiceConfig, clamp } from '../dsp/types';
+import { InstrumentType, LanguageCode, VoiceConfig, clamp } from '../dsp/types';
 import { OutfitThemeId } from '../visualizer/blobOutfits';
 import { ChoirSong, VocaliseMode } from './ChoirScheduler';
 import { HarmonyMode } from './harmonyModes';
@@ -15,6 +15,125 @@ export type ChoirPresetId =
   | 'opera'
   | 'whisper'
   | 'robot';
+
+export type EnsemblePresetId =
+  | 'choir'
+  | 'lead-piano'
+  | 'lead-strings'
+  | 'folk-band'
+  | 'chamber-inst'
+  | 'organ-inst'
+  | 'folk-inst'
+  | 'synth-inst'
+  | 'custom';
+
+export const ENSEMBLE_PRESET_OPTIONS: ReadonlyArray<{
+  id: Exclude<EnsemblePresetId, 'custom'>;
+  label: string;
+  description: string;
+  hasVocals: boolean;
+}> = [
+  { id: 'choir', label: 'Pure Choir', description: 'All tracks sing with the physical vocal tract', hasVocals: true },
+  { id: 'lead-piano', label: 'Lead + Piano', description: 'Lead voice sings over warm piano, strings, and bass', hasVocals: true },
+  { id: 'lead-strings', label: 'Lead + Strings', description: 'Lead voice sings with a lush bowed string ensemble', hasVocals: true },
+  { id: 'folk-band', label: 'Folk Band', description: 'Lead voice with accordion, plucked guitar/harp, and strings', hasVocals: true },
+  { id: 'chamber-inst', label: 'Chamber Inst', description: 'Pure instrumental string & piano chamber ensemble (no vocals)', hasVocals: false },
+  { id: 'organ-inst', label: 'Pipe Organ', description: 'Pure instrumental church organ & bells arrangement (no vocals)', hasVocals: false },
+  { id: 'folk-inst', label: 'Folk Inst', description: 'Pure instrumental accordion, flute, plucked & bass (no vocals)', hasVocals: false },
+  { id: 'synth-inst', label: 'Synthwave', description: 'Pure instrumental analog synth, bells & brass (no vocals)', hasVocals: false },
+];
+
+function roleFallbackInstrument(cfg: VoiceConfig, idx: number, total: number): InstrumentType {
+  if (cfg.role === 'BASS' || cfg.role === 'SUB' || idx === 0) return 'strings';
+  if (cfg.role === 'LEAD' || idx === total - 1) return 'flute';
+  if (idx === 1) return 'piano';
+  if (idx === 2) return 'plucked';
+  return 'strings';
+}
+
+export function applyEnsemblePreset(
+  configs: VoiceConfig[],
+  preset: EnsemblePresetId,
+): VoiceConfig[] {
+  const total = configs.length;
+  if (preset === 'custom') return configs.map((c) => ({ ...c }));
+
+  return configs.map((cfg, idx) => {
+    const isLead = cfg.role === 'LEAD' || idx === total - 1;
+    const isBass = cfg.role === 'BASS' || cfg.role === 'SUB' || (total > 1 && idx === 0);
+    let instrument: InstrumentType = 'vocal';
+
+    switch (preset) {
+      case 'choir':
+        instrument = 'vocal';
+        break;
+      case 'lead-piano':
+        instrument = isLead ? 'vocal' : isBass ? 'strings' : idx % 2 === 1 ? 'piano' : 'plucked';
+        break;
+      case 'lead-strings':
+        instrument = isLead ? 'vocal' : 'strings';
+        break;
+      case 'folk-band':
+        instrument = isLead
+          ? 'vocal'
+          : isBass
+            ? 'plucked'
+            : idx === 1
+              ? 'accordion'
+              : idx === 2
+                ? 'plucked'
+                : 'flute';
+        break;
+      case 'chamber-inst':
+        instrument = isLead ? 'flute' : isBass ? 'strings' : idx % 2 === 1 ? 'piano' : 'strings';
+        break;
+      case 'organ-inst':
+        instrument = isLead ? 'bells' : 'organ';
+        break;
+      case 'folk-inst':
+        instrument = isLead
+          ? 'accordion'
+          : isBass
+            ? 'strings'
+            : idx === 1
+              ? 'plucked'
+              : idx === 2
+                ? 'flute'
+                : 'accordion';
+        break;
+      case 'synth-inst':
+        instrument = isLead ? 'bells' : isBass ? 'synth' : idx % 2 === 1 ? 'synth' : 'brass';
+        break;
+    }
+
+    return {
+      ...cfg,
+      instrument,
+    };
+  });
+}
+
+export function toggleEnsembleVocals(
+  configs: VoiceConfig[],
+  withVocals: boolean,
+): VoiceConfig[] {
+  const total = configs.length;
+  if (withVocals) {
+    // Restore Lead to vocal (or all if only 1 track)
+    return configs.map((cfg, idx) => {
+      const isLead = cfg.role === 'LEAD' || idx === total - 1;
+      if (isLead || total === 1) {
+        return { ...cfg, instrument: 'vocal' as InstrumentType };
+      }
+      return { ...cfg };
+    });
+  }
+  return configs.map((cfg, idx) => {
+    const cur = cfg.instrument ?? 'vocal';
+    if (cur !== 'vocal') return { ...cfg };
+    return { ...cfg, instrument: roleFallbackInstrument(cfg, idx, total) };
+  });
+}
 
 export interface SpacePresetParams {
   reverbMix: number;
@@ -183,6 +302,7 @@ export function buildChoirPresetState(song: ChoirSong, preset: ChoirPresetId): A
   const baseConfigs = song.tracks.map((t) => ({
     ...t.config,
     pitchShiftSemitones: t.config.pitchShiftSemitones ?? 0,
+    instrument: t.config.instrument ?? 'vocal',
   }));
 
   if (preset === 'standard') {

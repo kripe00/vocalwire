@@ -1,6 +1,27 @@
 import { Midi } from '@tonejs/midi';
 import { ChoirSong, NoteEvent, VoiceTrackDefinition } from './ChoirScheduler';
-import { VoiceConfig } from '../dsp/types';
+import { InstrumentType, VoiceConfig } from '../dsp/types';
+
+export function mapGmProgramToInstrument(
+  program: number,
+  trackName: string,
+  forceVocal = false,
+): InstrumentType {
+  if (forceVocal || VOCAL_TRACK_NAME_RE.test(trackName)) return 'vocal';
+  if (program >= 52 && program <= 54) return 'vocal';
+  if (program >= 0 && program <= 7) return 'piano';
+  if (program >= 8 && program <= 15) return 'bells';
+  if (program >= 16 && program <= 20) return 'organ';
+  if (program >= 21 && program <= 23) return 'accordion';
+  if ((program >= 24 && program <= 31) || program === 46 || (program >= 104 && program <= 107)) {
+    return 'plucked';
+  }
+  if (program >= 32 && program <= 51) return 'strings';
+  if (program >= 56 && program <= 63) return 'brass';
+  if (program >= 64 && program <= 79) return 'flute';
+  if (program >= 80 && program <= 103) return 'synth';
+  return 'piano';
+}
 
 interface VoicePreset {
   name: string;
@@ -50,6 +71,7 @@ interface ParsedRawNote {
 
 interface ParsedMidiTrack {
   name: string;
+  gmProgram: number;
   notes: NoteEvent[];
   rawNotes: ParsedRawNote[];
   avgPitch: number;
@@ -403,7 +425,7 @@ function sanitizeMonophonic(notes: NoteEvent[]): NoteEvent[] {
   return out;
 }
 
-function selectMultiTracks(rawTracks: ParsedMidiTrack[]): NoteEvent[][] {
+function selectMultiTracks(rawTracks: ParsedMidiTrack[]): ParsedMidiTrack[] {
   const vocalCandidates = rawTracks
     .map((t, idx) => ({ t, idx }))
     .filter(({ t }) => VOCAL_TRACK_NAME_RE.test(t.name));
@@ -417,10 +439,13 @@ function selectMultiTracks(rawTracks: ParsedMidiTrack[]): NoteEvent[][] {
       const others = rawTracks
         .filter((_, idx) => idx !== leadIdx)
         .sort((a, b) => a.avgPitch - b.avgPitch);
-      return [...others.map((t) => sanitizeMonophonic(t.notes)), sanitizeMonophonic(rawTracks[leadIdx].notes)];
+      return [
+        ...others.map((t) => ({ ...t, notes: sanitizeMonophonic(t.notes) })),
+        { ...rawTracks[leadIdx], notes: sanitizeMonophonic(rawTracks[leadIdx].notes) },
+      ];
     }
     const sorted = [...rawTracks].sort((a, b) => a.avgPitch - b.avgPitch);
-    return sorted.map((t) => sanitizeMonophonic(t.notes));
+    return sorted.map((t) => ({ ...t, notes: sanitizeMonophonic(t.notes) }));
   }
 
   // Preserve the primary vocal/melody track as the top Lead voice
@@ -459,7 +484,10 @@ function selectMultiTracks(rawTracks: ParsedMidiTrack[]): NoteEvent[][] {
     picked.sort((a, b) => a.avgPitch - b.avgPitch);
   }
 
-  return [...picked.map((t) => sanitizeMonophonic(t.notes)), sanitizeMonophonic(leadTrack.notes)];
+  return [
+    ...picked.map((t) => ({ ...t, notes: sanitizeMonophonic(t.notes) })),
+    { ...leadTrack, notes: sanitizeMonophonic(leadTrack.notes) },
+  ];
 }
 
 export function importMidiToChoirSong(
@@ -493,6 +521,7 @@ export function importMidiToChoirSong(
       const polyCount = countPolyphonicOverlaps(rawNotes);
       return {
         name: t.name || 'Voice',
+        gmProgram: typeof t.instrument?.number === 'number' ? t.instrument.number : 0,
         notes,
         rawNotes,
         avgPitch,
@@ -508,10 +537,13 @@ export function importMidiToChoirSong(
   // Detect multi-track band arrangement (monophonic Lead vocal/melody + poly/bass accompaniment)
   let isBandHarmonized = false;
   let voiceNoteLists: NoteEvent[][];
+  let trackInstruments: InstrumentType[] = [];
   if (rawTracks.length === 1) {
     // Check if single track is polyphonic
     const split = splitPolyphonicNotes(rawTracks[0].notes, 4);
     voiceNoteLists = split.length >= 2 ? split : [sanitizeMonophonic(rawTracks[0].notes)];
+    const mapped = mapGmProgramToInstrument(rawTracks[0].gmProgram, rawTracks[0].name);
+    trackInstruments = voiceNoteLists.map(() => mapped);
   } else {
     const vocalLeadCandidates = rawTracks
       .map((t, idx) => ({ t, idx }))
@@ -536,11 +568,34 @@ export function importMidiToChoirSong(
       if (hasBandAccompaniment) {
         isBandHarmonized = true;
         voiceNoteLists = harmonizeMelodyFromBandTracks(rawTracks[melodyIdx], accompaniment);
+        const bassCandidate = accompaniment.find((t) => t.rawAvgPitch < 50);
+        const chordCandidate = accompaniment.find((t) => t.polyCount >= 6) ?? accompaniment[0];
+        const bassInst = bassCandidate
+          ? mapGmProgramToInstrument(bassCandidate.gmProgram, bassCandidate.name)
+          : 'strings';
+        const chordInst = chordCandidate
+          ? mapGmProgramToInstrument(chordCandidate.gmProgram, chordCandidate.name)
+          : 'piano';
+        trackInstruments = voiceNoteLists.map((_, idx) =>
+          idx === voiceNoteLists.length - 1
+            ? 'vocal'
+            : idx === 0
+              ? bassInst === 'vocal'
+                ? 'strings'
+                : bassInst
+              : chordInst === 'vocal'
+                ? 'piano'
+                : chordInst,
+        );
       } else {
-        voiceNoteLists = selectMultiTracks(rawTracks);
+        const selected = selectMultiTracks(rawTracks);
+        voiceNoteLists = selected.map((t) => t.notes);
+        trackInstruments = selected.map((t) => mapGmProgramToInstrument(t.gmProgram, t.name));
       }
     } else {
-      voiceNoteLists = selectMultiTracks(rawTracks);
+      const selected = selectMultiTracks(rawTracks);
+      voiceNoteLists = selected.map((t) => t.notes);
+      trackInstruments = selected.map((t) => mapGmProgramToInstrument(t.gmProgram, t.name));
     }
   }
 
@@ -566,7 +621,10 @@ export function importMidiToChoirSong(
           ? [0, 1, 2, 4][idx] ?? idx
           : Math.min(idx, VOICE_PRESETS.length - 1);
     const preset = VOICE_PRESETS[presetIdx];
-    const config = presetToConfig(preset, idx, count);
+    const config = {
+      ...presetToConfig(preset, idx, count),
+      instrument: trackInstruments[idx] ?? 'vocal',
+    };
     if (isBandHarmonized && count === 4) {
       const bandParams = [
         { pan: -0.78, gain: 1.08, tractLengthScale: 1.26 },
