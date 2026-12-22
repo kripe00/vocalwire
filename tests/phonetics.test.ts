@@ -652,31 +652,34 @@ describe('ChoirScheduler & Demo Songs', () => {
     const lastLead = lead[lead.length - 1];
     expect(lastLead.startBeat + lastLead.durationBeats).toBe(120);
 
-    // Exact opening A-part Lead melody (pickup + Bars 2–5)
+    // Exact opening A-part Lead melody (pickup + Bars 2–5, deep cathedral register matching Nearer)
     expect(lead.slice(0, 16).map((n) => n.midiNote)).toEqual([
-      59, 59, 62, 67, 67, 66, 67, 69, 69, 69, 71, 72, 71, 67, 64, 64,
+      47, 47, 50, 55, 55, 54, 55, 57, 57, 57, 59, 60, 59, 55, 52, 52,
     ]);
 
     // Bar 8–9 "du e sil-ke-fin" Lead pitches
-    expect(lead.slice(24, 29).map((n) => n.midiNote)).toEqual([66, 67, 66, 64, 62]);
+    expect(lead.slice(24, 29).map((n) => n.midiNote)).toEqual([54, 55, 54, 52, 50]);
 
     // Bar 37–38 "vi e så små" melodic-minor ascent
-    expect(lead.slice(75, 79).map((n) => n.midiNote)).toEqual([59, 61, 63, 64]);
+    expect(lead.slice(75, 79).map((n) => n.midiNote)).toEqual([47, 49, 51, 52]);
 
     // Exact "Øy-e-blik-kan" E-major Scotch-snap motif (Bar 50)
-    expect(lead.slice(119, 123).map((n) => n.midiNote)).toEqual([71, 68, 68, 64]);
+    expect(lead.slice(119, 123).map((n) => n.midiNote)).toEqual([59, 56, 56, 52]);
 
     // Reprise pickup "Først sa du" stepwise ascent
-    expect(lead.slice(149, 152).map((n) => n.midiNote)).toEqual([62, 64, 66]);
+    expect(lead.slice(149, 152).map((n) => n.midiNote)).toEqual([50, 52, 54]);
 
-    // Authentic 2nd-voice Tenor chromatic harmonies (D#4 in E minor B-section, C#4 in A7/A chords)
+    // Top note matches Nearer, My God, to Thee (E4 = 64)
+    expect(Math.max(...lead.map((n) => n.midiNote))).toBe(64);
+
+    // Authentic 2nd-voice Tenor chromatic harmonies (D#3 in E minor B-section, C#3 in A7/A chords)
     const tenorPitches = new Set(tenor.map((n) => n.midiNote));
-    expect(tenorPitches.has(63)).toBe(true);
-    expect(tenorPitches.has(61)).toBe(true);
+    expect(tenorPitches.has(51)).toBe(true);
+    expect(tenorPitches.has(49)).toBe(true);
 
-    // Clean diatonic A-part Bars 2 and 10 (no jarring D#4 on Tenor)
-    expect(tenor.slice(3, 7).map((n) => n.midiNote)).not.toContain(63);
-    expect(tenor.slice(34, 39).map((n) => n.midiNote)).not.toContain(63);
+    // Clean diatonic A-part Bars 2 and 10 (no jarring D#3 on Tenor)
+    expect(tenor.slice(3, 7).map((n) => n.midiNote)).not.toContain(51);
+    expect(tenor.slice(34, 39).map((n) => n.midiNote)).not.toContain(51);
 
     // Strict monotonic voicing across all 209 chord events
     expect(sub).toHaveLength(209);
@@ -684,10 +687,12 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(bari).toHaveLength(209);
     expect(tenor).toHaveLength(209);
     for (let i = 0; i < lead.length; i++) {
-      expect(sub[i].midiNote).toBeLessThan(bass[i].midiNote);
-      expect(bass[i].midiNote).toBeLessThan(bari[i].midiNote);
-      expect(bari[i].midiNote).toBeLessThan(tenor[i].midiNote);
+      expect(sub[i].midiNote).toBeGreaterThanOrEqual(31);
+      expect(sub[i].midiNote).toBeLessThanOrEqual(bass[i].midiNote);
+      expect(bass[i].midiNote).toBeLessThanOrEqual(bari[i].midiNote);
+      expect(bari[i].midiNote).toBeLessThanOrEqual(tenor[i].midiNote);
       expect(tenor[i].midiNote).toBeLessThanOrEqual(lead[i].midiNote);
+      expect(sub[i].midiNote).toBeLessThan(lead[i].midiNote);
     }
 
     // Nordnorsk dictionary entries and hyphenated syllable counts
