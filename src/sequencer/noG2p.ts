@@ -824,6 +824,20 @@ del:D EE LL
 tung:T UU NG
 gang:G AA NG
 amen:AA M EH N
+freidig:F RR EI D IY
+tør:T OE RR
+målet:M OA LL SCH
+redd:RR EH D
+makt:M AA K T
+fadervår:F AA D SCH RR V OA RR
+pakt:P AA K T
+gyse:G YY S SCH
+kjemp:KJ EH M P
+kjært:KJ AE RR T
+dø:D OE
+gjelder:Y EH LL SCH RR
+svært:S V AE RR T
+heller:HH EH LL SCH RR
 `;
 
 let cachedNoDict: Map<string, PhonemeCode[]> | null = null;

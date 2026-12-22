@@ -56,6 +56,7 @@ const GROOVE_STYLE_BY_SONG_ID: Record<string, GrooveStyle> = {
   'vem-kan-segla': 'ballad',
   'mellom-bakkar-og-berg': 'ballad',
   'nearer-my-god-to-thee': 'ballad',
+  'alltid-freidig': 'ballad',
 };
 
 /**

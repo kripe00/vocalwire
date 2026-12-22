@@ -183,7 +183,7 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(wordToPhonemes('braes', 'en').phonemes).toEqual(['B', 'R', 'EY', 'Z']);
     expect(DEMO_SONGS.some((s) => s.id === 'loch-lomond')).toBe(true);
     expect(DEMO_SONGS.some((s) => s.id === 'wild-rover')).toBe(true);
-    expect(DEMO_SONGS).toHaveLength(25);
+    expect(DEMO_SONGS).toHaveLength(26);
     expect(DEMO_SONGS.find((s) => s.id === 'silent-night')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'o-come-all-ye-faithful')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'deilig-er-den-himmel-bla')!.tracks).toHaveLength(5);
@@ -1604,6 +1604,96 @@ describe('MIDI Importer', () => {
     // Compiles cleanly in EN, NO, Key Flip, and Groove modes
     expect(compileChoirScore(song!, song!.bpm, song!.lyrics, 48000, 'en').tracks).toHaveLength(5);
     expect(compileChoirScore(song!, song!.bpm, song!.norwegianLyrics, 48000, 'no').tracks).toHaveLength(5);
+    expect(compileChoirScore(applyHarmonyMode(song!, 'key-flip')).tracks).toHaveLength(5);
+    expect(compileChoirScore(applyHarmonyMode(song!, 'groove')).tracks).toHaveLength(5);
+  });
+
+  it('preserves authentic D Major Weyse melody, melismas, and cathedral harmony for Alltid freidig når du går', () => {
+    const song = DEMO_SONGS.find((s) => s.id === 'alltid-freidig');
+    expect(song).toBeDefined();
+    expect(song!.tracks).toHaveLength(5);
+    expect(song!.tracks.map((t) => t.config.role)).toEqual(['SUB', 'BASS', 'BARI', 'TENOR', 'LEAD']);
+    expect(song!.defaultLanguage).toBe('no');
+    expect(song!.bpm).toBe(74);
+    expect(song!.reverbMix).toBe(0.56);
+
+    const [sub, bass, bari, tenor, leadTrack] = song!.tracks;
+    const lead = leadTrack.notes;
+    expect(lead).toHaveLength(90);
+    expect(lead.filter((n) => !n.melisma)).toHaveLength(78);
+
+    const melismaIndices = lead
+      .map((n, i) => (n.melisma ? i : -1))
+      .filter((i) => i >= 0);
+    expect(melismaIndices).toEqual([9, 22, 24, 28, 39, 52, 54, 58, 69, 82, 84, 88]);
+
+    const verseLead = [
+      57, 57, 55, 54, 52, 55, 54,
+      57, 59, 61, 62, 61, 59, 57,
+      52, 54, 55, 54, 59, 57, 62,
+      62, 61, 59, 57, 57, 55, 54, 52, 50,
+    ];
+    expect(lead.map((n) => n.midiNote)).toEqual([...verseLead, ...verseLead, ...verseLead]);
+
+    const lastLead = lead[lead.length - 1];
+    expect(lastLead.startBeat + lastLead.durationBeats).toBe(98);
+    expect(lastLead.durationBeats).toBe(4);
+    expect(Math.min(...lead.map((n) => n.midiNote))).toBe(50);
+    expect(Math.max(...lead.map((n) => n.midiNote))).toBe(62);
+    expect(Math.min(...sub.notes.map((n) => n.midiNote))).toBe(31);
+
+    // Monotonic 5-voice ordering across all 90 chord events
+    for (let i = 0; i < lead.length; i++) {
+      expect(sub.notes[i].midiNote).toBeGreaterThanOrEqual(31);
+      expect(sub.notes[i].midiNote).toBeLessThanOrEqual(bass.notes[i].midiNote);
+      expect(bass.notes[i].midiNote).toBeLessThanOrEqual(bari.notes[i].midiNote);
+      expect(bari.notes[i].midiNote).toBeLessThanOrEqual(tenor.notes[i].midiNote);
+      expect(tenor.notes[i].midiNote).toBeLessThanOrEqual(lead[i].midiNote);
+      expect(sub.notes[i].midiNote).toBeLessThan(lead[i].midiNote);
+    }
+
+    // Verse 3 reharmonization preserves Lead while enriching lower voices
+    let lowerDiffs = 0;
+    for (let i = 0; i < 30; i++) {
+      expect(lead[i].midiNote).toBe(lead[i + 60].midiNote);
+      if (
+        sub.notes[i].midiNote !== sub.notes[i + 60].midiNote ||
+        bari.notes[i].midiNote !== bari.notes[i + 60].midiNote ||
+        tenor.notes[i].midiNote !== tenor.notes[i + 60].midiNote
+      ) {
+        lowerDiffs++;
+      }
+    }
+    expect(lowerDiffs).toBeGreaterThanOrEqual(6);
+
+    const keyInfo = detectSongKey(song!);
+    expect(keyInfo.tonicPc).toBe(2);
+    expect(keyInfo.isMinor).toBe(false);
+    expect(resolveGrooveStyle(song!)).toBe('ballad');
+
+    // Hymn diction dictionary coverage (NO & EN)
+    expect(wordToPhonemes('freidig', 'no')).toEqual({
+      phonemes: ['F', 'RR', 'EI', 'D', 'IY'],
+      source: 'dict',
+    });
+    expect(wordToPhonemes('gyse', 'no')).toEqual({
+      phonemes: ['G', 'YY', 'S', 'SCH'],
+      source: 'dict',
+    });
+    expect(wordToPhonemes('gjelder', 'no')).toEqual({
+      phonemes: ['Y', 'EH', 'LL', 'SCH', 'RR'],
+      source: 'dict',
+    });
+    expect(wordToPhonemes('fadervår', 'no')).toEqual({
+      phonemes: ['F', 'AA', 'D', 'SCH', 'RR', 'V', 'OA', 'RR'],
+      source: 'dict',
+    });
+    expect(wordToPhonemes('knoweth', 'en').source).toBe('dict');
+    expect(wordToPhonemes('showeth', 'en').source).toBe('dict');
+
+    // Compiles cleanly in NO, EN, Key Flip, and Groove modes
+    expect(compileChoirScore(song!, song!.bpm, song!.norwegianLyrics, 48000, 'no').tracks).toHaveLength(5);
+    expect(compileChoirScore(song!, song!.bpm, song!.lyrics, 48000, 'en').tracks).toHaveLength(5);
     expect(compileChoirScore(applyHarmonyMode(song!, 'key-flip')).tracks).toHaveLength(5);
     expect(compileChoirScore(applyHarmonyMode(song!, 'groove')).tracks).toHaveLength(5);
   });

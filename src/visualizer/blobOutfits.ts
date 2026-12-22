@@ -61,6 +61,7 @@ const SONG_THEME_MAP: Record<string, ResolvedOutfitTheme> = {
   'god-save-the-queen': 'royal',
   'deilig-er-jorden': 'sacred',
   'nearer-my-god-to-thee': 'sacred',
+  'alltid-freidig': 'sacred',
   'vem-kan-segla': 'nordic',
   'mellom-bakkar-og-berg': 'nordic',
   krakevisa: 'nordic',
@@ -111,7 +112,7 @@ export function resolveOutfitTheme(
   if (/god save|queen|king|royal|britannia|british|london|crown|westminster/i.test(title)) {
     return 'royal';
   }
-  if (/grace|hallelujah|alleluia|ave|maria|kyrie|gloria|requiem|hymn|holy|psalm|amen|jorden|nearer|bethany|nærmere/i.test(title)) {
+  if (/grace|hallelujah|alleluia|ave|maria|kyrie|gloria|requiem|hymn|holy|psalm|amen|jorden|nearer|bethany|nærmere|freidig|frejdig|weyse/i.test(title)) {
     return 'sacred';
   }
   if (/norsk|norge|nordic|fjord|viking|vise|spelmann|kråke|seile|segla|bakkar|berg|fjell|bruremarsj|lødingen|lodingen|ievan|polkka|polka|loituma|finnish/i.test(title)) {

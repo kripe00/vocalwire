@@ -10123,6 +10123,10 @@ ievan:Y EH V AH N
 oom:UW M
 nearer:N IH R ER
 raiseth:R EY Z AH TH
+knoweth:N OW AH TH
+showeth:SH OW AH TH
+calleth:K AO L AH TH
+befalleth:B IH F AO L AH TH
 `;
 
 let parsedMap: Map<string, PhonemeCode[]> | null = null;

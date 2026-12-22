@@ -3361,6 +3361,135 @@ const NEARER_MY_GOD_CHORDS: Array<[number, number, number, number, number, numbe
   ...NEARER_MY_GOD_AMEN_CHORDS,
 ];
 
+/**
+ * Demo 26: "Alltid freidig når du går" (C. E. F. Weyse 1838 / Christian Richardt 1867, Norsk salmebok nr. 415)
+ * 5-voice deep cathedral choir in D Major (4/4 time, 98 beats = 79.5s @ 74 BPM).
+ * Authentic Weyse 4/4 melody & chromatic SATB harmony verified against Wikimedia Commons archival score:
+ *   - Verses 1 & 2 (Bars 1-8, 32 beats each): Classic Weyse harmony (D-C#-B-A bass, E7/G#, E7/B->A, B7/F#->Em, G#dim7)
+ *   - Verse 3 (Bars 17-24, 34 beats): Richer reharmonization (deceptive Bm, Gmaj7, Em7, Bm7) + 4.0-beat grand fermata
+ * 78 aligned syllables + 12 melismas (4 per verse) = 90 note events across NO & EN.
+ */
+const ALLTID_FREIDIG_LYRICS = `Al-ways fear-less on your way
+Walk-ing paths God know-eth,
+Though your goal may wait a day
+Till the world's end show-eth!
+
+Nev-er fear the night's dark might,
+Stars a-bove are shin-ing;
+With the Lord's own prayer in sight,
+You shall know no pin-ing.
+
+Fight for all you hold most dear,
+Die if so it call-eth!
+Then shall life not seem se-vere,
+Nor when death be-fall-eth.`;
+
+const ALLTID_FREIDIG_NO_LYRICS = `All-tid frei-dig når du går
+vei-er Gud tør kjen-ne,
+selv om du til må-let når
+først ved ver-dens en-de!
+
+Ald-ri redd for mør-kets makt!
+Stjer-ne-ne vil ly-se;
+med et Fa-der-vår i pakt
+skal du ald-ri gy-se.
+
+Kjemp for alt hva du har kjært,
+dø om så det gjel-der!
+Da er li-vet ei så svært,
+dø-den ik-ke hel-ler.`;
+
+// 5-voice cathedral chord format: [durationBeats, subBass, bass, baritone, tenor, lead, melisma?]
+// Verses 1 & 2 (32 beats, 30 notes: 26 syllables + 4 melismas at indices 9, 22, 24, 28)
+const ALLTID_FREIDIG_V1_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Bar 1: All-tid frei-dig — D -> A/C# -> G/B -> D/A (iconic descending Weyse bass)
+  [1.5, 38, 45, 50, 54, 57],
+  [0.5, 37, 45, 49, 52, 57],
+  [1.0, 35, 43, 47, 50, 55],
+  [1.0, 33, 42, 45, 50, 54],
+  // Bar 2: når du går — E7/G# -> A7 -> D
+  [1.5, 32, 40, 44, 50, 52],
+  [0.5, 33, 40, 45, 49, 55],
+  [2.0, 38, 42, 45, 50, 54],
+  // Bar 3: vei-er (_) Gud tør — D -> A/C# -> A/C# (mel) -> E7/B -> A
+  [1.5, 38, 45, 50, 54, 57],
+  [0.25, 37, 45, 49, 52, 59],
+  [0.25, 37, 45, 49, 52, 61, true],
+  [1.0, 35, 44, 47, 56, 62],
+  [1.0, 33, 45, 49, 52, 61],
+  // Bar 4: kjen-ne, — E7 -> A (tonicized dominant half-cadence)
+  [2.0, 40, 44, 50, 56, 59],
+  [2.0, 33, 45, 49, 52, 57],
+  // Bar 5: selv om du til — A -> B7/F# -> Em -> D/A
+  [1.5, 33, 40, 45, 49, 52],
+  [0.5, 42, 42, 47, 51, 54],
+  [1.0, 40, 43, 47, 52, 55],
+  [1.0, 33, 42, 45, 50, 54],
+  // Bar 6: må-let når — G -> D/F# -> G#dim7 (Weyse dramatic chromatic climax)
+  [1.0, 31, 43, 47, 55, 59],
+  [1.0, 42, 45, 50, 54, 57],
+  [2.0, 32, 44, 50, 53, 62],
+  // Bar 7: først (_) ved (_) ver-dens — D/A -> A7 -> G/B -> D -> D/A -> A7
+  [0.5, 33, 45, 50, 54, 62],
+  [0.5, 33, 45, 49, 55, 61, true],
+  [0.5, 35, 43, 47, 55, 59],
+  [0.5, 38, 45, 50, 54, 57, true],
+  [1.5, 33, 45, 50, 54, 57],
+  [0.5, 33, 40, 45, 49, 55],
+  // Bar 8: en- (_) de! — D/A -> A7 (mel) -> D
+  [1.5, 38, 42, 45, 50, 54],
+  [0.5, 33, 40, 45, 49, 52, true],
+  [2.0, 38, 42, 45, 50, 50],
+];
+
+// Verse 3 ("Kjemp for alt hva du har kjært"): Richer cathedral reharmonization + 4.0-beat final fermata
+const ALLTID_FREIDIG_V3_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Bar 1: Kjemp for alt hva — D -> F#m/C# -> G/B -> D/A
+  [1.5, 38, 45, 50, 54, 57],
+  [0.5, 37, 45, 49, 54, 57],
+  [1.0, 35, 43, 47, 50, 55],
+  [1.0, 33, 42, 45, 50, 54],
+  // Bar 2: du har kjært, — E7/G# -> A7 -> Bm (deceptive vi lift!)
+  [1.5, 32, 40, 44, 50, 52],
+  [0.5, 33, 40, 45, 49, 55],
+  [2.0, 35, 42, 47, 50, 54],
+  // Bar 3: dø om (_) så det — Gmaj7 (Oktavist G1) -> A/C# -> A/C# (mel) -> E7/B -> A
+  [1.5, 31, 43, 47, 54, 57],
+  [0.25, 37, 45, 49, 52, 59],
+  [0.25, 37, 45, 49, 52, 61, true],
+  [1.0, 35, 44, 47, 56, 62],
+  [1.0, 33, 45, 49, 52, 61],
+  // Bar 4: gjel-der! — E7 -> A7
+  [2.0, 40, 44, 50, 56, 59],
+  [2.0, 33, 43, 49, 52, 57],
+  // Bar 5: Da er li-vet — A -> B7/F# -> Em7 -> D/A
+  [1.5, 33, 40, 45, 49, 52],
+  [0.5, 42, 42, 47, 51, 54],
+  [1.0, 40, 43, 50, 52, 55],
+  [1.0, 33, 42, 45, 50, 54],
+  // Bar 6: ei så svært, — G (Oktavist G1) -> D/F# -> G#dim7
+  [1.0, 31, 43, 47, 55, 59],
+  [1.0, 42, 45, 50, 54, 57],
+  [2.0, 32, 44, 50, 53, 62],
+  // Bar 7: dø- (_) den (_) ik-ke — D/A -> A7 -> Bm7 -> Em7 -> D/A -> A7
+  [0.5, 33, 45, 50, 54, 62],
+  [0.5, 33, 45, 49, 55, 61, true],
+  [0.5, 35, 42, 47, 57, 59],
+  [0.5, 40, 43, 50, 55, 57, true],
+  [1.5, 33, 45, 50, 54, 57],
+  [0.5, 33, 40, 45, 49, 55],
+  // Bar 8: hel- (_) ler. — D/A -> A7 (mel) -> D (4.0-beat grand fermata!)
+  [1.5, 38, 42, 45, 50, 54],
+  [0.5, 33, 40, 45, 49, 52, true],
+  [4.0, 38, 42, 45, 50, 50],
+];
+
+const ALLTID_FREIDIG_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...ALLTID_FREIDIG_V1_CHORDS,
+  ...ALLTID_FREIDIG_V1_CHORDS,
+  ...ALLTID_FREIDIG_V3_CHORDS,
+];
+
 export const DEMO_SONGS: ChoirSong[] = [
   {
     id: 'auld-lang-syne',
@@ -5461,6 +5590,93 @@ export const DEMO_SONGS: ChoirSong[] = [
           solo: false,
         },
         notes: makeTrackNotes(NEARER_MY_GOD_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'alltid-freidig',
+    title: 'Alltid freidig når du går',
+    subtitle: '5-Voice Deep Cathedral Choir · D Major (4/4)',
+    bpm: 74,
+    reverbMix: 0.56,
+    defaultLanguage: 'no',
+    lyrics: ALLTID_FREIDIG_LYRICS,
+    norwegianLyrics: ALLTID_FREIDIG_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.98,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(ALLTID_FREIDIG_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(ALLTID_FREIDIG_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(ALLTID_FREIDIG_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.63,
+          gain: 0.92,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(ALLTID_FREIDIG_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.01,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.24,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(ALLTID_FREIDIG_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
       },
     ],
   },
