@@ -25,12 +25,14 @@ import {
 } from '../piano/fallingNotesEngine';
 import {
   BLACK_KEY_HEIGHT_RATIO,
+  buildHomeRowMapping,
   computeAutoMidiRange,
+  computeInitialHomeRowCenter,
   computeKeyboardLayout,
-  getPcKeyLabel,
+  computeSmartHomeRowCenter,
   hitTestPianoKey,
   midiToNoteLabel,
-  resolvePcKeyMidi,
+  midiToWhiteIndex,
 } from '../piano/pianoTheory';
 import { useWebMidi } from '../piano/useWebMidi';
 
@@ -163,8 +165,14 @@ export const PianoStage: React.FC<PianoStageProps> = ({
   const [sustain, setSustain] = useState<boolean>(false);
   const [rangeMode, setRangeMode] = useState<RangeMode>('auto');
   const [manualBaseOctave, setManualBaseOctave] = useState<number>(3); // C3
-  const [pcBaseOctave, setPcBaseOctave] = useState<number>(4); // C4 (auto-synced on song change)
+  const [homeCenterWhiteIdx, setHomeCenterWhiteIdx] = useState<number>(() => midiToWhiteIndex(67)); // G4
+  const [autoFollowG, setAutoFollowG] = useState<boolean>(true);
   const [labelMode, setLabelMode] = useState<LabelMode>('both');
+
+  const useNordicLabels = useMemo(
+    () => typeof navigator !== 'undefined' && /^(nb|nn|no)/i.test(navigator.language || ''),
+    [],
+  );
 
   const [canvasSize, setCanvasSize] = useState({ width: 1080, height: 340 });
   const [pressedMidis, setPressedMidis] = useState<Set<number>>(() => new Set());
@@ -196,8 +204,11 @@ export const PianoStage: React.FC<PianoStageProps> = ({
   const statsRef = useRef({ score: 0, combo: 0, maxCombo: 0 });
   const waitGateRef = useRef<WaitModeGate | null>(null);
   const waitGateSatisfiedRef = useRef<Set<number>>(new Set());
-  const waitPausedClockSecRef = useRef<number | null>(null);
-  const lastTelemetryRef = useRef({ samplePos: 0, timeMs: performance.now(), playing: false });
+  const visualClockRef = useRef({
+    timeSec: 0,
+    lastFrameMs: performance.now(),
+    holdReleasedAtMs: 0,
+  });
   const lastScoreSamplePosRef = useRef<number>(0);
   const summaryShownRef = useRef<boolean>(false);
 
@@ -208,6 +219,10 @@ export const PianoStage: React.FC<PianoStageProps> = ({
   instrumentRef.current = instrument;
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
+  const autoFollowGRef = useRef(autoFollowG);
+  autoFollowGRef.current = autoFollowG;
+  const homeCenterWhiteIdxRef = useRef(homeCenterWhiteIdx);
+  homeCenterWhiteIdxRef.current = homeCenterWhiteIdx;
 
   const leadTrackIndex = useMemo(() => resolveLeadTrackIndex(score), [score]);
 
@@ -234,7 +249,12 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     return { minMidi: min, maxMidi: min + octs * 12 };
   }, [rangeMode, manualBaseOctave, targetNotesOnly, fallingNotes]);
 
-  const pcBaseMidi = useMemo(() => clamp((pcBaseOctave + 1) * 12, 24, 84), [pcBaseOctave]);
+  const homeMapping = useMemo(
+    () => buildHomeRowMapping(homeCenterWhiteIdx, useNordicLabels),
+    [homeCenterWhiteIdx, useNordicLabels],
+  );
+  const homeMappingRef = useRef(homeMapping);
+  homeMappingRef.current = homeMapping;
 
   const layout = useMemo(
     () => computeKeyboardLayout(minMidi, maxMidi, Math.max(1, canvasSize.width)),
@@ -243,14 +263,14 @@ export const PianoStage: React.FC<PianoStageProps> = ({
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
 
-  // Keep PC keyboard base octave centered reasonably on the visible range when song/target changes
+  // Initialize home-row anchor on G and manual octave when song/target/transpose changes
   useEffect(() => {
     if (targetNotesOnly.length === 0) return;
     const minN = Math.min(...targetNotesOnly.map((n) => n.midiNote));
     const suggestedOct = clamp(Math.floor(minN / 12) - 1, 2, 5);
-    setPcBaseOctave(suggestedOct);
     setManualBaseOctave(suggestedOct);
-  }, [score.songId, targetTrack]); // eslint-disable-line react-hooks/exhaustive-deps
+    setHomeCenterWhiteIdx(computeInitialHomeRowCenter(targetNotesOnly));
+  }, [score.songId, targetTrack, globalPitchSemitones]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset performance tracking whenever song/target/mode/transpose changes
   const resetPracticeState = useCallback(() => {
@@ -260,12 +280,18 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     sparksRef.current = [];
     waitGateRef.current = null;
     waitGateSatisfiedRef.current.clear();
-    waitPausedClockSecRef.current = null;
+    visualClockRef.current.holdReleasedAtMs = 0;
+    visualClockRef.current.lastFrameMs = performance.now();
+    controller.setWaitHold(false);
     summaryShownRef.current = false;
     setWaitRequiredMidis([]);
     setShowSummary(false);
     setScoreHud(computeScoreSummary(notes, statusesRef.current, 0, 0, 0));
-  }, []);
+    const targets = notes.filter((n) => n.isTarget);
+    if (targets.length > 0 && autoFollowGRef.current) {
+      setHomeCenterWhiteIdx(computeInitialHomeRowCenter(targets));
+    }
+  }, [controller]);
 
   useEffect(() => {
     resetPracticeState();
@@ -335,9 +361,10 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     controller.setPlaybackMuteMask(mask);
   }, [controller, playMode, score.tracks, targetTrack, leadTrackIndex, guideSound, backingEnabled]);
 
-  // Cleanup mute mask & live notes on unmount
+  // Cleanup mute mask, wait hold & live notes on unmount
   useEffect(() => {
     return () => {
+      controller.setWaitHold(false);
       controller.setPlaybackMuteMask(null);
       controller.keyboardAllNotesOff();
     };
@@ -385,24 +412,11 @@ export const PianoStage: React.FC<PianoStageProps> = ({
   }, []);
 
   const getCurrentClockSec = useCallback((): number => {
-    if (waitGateRef.current && waitPausedClockSecRef.current !== null) {
-      return waitPausedClockSecRef.current;
+    if (waitGateRef.current) {
+      return waitGateRef.current.gateTimeSec;
     }
-    const snap = controller.getLatestTelemetry();
-    const nowMs = performance.now();
-    const ref = lastTelemetryRef.current;
-    if (snap.samplePosition !== ref.samplePos || snap.isPlaying !== ref.playing) {
-      ref.samplePos = snap.samplePosition;
-      ref.timeMs = nowMs;
-      ref.playing = snap.isPlaying;
-    }
-    let posSec = snap.samplePosition / Math.max(1, score.sampleRate);
-    if (snap.isPlaying && !waitGateRef.current) {
-      const extrap = Math.min(0.055, Math.max(0, (nowMs - ref.timeMs) * 0.001));
-      posSec += extrap;
-    }
-    return posSec;
-  }, [controller, score.sampleRate]);
+    return visualClockRef.current.timeSec;
+  }, []);
 
   const handleNoteOn = useCallback(
     (midiNote: number, velocity = 0.85) => {
@@ -461,17 +475,20 @@ export const PianoStage: React.FC<PianoStageProps> = ({
           );
 
           if (remaining.length === 0) {
+            const nowMs = performance.now();
             waitGateRef.current = null;
             waitGateSatisfiedRef.current.clear();
-            waitPausedClockSecRef.current = null;
-            void controller.play().catch(() => {});
+            visualClockRef.current.holdReleasedAtMs = nowMs;
+            visualClockRef.current.lastFrameMs = nowMs;
+            // Synchronous DSP un-hold — zero pause/play flicker or microtask stutter!
+            controller.setWaitHold(false);
           }
         }
         return;
       }
 
-      // Play Along (or Wait Mode when hitting slightly early before gate triggers)
-      if (isPlayingRef.current) {
+      // Play Along (or Wait Mode when hitting on beat before gate triggers)
+      if (controller.getLatestTelemetry().isPlaying || isPlayingRef.current) {
         const currentTimeSec = getCurrentClockSec();
         const evalRes = evaluateNoteHit(notes, statuses, safeMidi, currentTimeSec);
         if (evalRes) {
@@ -544,7 +561,8 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     onSustainChange: handleSustainChange,
   });
 
-  // PC keyboard listener (Spacebar stays untouched for global Play/Pause)
+  // PC keyboard listener: home row (A-row) anchored on G + upper-row sharps.
+  // Spacebar stays untouched for global Play/Pause.
   useEffect(() => {
     const isEditable = (target: EventTarget | null): boolean => {
       const el = target as HTMLElement | null;
@@ -559,7 +577,7 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     };
 
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (ev.metaKey || ev.ctrlKey) return;
       if (isEditable(ev.target)) return;
       if (ev.code === 'Space' || ev.key === ' ') return;
 
@@ -568,25 +586,29 @@ export const PianoStage: React.FC<PianoStageProps> = ({
         return;
       }
 
-      if (ev.code === 'BracketLeft' || ev.code === 'Minus') {
+      if (ev.code === 'ArrowLeft' || ev.code === 'Minus') {
         if (!ev.repeat) {
           ev.preventDefault();
-          setPcBaseOctave((o) => clamp(o - 1, 2, 5));
+          const step = ev.altKey ? 7 : 1;
+          setHomeCenterWhiteIdx((idx) => Math.max(0, idx - step));
         }
         return;
       }
-      if (ev.code === 'BracketRight' || ev.code === 'Equal') {
+      if (ev.code === 'ArrowRight' || ev.code === 'Equal') {
         if (!ev.repeat) {
           ev.preventDefault();
-          setPcBaseOctave((o) => clamp(o + 1, 2, 5));
+          const step = ev.altKey ? 7 : 1;
+          setHomeCenterWhiteIdx((idx) => idx + step);
         }
         return;
       }
 
-      const mappedMidi = resolvePcKeyMidi(ev.code, pcBaseMidi);
-      if (mappedMidi === null) return;
+      if (ev.altKey) return;
+      const mappedMidi = homeMappingRef.current.codeToMidi.get(ev.code);
+      if (mappedMidi === undefined) return;
       ev.preventDefault();
       if (ev.repeat || activePcCodesRef.current.has(ev.code)) return;
+      // Store exact MIDI pressed so keyup releases cleanly even if G auto-shifts mid-hold
       activePcCodesRef.current.set(ev.code, mappedMidi);
       handleNoteOn(mappedMidi, 0.85);
     };
@@ -615,7 +637,7 @@ export const PianoStage: React.FC<PianoStageProps> = ({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [pcBaseMidi, handleNoteOn, handleNoteOff, releaseAllInputs]);
+  }, [handleNoteOn, handleNoteOff, releaseAllInputs]);
 
   // Multi-touch & glissando pointer handling on the piano keyboard
   const resolvePointerMidi = (ev: React.PointerEvent<HTMLDivElement>): number | null => {
@@ -693,18 +715,36 @@ export const PianoStage: React.FC<PianoStageProps> = ({
           const mode = playModeRef.current;
           const snap = controller.getLatestTelemetry();
 
-          // Update clock smoothly
-          const currentTimeSec = getCurrentClockSec();
+          // Continuous phase-locked visual clock for zero jitter in Play Along & Wait Mode
+          const vc = visualClockRef.current;
+          const dt = Math.min(0.05, Math.max(0, (nowMs - vc.lastFrameMs) * 0.001));
+          vc.lastFrameMs = nowMs;
+          const telemSec = snap.samplePosition / Math.max(1, score.sampleRate);
+
+          if (waitGateRef.current) {
+            vc.timeSec = waitGateRef.current.gateTimeSec;
+          } else if (snap.isPlaying) {
+            vc.timeSec += dt;
+            if (Math.abs(telemSec - vc.timeSec) > 0.25) {
+              vc.timeSec = telemSec;
+            } else if (nowMs - vc.holdReleasedAtMs > 90) {
+              vc.timeSec += (telemSec - vc.timeSec) * 0.14;
+            }
+          } else {
+            vc.timeSec = telemSec;
+          }
+
+          const currentTimeSec = vc.timeSec;
           const currentSample = currentTimeSec * score.sampleRate;
 
-          // Update Wait Mode gate / Play Along miss sweep
+          // Update Wait Mode gate (synchronous DSP waitHold — no pause/play stutter!)
           if (mode === 'wait' && snap.isPlaying && !waitGateRef.current) {
             const gate = findWaitModeGate(notes, statuses, currentTimeSec);
             if (gate) {
               waitGateRef.current = gate;
               waitGateSatisfiedRef.current.clear();
-              waitPausedClockSecRef.current = gate.gateTimeSec;
-              controller.pause();
+              vc.timeSec = gate.gateTimeSec;
+              controller.setWaitHold(true, Math.round(gate.gateTimeSec * score.sampleRate));
               setWaitRequiredMidis(gate.requiredMidis);
             }
           } else if (mode === 'play-along' && snap.isPlaying) {
@@ -723,6 +763,20 @@ export const PianoStage: React.FC<PianoStageProps> = ({
                   statsRef.current.maxCombo,
                 ),
               );
+            }
+          }
+
+          // Smart home-row auto-shift around G so every upcoming/required note stays playable
+          if (mode !== 'free' && autoFollowGRef.current) {
+            const nextCenter = computeSmartHomeRowCenter(
+              notes,
+              currentTimeSec,
+              homeCenterWhiteIdxRef.current,
+              waitGateRef.current?.requiredMidis,
+            );
+            if (nextCenter !== homeCenterWhiteIdxRef.current) {
+              homeCenterWhiteIdxRef.current = nextCenter;
+              setHomeCenterWhiteIdx(nextCenter);
             }
           }
 
@@ -990,14 +1044,12 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     setLabelMode(LABEL_MODE_ORDER[(idx + 1) % LABEL_MODE_ORDER.length]);
   };
 
-  const handleOctaveStep = (delta: number) => {
-    if (rangeMode === 'auto') {
-      setPcBaseOctave((o) => clamp(o + delta, 2, 5));
-    } else {
+  const handleAnchorStep = (delta: number) => {
+    setHomeCenterWhiteIdx((idx) => Math.max(0, idx + delta));
+    if (rangeMode !== 'auto') {
       const octs = Number(rangeMode);
       const maxBase = Math.floor(96 / 12) - 1 - octs;
-      setManualBaseOctave((o) => clamp(o + delta, 1, maxBase));
-      setPcBaseOctave((o) => clamp(o + delta, 2, 5));
+      setManualBaseOctave((o) => clamp(o + Math.sign(delta), 1, maxBase));
     }
   };
 
@@ -1234,26 +1286,44 @@ export const PianoStage: React.FC<PianoStageProps> = ({
           <div className="inline-flex items-center rounded-md border border-white/12 bg-[#05070a]">
             <button
               type="button"
-              aria-label="Octave Down"
-              onClick={() => handleOctaveStep(-1)}
+              aria-label="Shift G Anchor Down"
+              onClick={() => handleAnchorStep(-1)}
               className="px-1.5 py-1 text-[#8fa1bc] hover:text-[#eef5ff] cursor-pointer"
-              title="Octave down (PC keyboard [ or -)"
+              title="Shift G anchor down 1 white key (← or -)"
             >
               <ChevronLeft className="w-3 h-3" />
             </button>
-            <span className="px-1 text-[10px] text-[#9ac7ee] tabular-nums">
-              C{pcBaseOctave}
+            <span
+              id="piano-g-anchor"
+              className="px-1.5 text-[10px] text-[#9ac7ee] font-semibold tabular-nums"
+              title={`Home row (A-row) centered on G = ${midiToNoteLabel(homeMapping.centerMidi)}`}
+            >
+              G={midiToNoteLabel(homeMapping.centerMidi)}
             </span>
             <button
               type="button"
-              aria-label="Octave Up"
-              onClick={() => handleOctaveStep(1)}
+              aria-label="Shift G Anchor Up"
+              onClick={() => handleAnchorStep(1)}
               className="px-1.5 py-1 text-[#8fa1bc] hover:text-[#eef5ff] cursor-pointer"
-              title="Octave up (PC keyboard ] or =)"
+              title="Shift G anchor up 1 white key (→ or =)"
             >
               <ChevronRight className="w-3 h-3" />
             </button>
           </div>
+
+          <button
+            id="btn-piano-follow-g"
+            type="button"
+            onClick={() => setAutoFollowG((f) => !f)}
+            className={`px-2 py-1 rounded-md border text-[10px] transition cursor-pointer ${
+              autoFollowG
+                ? 'bg-[#6ea8d9]/22 text-[#9ac7ee] border-[#6ea8d9]/50'
+                : 'bg-[#05070a] text-[#7f8fa8] border-white/10 hover:text-[#eef5ff]'
+            }`}
+            title="Automatically shift the A-row anchor (G) so you can always play the full song"
+          >
+            Follow G
+          </button>
 
           <button
             id="btn-piano-sustain"
@@ -1361,7 +1431,7 @@ export const PianoStage: React.FC<PianoStageProps> = ({
                 </div>
               ) : (
                 <div className="px-3 py-1 rounded-full bg-[#05070a]/62 border border-white/8 font-mono text-[10px] text-[#7f8fa8]">
-                  Tap keys, play Z–M / Q–P on keyboard, or connect MIDI
+                  Tap keys, play A–L row (centered on G) + W–P sharps, or connect MIDI
                 </div>
               )}
             </div>
@@ -1463,7 +1533,9 @@ export const PianoStage: React.FC<PianoStageProps> = ({
             const isWait = waitSet.has(k.midi);
             const isC = ((k.midi % 12) + 12) % 12 === 0;
             const noteLbl = midiToNoteLabel(k.midi);
-            const pcLbl = getPcKeyLabel(k.midi, pcBaseMidi);
+            const pcLbl = homeMapping.midiToLabel.get(k.midi) ?? null;
+            const isMapped = pcLbl !== null;
+            const isGAnchor = k.midi === homeMapping.centerMidi;
             const leftPct = (k.x / layout.totalWidth) * 100;
             const widthPct = (k.w / layout.totalWidth) * 100;
 
@@ -1484,8 +1556,21 @@ export const PianoStage: React.FC<PianoStageProps> = ({
                   isPressed ? 'translate-y-[2px]' : ''
                 }`}
               >
+                {isMapped && (
+                  <span
+                    className={`absolute top-0 left-0 right-0 h-[3px] ${
+                      isGAnchor ? 'bg-[#3b76ad]' : 'bg-[#6ea8d9]/65'
+                    }`}
+                  />
+                )}
                 {showKeyLabels && pcLbl && (
-                  <span className="font-mono text-[8px] sm:text-[9px] font-bold px-1 rounded bg-[#0b1018]/14 text-[#1e293b] leading-tight mb-0.5">
+                  <span
+                    className={`font-mono text-[8px] sm:text-[9px] px-1 rounded leading-tight mb-0.5 ${
+                      isGAnchor
+                        ? 'bg-[#5b9bd5] text-[#05070a] font-black shadow-sm'
+                        : 'bg-[#0b1018]/14 text-[#1e293b] font-bold'
+                    }`}
+                  >
                     {pcLbl}
                   </span>
                 )}
@@ -1506,7 +1591,8 @@ export const PianoStage: React.FC<PianoStageProps> = ({
           {layout.blackKeys.map((k) => {
             const isPressed = pressedMidis.has(k.midi);
             const isWait = waitSet.has(k.midi);
-            const pcLbl = getPcKeyLabel(k.midi, pcBaseMidi);
+            const pcLbl = homeMapping.midiToLabel.get(k.midi) ?? null;
+            const isMapped = pcLbl !== null;
             const leftPct = (k.x / layout.totalWidth) * 100;
             const widthPct = (k.w / layout.totalWidth) * 100;
 
@@ -1528,6 +1614,9 @@ export const PianoStage: React.FC<PianoStageProps> = ({
                   isPressed ? 'translate-y-[2px]' : ''
                 }`}
               >
+                {isMapped && (
+                  <span className="absolute top-0 left-0 right-0 h-[2px] bg-[#6ea8d9]/70" />
+                )}
                 {showKeyLabels && pcLbl && (
                   <span className="font-mono text-[8px] font-bold text-[#cbd5e1] leading-none">
                     {pcLbl}

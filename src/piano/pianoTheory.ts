@@ -185,6 +185,338 @@ export function computeAutoMidiRange(
   return { minMidi, maxMidi };
 }
 
+/**
+ * All white-key MIDI notes from A0 (21) through C8 (108).
+ */
+export const ALL_WHITE_MIDIS: ReadonlyArray<number> = (() => {
+  const out: number[] = [];
+  for (let m = 21; m <= 108; m++) {
+    if (!isBlackKey(m)) out.push(m);
+  }
+  return out;
+})();
+
+/**
+ * Returns the index in ALL_WHITE_MIDIS for a white key, or the white key
+ * immediately below a black key.
+ */
+export function midiToWhiteIndex(midi: number): number {
+  const safeMidi = clamp(Math.round(midi), 21, 108);
+  const target = isBlackKey(safeMidi) ? safeMidi - 1 : safeMidi;
+  const idx = ALL_WHITE_MIDIS.indexOf(target);
+  return idx >= 0 ? idx : 0;
+}
+
+/**
+ * Index of KeyG inside the 11-key home row (A S D F G H J K L ; ').
+ * Keeping G anchored lets players move smoothly both down (F, D, S, A)
+ * and up (H, J, K, L, ;, ') across the melody.
+ */
+export const HOME_ROW_CENTER_SLOT = 4;
+
+const HOME_ROW_KEYS: ReadonlyArray<{ code: string; labelEn: string; labelNo: string }> = [
+  { code: 'KeyA', labelEn: 'A', labelNo: 'A' },
+  { code: 'KeyS', labelEn: 'S', labelNo: 'S' },
+  { code: 'KeyD', labelEn: 'D', labelNo: 'D' },
+  { code: 'KeyF', labelEn: 'F', labelNo: 'F' },
+  { code: 'KeyG', labelEn: 'G', labelNo: 'G' },
+  { code: 'KeyH', labelEn: 'H', labelNo: 'H' },
+  { code: 'KeyJ', labelEn: 'J', labelNo: 'J' },
+  { code: 'KeyK', labelEn: 'K', labelNo: 'K' },
+  { code: 'KeyL', labelEn: 'L', labelNo: 'L' },
+  { code: 'Semicolon', labelEn: ';', labelNo: 'Ø' },
+  { code: 'Quote', labelEn: "'", labelNo: 'Æ' },
+];
+
+const UPPER_SEAM_KEYS: ReadonlyArray<{ code: string; labelEn: string; labelNo: string }> = [
+  { code: 'KeyW', labelEn: 'W', labelNo: 'W' },
+  { code: 'KeyE', labelEn: 'E', labelNo: 'E' },
+  { code: 'KeyR', labelEn: 'R', labelNo: 'R' },
+  { code: 'KeyT', labelEn: 'T', labelNo: 'T' },
+  { code: 'KeyY', labelEn: 'Y', labelNo: 'Y' },
+  { code: 'KeyU', labelEn: 'U', labelNo: 'U' },
+  { code: 'KeyI', labelEn: 'I', labelNo: 'I' },
+  { code: 'KeyO', labelEn: 'O', labelNo: 'O' },
+  { code: 'KeyP', labelEn: 'P', labelNo: 'P' },
+  { code: 'BracketLeft', labelEn: '[', labelNo: 'Å' },
+];
+
+export interface HomeRowMapping {
+  centerWhiteIdx: number;
+  centerMidi: number;
+  minWhiteIdx: number;
+  maxWhiteIdx: number;
+  minMidi: number;
+  maxMidi: number;
+  codeToMidi: Map<string, number>;
+  midiToLabel: Map<number, string>;
+  mappedMidis: Set<number>;
+}
+
+/**
+ * Builds an adaptive home-row (A-row) keyboard mapping anchored on KeyG.
+ * The 11 home-row keys map to consecutive white keys centered on `KeyG`,
+ * and upper-row keys (Q, W..P, [ / Å) map to the exact physical black-key
+ * seams between neighboring white keys. Space is never mapped.
+ */
+export function buildHomeRowMapping(
+  rawCenterWhiteIdx: number,
+  useNordicLabels = false,
+): HomeRowMapping {
+  const rowLen = HOME_ROW_KEYS.length;
+  const maxStart = Math.max(0, ALL_WHITE_MIDIS.length - rowLen);
+  const startWhiteIdx = clamp(Math.round(rawCenterWhiteIdx) - HOME_ROW_CENTER_SLOT, 0, maxStart);
+  const centerWhiteIdx = startWhiteIdx + HOME_ROW_CENTER_SLOT;
+  const endWhiteIdx = startWhiteIdx + rowLen - 1;
+
+  const codeToMidi = new Map<string, number>();
+  const midiToLabel = new Map<number, string>();
+  const mappedMidis = new Set<number>();
+
+  // 11 consecutive white keys on the home row (A .. ' / Æ)
+  for (let i = 0; i < rowLen; i++) {
+    const midi = ALL_WHITE_MIDIS[startWhiteIdx + i];
+    const binding = HOME_ROW_KEYS[i];
+    codeToMidi.set(binding.code, midi);
+    midiToLabel.set(midi, useNordicLabels ? binding.labelNo : binding.labelEn);
+    mappedMidis.add(midi);
+  }
+
+  // Optional black key directly below KeyA mapped to KeyQ
+  const firstWhiteMidi = ALL_WHITE_MIDIS[startWhiteIdx];
+  const belowBlackMidi = firstWhiteMidi - 1;
+  if (belowBlackMidi >= 21 && isBlackKey(belowBlackMidi)) {
+    codeToMidi.set('KeyQ', belowBlackMidi);
+    midiToLabel.set(belowBlackMidi, 'Q');
+    mappedMidis.add(belowBlackMidi);
+  }
+
+  // Upper-row black keys aligned to seams between adjacent white keys
+  for (let i = 0; i < UPPER_SEAM_KEYS.length; i++) {
+    const w0 = ALL_WHITE_MIDIS[startWhiteIdx + i];
+    const w1 = ALL_WHITE_MIDIS[startWhiteIdx + i + 1];
+    if (w1 - w0 === 2) {
+      const blackMidi = w0 + 1;
+      const binding = UPPER_SEAM_KEYS[i];
+      codeToMidi.set(binding.code, blackMidi);
+      midiToLabel.set(blackMidi, useNordicLabels ? binding.labelNo : binding.labelEn);
+      mappedMidis.add(blackMidi);
+    }
+  }
+
+  const centerMidi = ALL_WHITE_MIDIS[centerWhiteIdx];
+  const minMidi = ALL_WHITE_MIDIS[startWhiteIdx];
+  const maxMidi = ALL_WHITE_MIDIS[endWhiteIdx];
+
+  return {
+    centerWhiteIdx,
+    centerMidi,
+    minWhiteIdx: startWhiteIdx,
+    maxWhiteIdx: endWhiteIdx,
+    minMidi,
+    maxMidi,
+    codeToMidi,
+    midiToLabel,
+    mappedMidis,
+  };
+}
+
+export function isNoteCoveredByHomeRow(midiNote: number, mapping: HomeRowMapping): boolean {
+  return mapping.mappedMidis.has(Math.round(midiNote));
+}
+
+/**
+ * Picks the initial white-key index to place under `KeyG`.
+ * If the whole song fits comfortably on the home row, centers on the song's
+ * midpoint; for wider songs, centers on the opening phrase so notes start
+ * right around `G`.
+ */
+export function computeInitialHomeRowCenter(
+  notes: ReadonlyArray<{ midiNote: number; startSec?: number }>,
+): number {
+  const defaultCenter = midiToWhiteIndex(67); // G4
+  if (notes.length === 0) return defaultCenter;
+
+  let loW = Infinity;
+  let hiW = -Infinity;
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
+    if (!n || n.midiNote <= 0) continue;
+    const wi = midiToWhiteIndex(n.midiNote);
+    if (wi < loW) loW = wi;
+    if (wi > hiW) hiW = wi;
+  }
+
+  if (!Number.isFinite(loW) || !Number.isFinite(hiW)) return defaultCenter;
+  if (hiW - loW <= HOME_ROW_KEYS.length - 1) {
+    return Math.round((loW + hiW) * 0.5);
+  }
+
+  // Wide-range song: grow the opening phrase chronologically while it fits on the home row
+  const sorted = notes
+    .filter((n) => n && n.midiNote > 0)
+    .slice()
+    .sort((a, b) => (a.startSec ?? 0) - (b.startSec ?? 0));
+  if (sorted.length > 0) {
+    let openLo = midiToWhiteIndex(sorted[0].midiNote);
+    let openHi = openLo;
+    const t0 = sorted[0].startSec ?? 0;
+    for (let i = 1; i < sorted.length; i++) {
+      const n = sorted[i];
+      if (n.startSec !== undefined && n.startSec > t0 + 6.0) break;
+      const wi = midiToWhiteIndex(n.midiNote);
+      const nextLo = Math.min(openLo, wi);
+      const nextHi = Math.max(openHi, wi);
+      if (nextHi - nextLo <= HOME_ROW_KEYS.length - 2) {
+        openLo = nextLo;
+        openHi = nextHi;
+      } else {
+        break;
+      }
+    }
+    return Math.round((openLo + openHi) * 0.5);
+  }
+
+  return midiToWhiteIndex(notes[0].midiNote);
+}
+
+/**
+ * Dynamically shifts the white-key index under `KeyG` ONLY when needed so
+ * keys stay steady under the player's fingers (hysteresis) while guaranteeing
+ * every upcoming / required note is playable on the A-row + upper-row sharps.
+ */
+export function computeSmartHomeRowCenter(
+  notes: ReadonlyArray<{ midiNote: number; startSec: number; isTarget: boolean }>,
+  currentTimeSec: number,
+  currentCenterWhiteIdx: number,
+  requiredMidis?: ReadonlyArray<number>,
+  lookaheadSec = 2.6,
+): number {
+  const rowLen = HOME_ROW_KEYS.length;
+  const maxStart = Math.max(0, ALL_WHITE_MIDIS.length - rowLen);
+  const currentMapping = buildHomeRowMapping(currentCenterWhiteIdx, false);
+  const curCenter = currentMapping.centerWhiteIdx;
+
+  // 1. Collect immediate Wait Mode required notes or upcoming target notes
+  const hasRequired = Boolean(requiredMidis && requiredMidis.length > 0);
+  if (hasRequired && requiredMidis) {
+    const allCovered = requiredMidis.every((m) => currentMapping.mappedMidis.has(Math.round(m)));
+    if (allCovered) {
+      return curCenter;
+    }
+
+    // Shift to cover requiredMidis, biasing toward upcoming phrase around them
+    let loW = Infinity;
+    let hiW = -Infinity;
+    for (const m of requiredMidis) {
+      const wi = midiToWhiteIndex(m);
+      if (wi < loW) loW = wi;
+      if (wi > hiW) hiW = wi;
+    }
+
+    // Expand slightly with upcoming notes within next 3.2s if they fit
+    let wLo = loW;
+    let wHi = hiW;
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      if (!n.isTarget) continue;
+      if (n.startSec < currentTimeSec - 0.05) continue;
+      if (n.startSec > currentTimeSec + 3.2) break;
+      const wi = midiToWhiteIndex(n.midiNote);
+      const nextLo = Math.min(wLo, wi);
+      const nextHi = Math.max(wHi, wi);
+      if (nextHi - nextLo <= rowLen - 2) {
+        wLo = nextLo;
+        wHi = nextHi;
+      } else {
+        break;
+      }
+    }
+
+    let desiredCenter = Math.round((wLo + wHi) * 0.5);
+    // Guarantee every required note stays comfortably inside [center - 3, center + 5]
+    if (loW < desiredCenter - 3) desiredCenter = loW + 3;
+    if (hiW > desiredCenter + 5) desiredCenter = hiW - 5;
+    const desiredStart = clamp(desiredCenter - HOME_ROW_CENTER_SLOT, 0, maxStart);
+    return desiredStart + HOME_ROW_CENTER_SLOT;
+  }
+
+  // 2. Normal scrolling lookahead: stay put if upcoming window is already covered
+  let nextIdx = -1;
+  let allWindowCovered = true;
+  let firstUncoveredMidi = -1;
+  let firstUncoveredSec = currentTimeSec;
+
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
+    if (!n.isTarget) continue;
+    if (n.startSec < currentTimeSec - 0.05) continue;
+    if (nextIdx === -1) nextIdx = i;
+    if (n.startSec > currentTimeSec + lookaheadSec) break;
+    if (!currentMapping.mappedMidis.has(Math.round(n.midiNote))) {
+      allWindowCovered = false;
+      if (firstUncoveredMidi === -1) {
+        firstUncoveredMidi = n.midiNote;
+        firstUncoveredSec = n.startSec;
+      }
+    }
+  }
+
+  if (nextIdx === -1 || allWindowCovered) {
+    return curCenter;
+  }
+
+  // Compute optimal center for upcoming cluster starting from the immediate next note
+  const anchorMidi = notes[nextIdx].midiNote;
+  const anchorW = midiToWhiteIndex(anchorMidi);
+  const uncovW = midiToWhiteIndex(firstUncoveredMidi);
+
+  // Only shift early if the immediate next note fits alongside the uncovered note,
+  // or once the uncovered note gets close (within 1.6s)
+  const mustIncludeAnchor = notes[nextIdx].startSec <= currentTimeSec + 0.65;
+  const isUncoveredClose = firstUncoveredSec <= currentTimeSec + 1.6;
+  if (!mustIncludeAnchor && !isUncoveredClose && currentMapping.mappedMidis.has(Math.round(anchorMidi))) {
+    return curCenter;
+  }
+
+  let wLo = mustIncludeAnchor ? Math.min(anchorW, uncovW) : uncovW;
+  let wHi = mustIncludeAnchor ? Math.max(anchorW, uncovW) : uncovW;
+  if (wHi - wLo > rowLen - 2) {
+    // Anchor on whichever comes first so we don't strand the current note
+    wLo = mustIncludeAnchor ? anchorW : uncovW;
+    wHi = wLo;
+  }
+
+  const windowStart = firstUncoveredSec;
+  for (let i = nextIdx; i < notes.length; i++) {
+    const n = notes[i];
+    if (!n.isTarget) continue;
+    if (n.startSec < currentTimeSec - 0.05) continue;
+    if (n.startSec > windowStart + 3.2) break;
+    const wi = midiToWhiteIndex(n.midiNote);
+    const nextLo = Math.min(wLo, wi);
+    const nextHi = Math.max(wHi, wi);
+    if (nextHi - nextLo <= rowLen - 2) {
+      wLo = nextLo;
+      wHi = nextHi;
+    } else {
+      break;
+    }
+  }
+
+  let desiredCenter = Math.round((wLo + wHi) * 0.5);
+  // Keep primary target comfortably near G (both up & down accessible)
+  if (mustIncludeAnchor) {
+    if (anchorW < desiredCenter - 3) desiredCenter = anchorW + 3;
+    if (anchorW > desiredCenter + 5) desiredCenter = anchorW - 5;
+  } else {
+    if (uncovW < desiredCenter - 3) desiredCenter = uncovW + 3;
+    if (uncovW > desiredCenter + 5) desiredCenter = uncovW - 5;
+  }
+  const desiredStart = clamp(desiredCenter - HOME_ROW_CENTER_SLOT, 0, maxStart);
+  return desiredStart + HOME_ROW_CENTER_SLOT;
+}
+
 export interface PcKeyBinding {
   code: string;
   offset: number;
@@ -192,11 +524,9 @@ export interface PcKeyBinding {
 }
 
 /**
- * Physical KeyboardEvent.code mapping for two playable octaves plus top fifth.
- * Spacebar is intentionally omitted so VocalWire's global Play/Pause shortcut works.
+ * Legacy fixed 2-octave PC keyboard mapping (retained for backwards compatibility).
  */
 export const PC_KEY_MAP: ReadonlyArray<PcKeyBinding> = [
-  // Lower octave (baseMidi + 0..12)
   { code: 'KeyZ', offset: 0, label: 'Z' },
   { code: 'KeyS', offset: 1, label: 'S' },
   { code: 'KeyX', offset: 2, label: 'X' },
@@ -210,7 +540,6 @@ export const PC_KEY_MAP: ReadonlyArray<PcKeyBinding> = [
   { code: 'KeyJ', offset: 10, label: 'J' },
   { code: 'KeyM', offset: 11, label: 'M' },
   { code: 'Comma', offset: 12, label: ',' },
-  // Upper octave (baseMidi + 12..28)
   { code: 'KeyQ', offset: 12, label: 'Q' },
   { code: 'Digit2', offset: 13, label: '2' },
   { code: 'KeyW', offset: 14, label: 'W' },
@@ -233,7 +562,6 @@ export const PC_KEY_MAP: ReadonlyArray<PcKeyBinding> = [
 const PC_OFFSET_BY_CODE = new Map<string, number>(PC_KEY_MAP.map((b) => [b.code, b.offset]));
 const PC_LABEL_BY_OFFSET = new Map<number, string>();
 for (const b of PC_KEY_MAP) {
-  // Prefer Q over Comma for offset 12 (cleaner octave start label)
   if (!PC_LABEL_BY_OFFSET.has(b.offset) || b.offset === 12) {
     PC_LABEL_BY_OFFSET.set(b.offset, b.label);
   }

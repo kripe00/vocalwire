@@ -52,6 +52,9 @@ export class ChoirEngine {
   private score: CompiledChoirScore | null = null;
   private activeVoiceCount = 0;
   private playbackMuteMask: boolean[] | null = null;
+  private waitHold = false;
+  private waitHoldFade = 1.0;
+  private readonly waitHoldAlpha: number;
   private readonly spanCursors = new Int32Array(MAX_VOICES);
   private readonly noteCursors = new Int32Array(MAX_VOICES);
   private readonly gainL = new Float32Array(MAX_VOICES);
@@ -111,6 +114,7 @@ export class ChoirEngine {
     this.sampleRate = sampleRate;
     this.duckAttAlpha = 1 - Math.exp(-1 / (0.006 * sampleRate));
     this.duckRelAlpha = 1 - Math.exp(-1 / (0.024 * sampleRate));
+    this.waitHoldAlpha = 1 - Math.exp(-1 / (0.012 * sampleRate));
     this.reverb = new HallReverb(sampleRate);
     this.keyboard = new LiveKeyboardSynth(sampleRate);
     for (let i = 0; i < MAX_VOICES; i++) {
@@ -162,6 +166,8 @@ export class ChoirEngine {
     }
 
     if (!preservePlaybackState) {
+      this.waitHold = false;
+      this.waitHoldFade = 1.0;
       this.samplePosition = 0;
       this.spanCursors.fill(0);
       this.noteCursors.fill(0);
@@ -202,14 +208,18 @@ export class ChoirEngine {
     for (let i = 0; i < this.activeVoiceCount; i++) {
       this.voices[i].setManualTarget(false, 22, 1.5, 1.1, 146.83, 0, 0.6);
     }
+    this.waitHold = false;
     this.isPlaying = true;
   }
 
   public pause(): void {
+    this.waitHold = false;
     this.isPlaying = false;
   }
 
   public stop(): void {
+    this.waitHold = false;
+    this.waitHoldFade = 1.0;
     this.isPlaying = false;
     this.seek(0);
     this.reverb.reset();
@@ -219,8 +229,28 @@ export class ChoirEngine {
     }
   }
 
+  public isWaitHeld(): boolean {
+    return this.waitHold;
+  }
+
+  public setWaitHold(hold: boolean, snapSample?: number): void {
+    this.waitHold = Boolean(hold);
+    if (snapSample !== undefined && Number.isFinite(snapSample) && this.score) {
+      const target = clamp(Math.floor(snapSample), 0, this.score.durationSamples);
+      const delta = target - this.samplePosition;
+      if (delta < 0 || Math.abs(delta) > 1024) {
+        const keepHold = this.waitHold;
+        this.seek(target);
+        this.waitHold = keepHold;
+      } else {
+        this.samplePosition = target;
+      }
+    }
+  }
+
   public seek(samplePos: number): void {
     const maxPos = this.score ? this.score.durationSamples : 0;
+    this.waitHold = false;
     this.samplePosition = clamp(Math.floor(samplePos), 0, maxPos);
     this.lastMetronomeBeatIdx = -1;
     this.metroEnv = 0;
@@ -432,7 +462,9 @@ export class ChoirEngine {
     dryL.fill(0, 0, numSamples);
     dryR.fill(0, 0, numSamples);
     metroBuf.fill(0, 0, numSamples);
-    const metroActive = Boolean(this.isPlaying && this.params.metronomeClick && score && score.bpm > 0);
+    const metroActive = Boolean(
+      this.isPlaying && !this.waitHold && this.params.metronomeClick && score && score.bpm > 0,
+    );
     const metroSamplesPerBeat =
       score && score.bpm > 0 ? (60.0 / clamp(score.bpm, 40, 220)) * this.sampleRate : this.sampleRate;
     const metroBeatsPerBar = Math.max(1, Math.round(score?.beatsPerMeasure ?? 4));
@@ -486,11 +518,15 @@ export class ChoirEngine {
       }
     }
     let vocalRatio = voiceCount > 0 ? vocalVoiceCount / voiceCount : 0;
-    if (!this.isPlaying && keyboardActive) {
+    if ((!this.isPlaying || this.waitHold) && keyboardActive) {
       vocalRatio = this.keyboard.hasActiveVocal() ? 0.65 : 0.0;
     }
 
     for (let n = 0; n < numSamples; n++) {
+      const fadeTarget = this.waitHold ? 0.0 : 1.0;
+      this.waitHoldFade += (fadeTarget - this.waitHoldFade) * this.waitHoldAlpha;
+      const holdGain = this.waitHoldFade;
+
       const pos = this.samplePosition;
       const targetDuck =
         voiceCount > 1 && leadAudible && leadIsVocal
@@ -572,10 +608,10 @@ export class ChoirEngine {
         }
       }
 
-      outL[n] = mixL;
-      outR[n] = mixR;
-      dryL[n] = mixDryL;
-      dryR[n] = mixDryR;
+      outL[n] = mixL * holdGain;
+      outR[n] = mixR * holdGain;
+      dryL[n] = mixDryL * holdGain;
+      dryR[n] = mixDryR * holdGain;
 
       if (metroActive) {
         const beatIdx = Math.floor(pos / metroSamplesPerBeat);
@@ -599,7 +635,7 @@ export class ChoirEngine {
         metroBuf[n] = 0;
       }
 
-      if (this.isPlaying) {
+      if (this.isPlaying && !this.waitHold) {
         this.samplePosition++;
         if (score && this.samplePosition >= score.durationSamples) {
           this.isPlaying = false;

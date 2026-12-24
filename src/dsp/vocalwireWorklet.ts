@@ -23,7 +23,8 @@ type WorkletCommand =
   | { type: 'keyboardNoteOff'; midiNote: number }
   | { type: 'keyboardAllNotesOff' }
   | { type: 'setKeyboardConfig'; config: KeyboardConfigUpdate }
-  | { type: 'setPlaybackMuteMask'; mask: boolean[] | null };
+  | { type: 'setPlaybackMuteMask'; mask: boolean[] | null }
+  | { type: 'setWaitHold'; hold: boolean; snapSample?: number };
 
 class VocalWireWorkletProcessor extends AudioWorkletProcessor {
   private readonly engine: ChoirEngine;
@@ -83,6 +84,9 @@ class VocalWireWorkletProcessor extends AudioWorkletProcessor {
           break;
         case 'setPlaybackMuteMask':
           this.engine.setPlaybackMuteMask(cmd.mask);
+          break;
+        case 'setWaitHold':
+          this.engine.setWaitHold(cmd.hold, cmd.snapSample);
           break;
       }
     };

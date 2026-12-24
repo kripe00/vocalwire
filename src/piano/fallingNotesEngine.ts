@@ -46,7 +46,7 @@ export interface WaitModeGate {
 export const PERFECT_WINDOW_SEC = 0.085;
 export const GOOD_WINDOW_SEC = 0.19;
 export const MISS_AFTER_SEC = 0.21;
-export const WAIT_GATE_LEAD_SEC = 0.025;
+export const WAIT_GATE_LEAD_SEC = 0.006;
 export const WAIT_CHORD_CLUSTER_SEC = 0.04;
 
 export function resolveLeadTrackIndex(score: CompiledChoirScore): number {

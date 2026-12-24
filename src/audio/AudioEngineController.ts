@@ -354,6 +354,12 @@ export class AudioEngineController {
         case 'setPlaybackMuteMask':
           this.fallbackEngine.setPlaybackMuteMask(cmd.mask as boolean[] | null);
           break;
+        case 'setWaitHold':
+          this.fallbackEngine.setWaitHold(
+            cmd.hold as boolean,
+            cmd.snapSample as number | undefined,
+          );
+          break;
       }
     }
   }
@@ -366,6 +372,7 @@ export class AudioEngineController {
     if (!preservePlaybackState) {
       this.samplePosition = 0;
       this.isPlaying = false;
+      this.idleEngine.setWaitHold(false);
     }
 
     // Update idle telemetry immediately for responsive UI before AudioContext starts
@@ -390,16 +397,19 @@ export class AudioEngineController {
     if (this.currentScore && this.samplePosition >= this.currentScore.durationSamples) {
       this.seek(0);
     }
+    this.idleEngine.setWaitHold(false);
     this.isPlaying = true;
     this.postToBackend({ type: 'play' });
   }
 
   public pause(): void {
+    this.idleEngine.setWaitHold(false);
     this.isPlaying = false;
     this.postToBackend({ type: 'pause' });
   }
 
   public stop(): void {
+    this.idleEngine.setWaitHold(false);
     this.isPlaying = false;
     this.samplePosition = 0;
     this.idleEngine.stop();
@@ -411,11 +421,21 @@ export class AudioEngineController {
     const dur = this.currentScore?.durationSamples ?? 0;
     const clamped = Math.max(0, Math.min(Math.floor(samplePos), dur));
     this.samplePosition = clamped;
+    this.idleEngine.setWaitHold(false);
     this.idleEngine.seek(clamped);
     if (!this.audioCtx) {
       this.syncIdleTelemetry();
     }
     this.postToBackend({ type: 'seek', samplePosition: clamped });
+  }
+
+  public setWaitHold(hold: boolean, snapSample?: number): void {
+    this.idleEngine.setWaitHold(hold, snapSample);
+    if (snapSample !== undefined && Number.isFinite(snapSample)) {
+      const dur = this.currentScore?.durationSamples ?? 0;
+      this.samplePosition = Math.max(0, Math.min(Math.floor(snapSample), dur));
+    }
+    this.postToBackend({ type: 'setWaitHold', hold, snapSample });
   }
 
   public setParams(partial: Partial<EngineGlobalParams>): void {

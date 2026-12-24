@@ -12,9 +12,14 @@ import {
   sweepMissedNotes,
 } from '../src/piano/fallingNotesEngine';
 import {
+  buildHomeRowMapping,
   computeAutoMidiRange,
+  computeInitialHomeRowCenter,
   computeKeyboardLayout,
+  computeSmartHomeRowCenter,
   hitTestPianoKey,
+  isBlackKey,
+  midiToWhiteIndex,
   resolvePcKeyMidi,
 } from '../src/piano/pianoTheory';
 import { compileChoirScore } from '../src/sequencer/ChoirScheduler';
@@ -186,6 +191,60 @@ describe('ChoirEngine live keyboard & playback mute mask integration', () => {
     }
     expect(Math.sqrt(openRmsSq / (12 * 1024 * 2))).toBeGreaterThan(0.01);
   });
+
+  it('freezes samplePosition and smoothly fades backing audio during setWaitHold while live keyboard stays audible', () => {
+    const song = DEMO_SONGS[0];
+    const score = compileChoirScore(song, song.bpm, song.lyrics, DEFAULT_SAMPLE_RATE, 'en');
+    const engine = new ChoirEngine(DEFAULT_SAMPLE_RATE);
+    engine.loadScore(score, false);
+    engine.play();
+
+    const outL = new Float32Array(512);
+    const outR = new Float32Array(512);
+    for (let b = 0; b < 8; b++) {
+      engine.processBlock(outL, outR, 512);
+    }
+    const holdSample = engine.samplePosition;
+    engine.setWaitHold(true, holdSample);
+    expect(engine.isPlaying).toBe(true);
+    expect(engine.isWaitHeld()).toBe(true);
+
+    // Let fade ramp down (~12ms alpha -> ~60ms = 6 blocks of 512)
+    let nonFinite = 0;
+    for (let b = 0; b < 8; b++) {
+      engine.processBlock(outL, outR, 512);
+      for (let i = 0; i < 512; i++) {
+        if (!Number.isFinite(outL[i]) || !Number.isFinite(outR[i])) nonFinite++;
+      }
+    }
+    expect(nonFinite).toBe(0);
+    expect(engine.samplePosition).toBe(holdSample);
+    expect(engine.isPlaying).toBe(true);
+
+    const backingHeldRms = Math.sqrt(outL.reduce((acc, v) => acc + v * v, 0) / 512);
+    expect(backingHeldRms).toBeLessThan(0.005);
+
+    // Live keyboard must still sound cleanly while held
+    engine.setKeyboardConfig({ instrument: 'piano' });
+    engine.keyboardNoteOn(67, 0.9);
+    let keyRmsSq = 0;
+    for (let b = 0; b < 4; b++) {
+      engine.processBlock(outL, outR, 512);
+      for (let i = 0; i < 512; i++) {
+        keyRmsSq += outL[i] * outL[i] + outR[i] * outR[i];
+      }
+    }
+    expect(Math.sqrt(keyRmsSq / (4 * 512 * 2))).toBeGreaterThan(0.01);
+    expect(engine.samplePosition).toBe(holdSample);
+
+    // Releasing wait hold resumes advancing immediately without resetting isPlaying
+    engine.keyboardAllNotesOff();
+    engine.setWaitHold(false);
+    expect(engine.isWaitHeld()).toBe(false);
+    engine.processBlock(outL, outR, 512);
+    expect(engine.samplePosition).toBe(holdSample + 512);
+    expect(engine.isPlaying).toBe(true);
+  });
 });
 
 describe('pianoTheory layout & hit-testing', () => {
@@ -220,6 +279,69 @@ describe('pianoTheory layout & hit-testing', () => {
     expect(resolvePcKeyMidi('KeyZ', 60)).toBe(60);
     expect(resolvePcKeyMidi('KeyQ', 60)).toBe(72);
     expect(resolvePcKeyMidi('Space', 60)).toBeNull();
+  });
+
+  it('builds G-anchored home-row mappings across all 7 white-key pitch classes', () => {
+    const c4ToB4 = [60, 62, 64, 65, 67, 69, 71];
+    const homeCodes = [
+      'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote',
+    ];
+    for (const gMidi of c4ToB4) {
+      const mapping = buildHomeRowMapping(midiToWhiteIndex(gMidi), false);
+      expect(mapping.centerMidi).toBe(gMidi);
+      expect(mapping.codeToMidi.get('KeyG')).toBe(gMidi);
+      expect(mapping.codeToMidi.has('Space')).toBe(false);
+
+      // Home row maps to 11 consecutive white keys
+      const homeMidis = homeCodes.map((c) => mapping.codeToMidi.get(c)!);
+      for (let i = 0; i < homeMidis.length; i++) {
+        expect(isBlackKey(homeMidis[i])).toBe(false);
+        if (i > 0) {
+          expect(midiToWhiteIndex(homeMidis[i])).toBe(midiToWhiteIndex(homeMidis[i - 1]) + 1);
+        }
+      }
+
+      // Every upper-row seam key maps to an actual black key between adjacent home-row white keys
+      const seamCodes = [
+        'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft',
+      ];
+      for (let i = 0; i < seamCodes.length; i++) {
+        const w0 = homeMidis[i];
+        const w1 = homeMidis[i + 1];
+        const mapped = mapping.codeToMidi.get(seamCodes[i]);
+        if (w1 - w0 === 2) {
+          expect(mapped).toBe(w0 + 1);
+          expect(isBlackKey(mapped!)).toBe(true);
+        } else {
+          expect(mapped).toBeUndefined();
+        }
+      }
+    }
+  });
+
+  it('auto-shifts the G anchor smoothly only when upcoming or required notes leave the home row', () => {
+    const notes = [
+      { midiNote: 64, startSec: 0.5, isTarget: true }, // E4
+      { midiNote: 67, startSec: 1.0, isTarget: true }, // G4
+      { midiNote: 69, startSec: 1.5, isTarget: true }, // A4
+      { midiNote: 84, startSec: 5.0, isTarget: true }, // C6 (far above)
+      { midiNote: 86, startSec: 5.5, isTarget: true }, // D6
+    ];
+    const initial = computeInitialHomeRowCenter(notes);
+    // Hysteresis: stays put while upcoming notes fit
+    expect(computeSmartHomeRowCenter(notes, 0.0, initial)).toBe(initial);
+
+    // Shifts upward once C6/D6 enter the lookahead window
+    const shifted = computeSmartHomeRowCenter(notes, 4.0, initial);
+    expect(shifted).toBeGreaterThan(initial);
+    const shiftedMap = buildHomeRowMapping(shifted, false);
+    expect(shiftedMap.mappedMidis.has(84)).toBe(true);
+    expect(shiftedMap.mappedMidis.has(86)).toBe(true);
+
+    // Wait mode required note outside current span immediately forces coverage
+    const requiredShift = computeSmartHomeRowCenter(notes, 0.0, initial, [48]); // C3
+    const reqMap = buildHomeRowMapping(requiredShift, false);
+    expect(reqMap.mappedMidis.has(48)).toBe(true);
   });
 });
 
