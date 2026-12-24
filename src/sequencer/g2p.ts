@@ -487,7 +487,7 @@ export function wordToPhonemes(
     const base = wordToPhonemes(rawWord, 'en');
     return { phonemes: applyRussianAccent(base.phonemes), source: base.source };
   }
-  const cleaned = rawWord.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/g, '');
+  const cleaned = rawWord.toLowerCase().replace(/^[^a-z'äöüß]+|[^a-z'äöüß]+$/g, '');
   if (!cleaned) return { phonemes: ['AH'], source: 'rules' };
 
   if (CONTRACTIONS[cleaned]) {
@@ -678,7 +678,7 @@ export function syllabifyWord(
 
   if (displayWord.includes('-')) {
     const parts = displayWord.split('-').filter((p) => p.length > 0);
-    const wholeClean = displayWord.replace(/-/g, '').replace(/^[^a-zA-Z0-9'æøåÆØÅ]+|[^a-zA-Z0-9'æøåÆØÅ]+$/g, '');
+    const wholeClean = displayWord.replace(/-/g, '').replace(/^[^a-zA-Z0-9'æøåÆØÅäöüßÄÖÜ]+|[^a-zA-Z0-9'æøåÆØÅäöüßÄÖÜ]+$/g, '');
     if (wholeClean) {
       const { phonemes, source } = wordToPhonemes(wholeClean, language);
       const wholeSylls = syllabifyPhonemes(phonemes, wholeClean, source, phraseIndex, wordIndexInPhrase);
@@ -707,7 +707,7 @@ export function syllabifyWord(
     return result;
   }
 
-  const cleanDisplay = displayWord.replace(/^[^a-zA-Z0-9'æøåÆØÅ]+|[^a-zA-Z0-9'æøåÆØÅ]+$/g, '');
+  const cleanDisplay = displayWord.replace(/^[^a-zA-Z0-9'æøåÆØÅäöüßÄÖÜ]+|[^a-zA-Z0-9'æøåÆØÅäöüßÄÖÜ]+$/g, '');
   const { phonemes, source } = wordToPhonemes(cleanDisplay || displayWord, language);
   return syllabifyPhonemes(
     phonemes,
@@ -751,7 +751,7 @@ function tokenizeLyricLine(
       continue;
     }
 
-    const cleanWord = token.replace(/-/g, '').replace(/^[^a-zA-Z0-9'æøåÆØÅ]+|[^a-zA-Z0-9'æøåÆØÅ]+$/g, '');
+    const cleanWord = token.replace(/-/g, '').replace(/^[^a-zA-Z0-9'æøåÆØÅäöüßÄÖÜ]+|[^a-zA-Z0-9'æøåÆØÅäöüßÄÖÜ]+$/g, '');
     if (!cleanWord) continue;
     const wordIdx = words.length;
     words.push(cleanWord);

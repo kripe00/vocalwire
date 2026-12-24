@@ -183,7 +183,13 @@ describe('ChoirScheduler & Demo Songs', () => {
     expect(wordToPhonemes('braes', 'en').phonemes).toEqual(['B', 'R', 'EY', 'Z']);
     expect(DEMO_SONGS.some((s) => s.id === 'loch-lomond')).toBe(true);
     expect(DEMO_SONGS.some((s) => s.id === 'wild-rover')).toBe(true);
-    expect(DEMO_SONGS).toHaveLength(26);
+    expect(DEMO_SONGS).toHaveLength(27);
+    const erikaSong = DEMO_SONGS.find((s) => s.id === 'erika');
+    expect(erikaSong).toBeDefined();
+    expect(erikaSong!.tracks).toHaveLength(5);
+    expect(erikaSong!.tracks[4].notes).toHaveLength(138);
+    expect(parseLyricsToSyllables(erikaSong!.lyrics, 'en').syllables).toHaveLength(138);
+    expect(parseLyricsToSyllables(erikaSong!.norwegianLyrics!, 'no').syllables).toHaveLength(138);
     expect(DEMO_SONGS.find((s) => s.id === 'silent-night')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'o-come-all-ye-faithful')!.tracks).toHaveLength(5);
     expect(DEMO_SONGS.find((s) => s.id === 'deilig-er-den-himmel-bla')!.tracks).toHaveLength(5);

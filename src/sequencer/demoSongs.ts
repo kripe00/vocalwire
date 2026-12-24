@@ -3490,6 +3490,125 @@ const ALLTID_FREIDIG_CHORDS: Array<[number, number, number, number, number, numb
   ...ALLTID_FREIDIG_V3_CHORDS,
 ];
 
+/**
+ * Demo 27: "Erika" (Herms Niel, 1938 — Public Domain)
+ * 5-voice German folk march arrangement in C Major (4/4).
+ * 138 syllable-matched chord events (128 beats = 66.2s @ 116 BPM).
+ */
+const ERIKA_LYRICS = `Auf der Hei-de blüht ein klei-nes Blü-me-lein
+und das heißt
+E-ri-ka
+Heiß von hun-dert-tau-send klei-nen Bie-ne-lein
+wird um-schwärmt
+E-ri-ka
+Denn ihr Herz ist vol-ler Sü-ßig-keit
+zar-ter Duft ent-strömt dem Blü-ten-kleid
+Auf der Hei-de blüht ein klei-nes Blü-me-lein
+und das heißt
+E-ri-ka
+In der Hei-mat wohnt ein klei-nes Mäg-de-lein
+und das heißt
+E-ri-ka
+Die-ses Mä-del ist mein treu-es Schät-ze-lein
+und mein Glück
+E-ri-ka
+Wenn das Hei-de-kraut rot-li-la blüht
+sin-ge ich zum Gruß ihr die-ses Lied
+Auf der Hei-de blüht ein klei-nes Blü-me-lein
+und das heißt
+E-ri-ka`;
+
+const ERIKA_NO_LYRICS = `U-te på hei-a blom-strer en li-ten blomst
+som het-er
+E-ri-ka
+Tu-sen-vis av små bi-er i som-mer-sol
+sver-mer rundt
+E-ri-ka
+For i hjer-tet bor det søt-me nok
+mil-de duf-ter strøm-mer fra dens drakt
+U-te på hei-a blom-strer en li-ten blomst
+som het-er
+E-ri-ka
+Hjem-me i dal-en bor det en li-ten mø
+som het-er
+E-ri-ka
+Hun er min tro-fas-te skatt og min lyk-ke
+og min trøst
+E-ri-ka
+Når lyng-blom-sten ly-ser rød og blå
+syng-er jeg som hil-sen den-ne sang
+U-te på hei-a blom-strer en li-ten blomst
+som het-er
+E-ri-ka`;
+
+// Phrase A (4 bars = 16.0 beats, 17 notes, C Major with 2-beat march drum breaks)
+const ERIKA_PHRASE_A: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Bar 1: Auf der Hei-de blüht ein klei-nes (4.0 beats)
+  [0.75, 36, 43, 48, 52, 52],
+  [0.25, 36, 43, 48, 53, 53],
+  [0.50, 36, 43, 48, 52, 55],
+  [0.50, 36, 43, 48, 52, 55],
+  [0.50, 36, 43, 48, 52, 55],
+  [0.50, 36, 43, 48, 55, 60],
+  [0.50, 36, 43, 52, 55, 60],
+  [0.50, 36, 43, 52, 60, 64],
+  // Bar 2: Blü-me-lein [rest] (4.0 beats)
+  [0.75, 36, 48, 52, 60, 64],
+  [0.25, 43, 47, 50, 59, 62],
+  [1.00, 36, 43, 52, 55, 60],
+  [2.00, 0, 0, 0, 0, 0],
+  // Bar 3: und das heißt [rest] (4.0 beats)
+  [0.50, 43, 47, 50, 55, 59],
+  [0.50, 36, 48, 52, 55, 60],
+  [1.00, 43, 47, 50, 59, 62],
+  [2.00, 0, 0, 0, 0, 0],
+  // Bar 4: E-ri-ka [rest] (4.0 beats)
+  [0.50, 36, 48, 52, 60, 64],
+  [0.50, 43, 47, 50, 59, 62],
+  [1.00, 36, 43, 52, 55, 60],
+  [2.00, 0, 0, 0, 0, 0],
+];
+
+// Phrase B (4 bars = 16.0 beats, 18 notes, C Major bridge)
+const ERIKA_PHRASE_B: Array<[number, number, number, number, number, number, boolean?]> = [
+  // Bar 9: Denn ihr Herz ist vol-ler Sü-ßig- (4.0 beats)
+  [0.50, 36, 43, 48, 52, 55],
+  [0.50, 36, 43, 52, 55, 60],
+  [0.50, 43, 47, 50, 55, 59],
+  [0.50, 43, 47, 50, 55, 59],
+  [0.50, 43, 47, 50, 55, 59],
+  [0.50, 43, 47, 50, 55, 59],
+  [0.50, 41, 45, 50, 53, 57],
+  [0.50, 43, 47, 50, 55, 59],
+  // Bar 10: keit [rest] (4.0 beats)
+  [2.00, 36, 43, 52, 55, 60],
+  [2.00, 0, 0, 0, 0, 0],
+  // Bar 11: zar-ter Duft ent-strömt dem Blü-ten- (4.0 beats)
+  [0.50, 43, 47, 50, 55, 59],
+  [0.50, 36, 48, 52, 55, 60],
+  [0.50, 43, 47, 50, 59, 62],
+  [0.50, 43, 47, 50, 59, 62],
+  [0.50, 43, 47, 50, 59, 62],
+  [0.50, 43, 47, 50, 59, 62],
+  [0.50, 43, 50, 55, 59, 67],
+  [0.50, 43, 47, 53, 59, 65],
+  // Bar 12: kleid [rest] (4.0 beats)
+  [2.00, 36, 48, 52, 60, 64],
+  [2.00, 0, 0, 0, 0, 0],
+];
+
+const ERIKA_VERSE_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...ERIKA_PHRASE_A,
+  ...ERIKA_PHRASE_A,
+  ...ERIKA_PHRASE_B,
+  ...ERIKA_PHRASE_A,
+];
+
+const ERIKA_CHORDS: Array<[number, number, number, number, number, number, boolean?]> = [
+  ...ERIKA_VERSE_CHORDS,
+  ...ERIKA_VERSE_CHORDS,
+];
+
 export const DEMO_SONGS: ChoirSong[] = [
   {
     id: 'auld-lang-syne',
@@ -5677,6 +5796,93 @@ export const DEMO_SONGS: ChoirSong[] = [
           solo: false,
         },
         notes: makeTrackNotes(ALLTID_FREIDIG_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
+      },
+    ],
+  },
+  {
+    id: 'erika',
+    title: 'Erika',
+    subtitle: '5-Voice German Folk March Choir · C Major (4/4)',
+    bpm: 116,
+    reverbMix: 0.42,
+    defaultLanguage: 'en',
+    lyrics: ERIKA_LYRICS,
+    norwegianLyrics: ERIKA_NO_LYRICS,
+    tracks: [
+      {
+        config: {
+          id: 'sub-bass',
+          name: 'Sub-Bass',
+          role: 'SUB',
+          tractLengthScale: 1.32,
+          pan: -0.78,
+          color: '#6366f1',
+          baseTenseness: 0.72,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(ERIKA_CHORDS.map(([d, sb, , , , , m]) => [d, sb, m])),
+      },
+      {
+        config: {
+          id: 'bass',
+          name: 'Bass',
+          role: 'BASS',
+          tractLengthScale: 1.24,
+          pan: -0.45,
+          color: '#00f0ff',
+          baseTenseness: 0.70,
+          gain: 0.96,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(ERIKA_CHORDS.map(([d, , b, , , , m]) => [d, b, m])),
+      },
+      {
+        config: {
+          id: 'baritone',
+          name: 'Baritone',
+          role: 'BARI',
+          tractLengthScale: 1.12,
+          pan: -0.10,
+          color: '#00e5a0',
+          baseTenseness: 0.65,
+          gain: 0.90,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(ERIKA_CHORDS.map(([d, , , r, , , m]) => [d, r, m])),
+      },
+      {
+        config: {
+          id: 'tenor',
+          name: 'Tenor',
+          role: 'TENOR',
+          tractLengthScale: 1.06,
+          pan: 0.42,
+          color: '#ffb020',
+          baseTenseness: 0.64,
+          gain: 0.92,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(ERIKA_CHORDS.map(([d, , , , t, , m]) => [d, t, m])),
+      },
+      {
+        config: {
+          id: 'lead',
+          name: 'Lead',
+          role: 'LEAD',
+          tractLengthScale: 1.01,
+          pan: 0.14,
+          color: '#ff2e93',
+          baseTenseness: 0.68,
+          gain: 1.24,
+          muted: false,
+          solo: false,
+        },
+        notes: makeTrackNotes(ERIKA_CHORDS.map(([d, , , , , l, m]) => [d, l, m])),
       },
     ],
   },

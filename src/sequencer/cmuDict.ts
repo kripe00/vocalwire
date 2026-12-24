@@ -10127,6 +10127,52 @@ knoweth:N OW AH TH
 showeth:SH OW AH TH
 calleth:K AO L AH TH
 befalleth:B IH F AO L AH TH
+auf:AW F
+der:D EH R
+heide:HH AY D AH
+blüht:B L YY T
+ein:AY N
+kleines:K L AY N AH S
+blümelein:B L YY M AH L AY N
+und:UH N T
+das:D AA S
+heißt:HH AY S T
+erika:EH R IY K AA
+heiß:HH AY S
+von:F AO N
+hunderttausend:HH UH N D ER T T AW Z AH N T
+kleinen:K L AY N AH N
+bienelein:B IY N AH L AY N
+wird:V IH R T
+umschwärmt:UH M SH V EH R M T
+denn:D EH N
+ihr:IY R
+herz:HH EH R T S
+ist:IH S T
+voller:F AO L ER
+süßigkeit:Z YY S IH KJ K AY T
+zarter:T S AA R T ER
+duft:D UH F T
+entströmt:EH N T SH T R OE M T
+dem:D EY M
+blütenkleid:B L YY T AH N K L AY T
+heimat:HH AY M AA T
+wohnt:V OW N T
+mägdelein:M EH K D AH L AY N
+dieses:D IY Z AH S
+mädel:M EH D AH L
+mein:M AY N
+treues:T R OY AH S
+schätzelein:SH EH T S AH L AY N
+glück:G L YY K
+wenn:V EH N
+heidekraut:HH AY D AH K R AW T
+rotlila:R OW T L IY L AA
+ge:G AH
+ich:IH KJ
+zum:T S UH M
+gruß:G R UW S
+lied:L IY T
 `;
 
 let parsedMap: Map<string, PhonemeCode[]> | null = null;
