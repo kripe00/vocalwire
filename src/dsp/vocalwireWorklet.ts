@@ -3,6 +3,7 @@ import {
   CompiledChoirScore,
   EngineGlobalParams,
   InstrumentType,
+  KeyboardConfigUpdate,
   MAX_VOICES,
   ManualPokePayload,
   TELEMETRY_STRIDE,
@@ -17,7 +18,12 @@ type WorkletCommand =
   | { type: 'seek'; samplePosition: number }
   | { type: 'setParams'; params: Partial<EngineGlobalParams> }
   | { type: 'setVoiceControl'; update: VoiceControlUpdate }
-  | { type: 'manualPoke'; payload: ManualPokePayload };
+  | { type: 'manualPoke'; payload: ManualPokePayload }
+  | { type: 'keyboardNoteOn'; midiNote: number; velocity?: number; instrument?: InstrumentType }
+  | { type: 'keyboardNoteOff'; midiNote: number }
+  | { type: 'keyboardAllNotesOff' }
+  | { type: 'setKeyboardConfig'; config: KeyboardConfigUpdate }
+  | { type: 'setPlaybackMuteMask'; mask: boolean[] | null };
 
 class VocalWireWorkletProcessor extends AudioWorkletProcessor {
   private readonly engine: ChoirEngine;
@@ -62,6 +68,21 @@ class VocalWireWorkletProcessor extends AudioWorkletProcessor {
           break;
         case 'manualPoke':
           this.engine.applyManualPoke(cmd.payload);
+          break;
+        case 'keyboardNoteOn':
+          this.engine.keyboardNoteOn(cmd.midiNote, cmd.velocity, cmd.instrument);
+          break;
+        case 'keyboardNoteOff':
+          this.engine.keyboardNoteOff(cmd.midiNote);
+          break;
+        case 'keyboardAllNotesOff':
+          this.engine.keyboardAllNotesOff();
+          break;
+        case 'setKeyboardConfig':
+          this.engine.setKeyboardConfig(cmd.config);
+          break;
+        case 'setPlaybackMuteMask':
+          this.engine.setPlaybackMuteMask(cmd.mask);
           break;
       }
     };

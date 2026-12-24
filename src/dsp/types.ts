@@ -43,6 +43,15 @@ export type InstrumentType =
   | 'synth'
   | 'bells';
 
+export type KeyboardVocalVowel = 'ooh' | 'aah' | 'hmm';
+
+export interface KeyboardConfigUpdate {
+  instrument?: InstrumentType;
+  vocalVowel?: KeyboardVocalVowel;
+  gain?: number;
+  sustain?: boolean;
+}
+
 export type PhonemeCode =
   | 'SIL'
   // Monophthongs (English)

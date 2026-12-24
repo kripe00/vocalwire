@@ -4,6 +4,7 @@ import { ChoirStage } from './components/ChoirStage';
 import { ExportModal } from './components/ExportModal';
 import { HeaderBar } from './components/HeaderBar';
 import { LyricsPanel } from './components/LyricsPanel';
+import { MainStageMode, PianoStage } from './components/PianoStage';
 import { TransportDeck } from './components/TransportDeck';
 import { VoiceRack, VoiceRackItemState } from './components/VoiceRack';
 import { DEFAULT_SAMPLE_RATE, InstrumentType, LanguageCode, MetronomeMode, clamp } from './dsp/types';
@@ -113,6 +114,7 @@ export const App: React.FC = () => {
   const [audioSampleRate, setAudioSampleRate] = useState<number>(DEFAULT_SAMPLE_RATE);
   const [midiError, setMidiError] = useState<string | null>(null);
   const [stageViewMode, setStageViewMode] = useState<StageViewMode>('3d');
+  const [pianoModeOpen, setPianoModeOpen] = useState<boolean>(false);
   const [outfitTheme, setOutfitTheme] = useState<OutfitThemeId>('auto');
   const [metronomeMode, setMetronomeMode] = useState<MetronomeMode>('visual');
   const [mobileTab, setMobileTab] = useState<'lyrics' | 'voices'>('lyrics');
@@ -697,6 +699,20 @@ export const App: React.FC = () => {
     );
   }, []);
 
+  const handleChangeStageMode = useCallback(
+    (mode: MainStageMode) => {
+      if (mode === 'piano') {
+        setPianoModeOpen(true);
+      } else {
+        controller.setPlaybackMuteMask(null);
+        controller.keyboardAllNotesOff();
+        setPianoModeOpen(false);
+        setStageViewMode(mode);
+      }
+    },
+    [controller],
+  );
+
   const handleResetPerformance = useCallback(() => {
     setHarmonyMode('original');
     setVocaliseMode('text');
@@ -840,18 +856,33 @@ export const App: React.FC = () => {
         />
 
         <main className="flex flex-col gap-3.5">
-          <ChoirStage
-            controller={controller}
-            score={compiledScore}
-            isPlaying={isPlaying}
-            viewMode={stageViewMode}
-            outfitTheme={outfitTheme}
-            metronomeMode={metronomeMode}
-            onChangeViewMode={setStageViewMode}
-            onToggleMute={handleToggleMute}
-            onToggleSolo={handleToggleSolo}
-            voiceStates={voiceConfigs}
-          />
+          {pianoModeOpen ? (
+            <PianoStage
+              controller={controller}
+              score={compiledScore}
+              isPlaying={isPlaying}
+              samplePosition={samplePosition}
+              globalPitchSemitones={globalPitchSemitones}
+              onChangeStageMode={handleChangeStageMode}
+              onTogglePlay={handleTogglePlay}
+              onStop={handleStop}
+              onSeek={handleSeek}
+            />
+          ) : (
+            <ChoirStage
+              controller={controller}
+              score={compiledScore}
+              isPlaying={isPlaying}
+              viewMode={stageViewMode}
+              outfitTheme={outfitTheme}
+              metronomeMode={metronomeMode}
+              onChangeViewMode={setStageViewMode}
+              onOpenPianoMode={() => handleChangeStageMode('piano')}
+              onToggleMute={handleToggleMute}
+              onToggleSolo={handleToggleSolo}
+              voiceStates={voiceConfigs}
+            />
+          )}
 
           <TransportDeck
             isPlaying={isPlaying}

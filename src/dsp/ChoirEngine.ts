@@ -1,11 +1,13 @@
 import { ChoirVoice } from './ChoirVoice';
 import { HallReverb } from './HallReverb';
+import { LiveKeyboardSynth } from './LiveKeyboardSynth';
 import {
   CompiledChoirScore,
   CompiledNoteEvent,
   DEFAULT_SAMPLE_RATE,
   EngineGlobalParams,
   InstrumentType,
+  KeyboardConfigUpdate,
   MAX_VOICES,
   ManualPokePayload,
   PhonemeSpan,
@@ -45,9 +47,11 @@ export class ChoirEngine {
   public readonly sampleRate: number;
   public readonly voices: ChoirVoice[] = [];
   public readonly reverb: HallReverb;
+  public readonly keyboard: LiveKeyboardSynth;
 
   private score: CompiledChoirScore | null = null;
   private activeVoiceCount = 0;
+  private playbackMuteMask: boolean[] | null = null;
   private readonly spanCursors = new Int32Array(MAX_VOICES);
   private readonly noteCursors = new Int32Array(MAX_VOICES);
   private readonly gainL = new Float32Array(MAX_VOICES);
@@ -108,6 +112,7 @@ export class ChoirEngine {
     this.duckAttAlpha = 1 - Math.exp(-1 / (0.006 * sampleRate));
     this.duckRelAlpha = 1 - Math.exp(-1 / (0.024 * sampleRate));
     this.reverb = new HallReverb(sampleRate);
+    this.keyboard = new LiveKeyboardSynth(sampleRate);
     for (let i = 0; i < MAX_VOICES; i++) {
       this.voices.push(new ChoirVoice(sampleRate, i, { ...DEFAULT_VOICE_CONFIG, id: `voice-${i}` }));
       this.telemetrySnapshots.push(createVoiceTelemetry({ id: `voice-${i}` }));
@@ -347,6 +352,26 @@ export class ChoirEngine {
     this.updateVoiceEffectiveScale(v);
   }
 
+  public setPlaybackMuteMask(mask: boolean[] | null): void {
+    this.playbackMuteMask = mask ? mask.slice() : null;
+  }
+
+  public keyboardNoteOn(midiNote: number, velocity = 0.85, instrument?: InstrumentType): void {
+    this.keyboard.noteOn(midiNote, velocity, instrument);
+  }
+
+  public keyboardNoteOff(midiNote: number): void {
+    this.keyboard.noteOff(midiNote);
+  }
+
+  public keyboardAllNotesOff(): void {
+    this.keyboard.allNotesOff();
+  }
+
+  public setKeyboardConfig(config: KeyboardConfigUpdate): void {
+    this.keyboard.setConfig(config);
+  }
+
   public applyManualPoke(payload: ManualPokePayload): void {
     const v = payload.voiceIndex;
     if (v < 0 || v >= this.activeVoiceCount) return;
@@ -391,7 +416,8 @@ export class ChoirEngine {
     const score = this.score;
     const dt = 1.0 / this.sampleRate;
     const voiceCount = this.activeVoiceCount;
-    if (voiceCount === 0) return;
+    const keyboardActive = this.keyboard.hasActiveAudio();
+    if (voiceCount === 0 && !keyboardActive) return;
 
     if (numSamples > this.dryConsL.length) {
       this.dryConsL = new Float32Array(numSamples);
@@ -403,6 +429,9 @@ export class ChoirEngine {
     const dryL = this.dryConsL;
     const dryR = this.dryConsR;
     const metroBuf = this.metroBuf;
+    dryL.fill(0, 0, numSamples);
+    dryR.fill(0, 0, numSamples);
+    metroBuf.fill(0, 0, numSamples);
     const metroActive = Boolean(this.isPlaying && this.params.metronomeClick && score && score.bpm > 0);
     const metroSamplesPerBeat =
       score && score.bpm > 0 ? (60.0 / clamp(score.bpm, 40, 220)) * this.sampleRate : this.sampleRate;
@@ -422,9 +451,13 @@ export class ChoirEngine {
     const voiceNorm = 0.82 / Math.sqrt(Math.max(voiceCount, 1));
     const gainL = this.gainL;
     const gainR = this.gainR;
+    const mask = this.playbackMuteMask;
     for (let v = 0; v < voiceCount; v++) {
       const voice = this.voices[v];
-      const audible = !voice.config.muted && (!anySolo || voice.config.solo);
+      const audible =
+        !voice.config.muted &&
+        (!anySolo || voice.config.solo) &&
+        !(mask && mask[v]);
       if (audible) {
         const widePan = clamp(voice.config.pan * 1.15, -0.92, 0.92);
         const panAngle = ((widePan + 1) * Math.PI) * 0.25;
@@ -436,14 +469,15 @@ export class ChoirEngine {
       }
     }
 
-    let leadIdx = voiceCount - 1;
+    let leadIdx = Math.max(0, voiceCount - 1);
     for (let v = 0; v < voiceCount; v++) {
       if (this.voices[v].isLeadVoice) {
         leadIdx = v;
       }
     }
-    const leadAudible = gainL[leadIdx] !== 0 || gainR[leadIdx] !== 0;
-    const leadIsVocal = (this.voices[leadIdx].config.instrument ?? 'vocal') === 'vocal';
+    const leadAudible = voiceCount > 0 && (gainL[leadIdx] !== 0 || gainR[leadIdx] !== 0);
+    const leadIsVocal =
+      voiceCount > 0 && (this.voices[leadIdx].config.instrument ?? 'vocal') === 'vocal';
 
     let vocalVoiceCount = 0;
     for (let v = 0; v < voiceCount; v++) {
@@ -451,7 +485,10 @@ export class ChoirEngine {
         vocalVoiceCount++;
       }
     }
-    const vocalRatio = voiceCount > 0 ? vocalVoiceCount / voiceCount : 0;
+    let vocalRatio = voiceCount > 0 ? vocalVoiceCount / voiceCount : 0;
+    if (!this.isPlaying && keyboardActive) {
+      vocalRatio = this.keyboard.hasActiveVocal() ? 0.65 : 0.0;
+    }
 
     for (let n = 0; n < numSamples; n++) {
       const pos = this.samplePosition;
@@ -568,6 +605,11 @@ export class ChoirEngine {
           this.isPlaying = false;
         }
       }
+    }
+
+    // Mix polyphonic live virtual keyboard before hall reverb so it shares the room space
+    if (keyboardActive) {
+      this.keyboard.processBlock(outL, outR, numSamples);
     }
 
     // Hall reverb in DSP (voiced/waveguide bus only; dry consonant bus bypasses reverb)

@@ -22,6 +22,7 @@ interface ChoirStageProps {
   outfitTheme?: OutfitThemeId;
   metronomeMode?: MetronomeMode;
   onChangeViewMode: (mode: StageViewMode) => void;
+  onOpenPianoMode?: () => void;
   onToggleMute: (voiceIndex: number) => void;
   onToggleSolo: (voiceIndex: number) => void;
   voiceStates: Array<{
@@ -40,6 +41,7 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
   outfitTheme = 'auto',
   metronomeMode = 'visual',
   onChangeViewMode,
+  onOpenPianoMode,
   onToggleMute,
   onToggleSolo,
   voiceStates,
@@ -509,6 +511,17 @@ export const ChoirStage: React.FC<ChoirStageProps> = ({
               <span className="sm:hidden">2D</span>
               <span className="hidden sm:inline">2D Anatomy</span>
             </button>
+            {onOpenPianoMode && (
+              <button
+                id="btn-view-piano"
+                type="button"
+                onClick={onOpenPianoMode}
+                className="px-2.5 py-1 sm:px-2 sm:py-0.5 rounded text-[10px] font-mono tracking-wider uppercase transition cursor-pointer text-[#7f8fa8] hover:text-[#eef5ff] border border-transparent"
+              >
+                <span className="sm:hidden">Piano</span>
+                <span className="hidden sm:inline">Piano Play</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

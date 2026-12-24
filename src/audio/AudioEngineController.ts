@@ -5,6 +5,7 @@ import {
   DEFAULT_SAMPLE_RATE,
   EngineGlobalParams,
   InstrumentType,
+  KeyboardConfigUpdate,
   MAX_VOICES,
   ManualPokePayload,
   VoiceTelemetry,
@@ -76,6 +77,14 @@ export class AudioEngineController {
   private samplePosition = 0;
   private isPlaying = false;
   private sampleRate = DEFAULT_SAMPLE_RATE;
+  private keyboardConfig: KeyboardConfigUpdate = {
+    instrument: 'piano',
+    vocalVowel: 'ooh',
+    gain: 0.88,
+    sustain: false,
+  };
+  private playbackMuteMask: boolean[] | null = null;
+  private readonly livePressedMidis = new Set<number>();
 
   public onPlaybackEnded?: () => void;
   public onAudioBackendReady?: (mode: 'worklet' | 'script') => void;
@@ -177,6 +186,8 @@ export class AudioEngineController {
           this.postToBackend({ type: 'seek', samplePosition: this.samplePosition });
         }
         this.postToBackend({ type: 'setParams', params: this.globalParams });
+        this.postToBackend({ type: 'setKeyboardConfig', config: this.keyboardConfig });
+        this.postToBackend({ type: 'setPlaybackMuteMask', mask: this.playbackMuteMask });
         if (this.isPlaying) {
           this.postToBackend({ type: 'play' });
         }
@@ -324,6 +335,25 @@ export class AudioEngineController {
         case 'manualPoke':
           this.fallbackEngine.applyManualPoke(cmd.payload as ManualPokePayload);
           break;
+        case 'keyboardNoteOn':
+          this.fallbackEngine.keyboardNoteOn(
+            cmd.midiNote as number,
+            cmd.velocity as number | undefined,
+            cmd.instrument as InstrumentType | undefined,
+          );
+          break;
+        case 'keyboardNoteOff':
+          this.fallbackEngine.keyboardNoteOff(cmd.midiNote as number);
+          break;
+        case 'keyboardAllNotesOff':
+          this.fallbackEngine.keyboardAllNotesOff();
+          break;
+        case 'setKeyboardConfig':
+          this.fallbackEngine.setKeyboardConfig(cmd.config as KeyboardConfigUpdate);
+          break;
+        case 'setPlaybackMuteMask':
+          this.fallbackEngine.setPlaybackMuteMask(cmd.mask as boolean[] | null);
+          break;
       }
     }
   }
@@ -428,6 +458,64 @@ export class AudioEngineController {
       this.syncIdleTelemetry();
     }
     this.postToBackend({ type: 'manualPoke', payload });
+  }
+
+  public setKeyboardConfig(config: KeyboardConfigUpdate): void {
+    this.keyboardConfig = { ...this.keyboardConfig, ...config };
+    this.idleEngine.setKeyboardConfig(config);
+    this.postToBackend({ type: 'setKeyboardConfig', config });
+  }
+
+  public setPlaybackMuteMask(mask: boolean[] | null): void {
+    this.playbackMuteMask = mask ? mask.slice() : null;
+    this.idleEngine.setPlaybackMuteMask(this.playbackMuteMask);
+    this.postToBackend({ type: 'setPlaybackMuteMask', mask: this.playbackMuteMask });
+  }
+
+  public keyboardNoteOn(
+    midiNote: number,
+    velocity = 0.85,
+    instrument?: InstrumentType,
+  ): void {
+    const safeMidi = Math.max(21, Math.min(108, Math.round(midiNote)));
+    this.livePressedMidis.add(safeMidi);
+    const hasBackend = Boolean(this.workletNode || this.fallbackEngine);
+    if (hasBackend && this.audioCtx && this.audioCtx.state === 'running') {
+      this.postToBackend({
+        type: 'keyboardNoteOn',
+        midiNote: safeMidi,
+        velocity,
+        instrument,
+      });
+      return;
+    }
+    void this.ensureStarted()
+      .then(() => {
+        if (!this.livePressedMidis.has(safeMidi)) return;
+        this.postToBackend({
+          type: 'keyboardNoteOn',
+          midiNote: safeMidi,
+          velocity,
+          instrument,
+        });
+      })
+      .catch(() => {});
+  }
+
+  public keyboardNoteOff(midiNote: number): void {
+    const safeMidi = Math.max(21, Math.min(108, Math.round(midiNote)));
+    this.livePressedMidis.delete(safeMidi);
+    if (this.workletNode || this.fallbackEngine) {
+      this.postToBackend({ type: 'keyboardNoteOff', midiNote: safeMidi });
+    }
+  }
+
+  public keyboardAllNotesOff(): void {
+    this.livePressedMidis.clear();
+    this.keyboardConfig = { ...this.keyboardConfig, sustain: false };
+    if (this.workletNode || this.fallbackEngine) {
+      this.postToBackend({ type: 'keyboardAllNotesOff' });
+    }
   }
 
   public getLatestTelemetry(): {
